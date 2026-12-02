@@ -1,6 +1,7 @@
 import React from "react";
 import { BrandMark } from "./BrandMark";
 import { NavTab } from "./Header";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export interface ImperialMethodPill {
   id: string;
@@ -125,6 +126,109 @@ const TAB_HERO_META: Record<
   },
 };
 
+const TAB_HERO_META_EN: Record<
+  string,
+  {
+    badge: string;
+    title: string;
+    highlight: string;
+    chinese: string;
+    subtitle: string;
+    bridgeLabel: string;
+  }
+> = {
+  divination: {
+    badge: "CUU NHI SANCTUARY · DIVINATION HALL",
+    title: "I Ching Tarot &",
+    highlight: "Ten Classical Divination Arts",
+    chinese: "周易起卦 · 十法器玄壇",
+    subtitle:
+      "Quiet your mind on Golden Xuan Parchment · Combining 64 I Ching Hexagrams, 12 Spreads, Yarrow Stalks, Ancient Coins, Plum Blossom & Three Classics.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Divination Studio",
+  },
+  detail: {
+    badge: "CUU NHI READING SCROLL · HEXAGRAM ANALYSIS",
+    title: "Oracle Scroll &",
+    highlight: "Primary · Transformed Hexagrams",
+    chinese: "周易斷卦 · 本卦變卦詳解",
+    subtitle:
+      "Examine your Primary Hexagram, Moving Lines, Nuclear Hexagram, and Transformed Hexagram alongside Little Dragon Cuu Nhi's deep counsel.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Reading Analysis Scroll",
+  },
+  manual: {
+    badge: "CLASSICAL ARCHIVE · 64-HEXAGRAM COMPANION GUIDEBOOK",
+    title: "Companion Guidebook &",
+    highlight: "64 Hexagrams · Eight Palaces",
+    chinese: "周易說卦 · 六十四卦全書",
+    subtitle:
+      "Study the 64 Hexagrams, Eight Palaces, Great Image Commentary, symbolic verses, and classical guidance on Xuan Parchment.",
+    bridgeLabel: "Cuu Nhi Sanctuary · 64-Hexagram Guidebook",
+  },
+  decks: {
+    badge: "ART GALLERY · 64 I CHING TAROT DECKS",
+    title: "Deck Gallery &",
+    highlight: "64 Lacquer & Ink-Wash Cards",
+    chinese: "周易牌陣 · 六十四卦圖鑑",
+    subtitle:
+      "Explore and switch between Noble, Inscribed, Pure Art, and custom 64-card I Ching Tarot decks.",
+    bridgeLabel: "Cuu Nhi Sanctuary · 64-Card Art Gallery",
+  },
+  jiazi: {
+    badge: "CLASSICAL CYCLES · SIXTY JIAZI SEXAGENARY",
+    title: "Sixty Jiazi &",
+    highlight: "Nayin Five Elements · Da Liu Ren",
+    chinese: "六十花甲 · 納音大六壬",
+    subtitle:
+      "Explore all 60 Stem-Branch pillars, Nayin Elements, corresponding I Ching Hexagrams, and Da Liu Ren tables.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Sixty Jiazi & Da Liu Ren",
+  },
+  calendar: {
+    badge: "IMPERIAL OBSERVATORY · AUSPICIOUS ALMANAC",
+    title: "Daily Almanac &",
+    highlight: "Twelve Auspicious Hours",
+    chinese: "擇日用事曆 · 十二時辰心印賦",
+    subtitle:
+      "Check Stem-Branch Year/Month/Day/Hour, 28 Lunar Mansions, Governing Stars, and Auspicious Hours.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Auspicious Almanac",
+  },
+  hannhiet: {
+    badge: "BAZI CLIMATE THEORY · COLD & WARM DESTINY",
+    title: "Cold & Warm BaZi &",
+    highlight: "Nine Palaces Flying Stars",
+    chinese: "寒熱命理 · 九宮飛星風水",
+    subtitle:
+      "Balance Yin-Yang seasonal climate (Cold · Warm · Neutral Destiny) to determine balancing elements and Feng Shui timing.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Cold & Warm BaZi",
+  },
+  pricing: {
+    badge: "OFFICIAL SCHEDULE · CONSULTATIONS & VIP MEMBERSHIP",
+    title: "Consultation Services &",
+    highlight: "Cuu Nhi VIP Privileges",
+    chinese: "玖貳命理 · 皇家會員特權",
+    subtitle:
+      "Residential Feng Shui, Auspicious Naming, Multi-School BaZi, Date Selection, and Imperial VIP Membership privileges.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Services & VIP Membership",
+  },
+  history: {
+    badge: "ARCHIVAL VAULT · DIVINATION JOURNAL",
+    title: "Reading Archive &",
+    highlight: "Saved Hexagram Reflections",
+    chinese: "占卜檔案 · 歷史卦象記錄",
+    subtitle:
+      "Review, filter, annotate, and reflect on your saved I Ching spreads and Little Dragon interpretations.",
+    bridgeLabel: "Cuu Nhi Sanctuary · Divination History",
+  },
+  library: {
+    badge: "COMPLETE ENCYCLOPEDIA · 64 I CHING HEXAGRAMS",
+    title: "64 Hexagrams &",
+    highlight: "384 Classical Moving Lines",
+    chinese: "周易百科 · 六十四卦三百八十四爻",
+    subtitle:
+      "Browse and search all 64 Hexagrams and 384 Moving Lines of the Book of Changes.",
+    bridgeLabel: "Cuu Nhi Sanctuary · 64-Hexagram Library",
+  },
+};
+
 export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
   currentTab,
   manualSubTab = "book",
@@ -137,19 +241,30 @@ export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
   onSelectDivinationMethod,
   children,
 }) => {
+  const { isEn, t } = useLanguage();
   const effectiveKey =
     currentTab === "manual" && manualSubTab === "decks" ? "decks" : currentTab;
-  const rawMeta = TAB_HERO_META[effectiveKey] || TAB_HERO_META.divination;
+  const metaMap = isEn ? TAB_HERO_META_EN : TAB_HERO_META;
+  const rawMeta = metaMap[effectiveKey] || metaMap.divination;
   const meta =
     effectiveKey === "divination" && divinationMethods.length <= 1
-      ? {
-          ...rawMeta,
-          highlight: "Quẻ Khổng Minh Thần Toán",
-          chinese: "孔明神數 · 三才玄壇",
-          subtitle:
-            "Tĩnh tâm khởi niệm trên nền Giấy Tuyên Thành Hoàng Kim · Thỉnh Quẻ Khổng Minh Tam Tài 3 Lá kết hợp 64 Quẻ Chu Dịch.",
-          bridgeLabel: "Cửu Nhị Huyền Đàn · Sảnh Khởi Quẻ Khổng Minh",
-        }
+      ? isEn
+        ? {
+            ...rawMeta,
+            highlight: "Zhuge Liang Sacred Oracle",
+            chinese: "孔明神數 · 三才玄壇",
+            subtitle:
+              "Quiet your mind on Golden Xuan Parchment · Draw the 3-Card Three Powers Oracle of Zhuge Liang united with the 64 I Ching Hexagrams.",
+            bridgeLabel: "Cuu Nhi Sanctuary · Zhuge Liang Oracle Hall",
+          }
+        : {
+            ...rawMeta,
+            highlight: "Quẻ Khổng Minh Thần Toán",
+            chinese: "孔明神數 · 三才玄壇",
+            subtitle:
+              "Tĩnh tâm khởi niệm trên nền Giấy Tuyên Thành Hoàng Kim · Thỉnh Quẻ Khổng Minh Tam Tài 3 Lá kết hợp 64 Quẻ Chu Dịch.",
+            bridgeLabel: "Cửu Nhị Huyền Đàn · Sảnh Khởi Quẻ Khổng Minh",
+          }
       : rawMeta;
 
   const navItems: {
@@ -159,22 +274,22 @@ export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
     label: string;
     badge?: string | number;
   }[] = [
-    { id: "home", icon: "🏠", label: "Trang Chủ" },
-    { id: "divination", icon: "☯", label: "Bốc Quẻ" },
+    { id: "home", icon: "🏠", label: t("Trang Chủ", "Home") },
+    { id: "divination", icon: "☯", label: t("Bốc Quẻ", "Divination") },
     ...(hasActiveReading
-      ? [{ id: "detail" as NavTab, icon: "📜", label: "Quẻ Đã Bốc", badge: "Mới" }]
+      ? [{ id: "detail" as NavTab, icon: "📜", label: t("Quẻ Đã Bốc", "Reading"), badge: t("Mới", "New") }]
       : []),
-    { id: "manual", sub: "book", icon: "📖", label: "Thuyết Minh 64 Quẻ" },
-    { id: "manual", sub: "decks", icon: "🎨", label: "Bộ Hình 64 Quẻ" },
-    { id: "jiazi", icon: "🧭", label: "60 Hoa Giáp" },
-    { id: "calendar", icon: "📅", label: "Lịch Dụng Sự" },
-    { id: "hannhiet", icon: "🔥", label: "Hàn Nhiệt Mệnh" },
-    { id: "yilore", icon: "📓", label: "Nhật Ký Yilore" },
-    { id: "pricing", icon: "👑", label: "Báo Giá VIP" },
+    { id: "manual", sub: "book", icon: "📖", label: t("Thuyết Minh 64 Quẻ", "64 Guidebook") },
+    { id: "manual", sub: "decks", icon: "🎨", label: t("Bộ Hình 64 Quẻ", "Card Decks") },
+    { id: "jiazi", icon: "🧭", label: t("60 Hoa Giáp", "60 Jiazi") },
+    { id: "calendar", icon: "📅", label: t("Lịch Dụng Sự", "Almanac") },
+    { id: "hannhiet", icon: "🔥", label: t("Hàn Nhiệt Mệnh", "Climate BaZi") },
+    { id: "yilore", icon: "📓", label: t("Nhật Ký Cửu Nhị", "Cuu Nhi Journal") },
+    { id: "pricing", icon: "👑", label: t("Báo Giá VIP", "VIP Services") },
     {
       id: "history",
       icon: "🕰️",
-      label: "Lịch Sử Bói",
+      label: t("Lịch Sử Bói", "History"),
       badge: historyCount > 0 ? historyCount : undefined,
     },
   ];

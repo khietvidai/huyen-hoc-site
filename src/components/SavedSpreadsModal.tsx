@@ -18,6 +18,7 @@ import {
   updateSpreadItemAnswer,
   deleteSavedSpreadItem,
 } from "../services/savedSpreadsService";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface SavedSpreadsModalProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
   onOpenTempSpreadsModal,
   tempSpreadsCount = 0,
 }) => {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingAnswerText, setEditingAnswerText] = useState("");
@@ -99,10 +101,13 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
             </div>
             <div>
               <h3 className="font-serif font-bold text-sm sm:text-base text-amber-200 flex items-center gap-2">
-                Danh Sách Quẻ Đã Lưu ({savedSpreads.length})
+                {t(`Danh Sách Quẻ Đã Lưu (${savedSpreads.length})`, `Saved Readings (${savedSpreads.length})`)}
               </h3>
               <p className="text-[11px] text-stone-400">
-                Lưu giữ quẻ tượng, câu hỏi AI, dự đoán của quẻ &amp; đáp án chiêm nghiệm thực tế
+                {t(
+                  "Lưu giữ quẻ tượng, câu hỏi, dự đoán của quẻ & đáp án chiêm nghiệm thực tế",
+                  "Your bookmarked spreads, questions, insights, and real-life reflections"
+                )}
               </p>
             </div>
           </div>
@@ -116,17 +121,17 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
                   onOpenTempSpreadsModal();
                 }}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#221A13] hover:bg-[#2D2218] text-amber-300 text-xs border border-amber-600/30 transition cursor-pointer"
-                title="Chuyển sang xem danh sách quẻ tạm thời trong ngày chưa lưu"
+                title={t("Chuyển sang xem danh sách quẻ tạm thời trong ngày chưa lưu", "View today's recent unsaved spreads")}
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>Quẻ Tạm Hôm Nay ({tempSpreadsCount})</span>
+                <span>{t(`Quẻ Tạm Hôm Nay (${tempSpreadsCount})`, `Today's Recent (${tempSpreadsCount})`)}</span>
               </button>
             )}
 
             <button
               onClick={onClose}
               className="p-1.5 rounded-lg bg-[#271E17] hover:bg-rose-950/80 text-stone-400 hover:text-rose-200 border border-[#3E3120] transition cursor-pointer"
-              title="Đóng (Esc)"
+              title={t("Đóng (Esc)", "Close (Esc)")}
             >
               <X className="w-4 h-4" />
             </button>
@@ -141,7 +146,7 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm theo câu hỏi, dự đoán, tên quẻ hoặc đáp án..."
+              placeholder={t("Tìm kiếm theo câu hỏi, dự đoán, tên quẻ hoặc đáp án...", "Search by question, hexagram, or reflection...")}
               className="w-full pl-9 pr-3.5 py-1.5 rounded-xl bg-[#0F0C09] border border-[#3A2B1C] text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400 transition"
             />
           </div>
@@ -150,7 +155,7 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
               onClick={() => setSearchTerm("")}
               className="text-xs text-stone-400 hover:text-stone-200 px-2 py-1 cursor-pointer"
             >
-              Xóa lọc
+              {t("Xóa lọc", "Clear")}
             </button>
           )}
         </div>
@@ -164,8 +169,11 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
               </div>
               <p className="text-sm font-serif text-stone-400">
                 {searchTerm
-                  ? "Không tìm thấy quẻ nào khớp với từ khóa tìm kiếm."
-                  : "Chưa có quẻ nào được lưu. Bạn hãy bốc quẻ và nhấn 'Lưu Quẻ' để lưu giữ!"}
+                  ? t("Không tìm thấy quẻ nào khớp với từ khóa tìm kiếm.", "No saved readings match your search.")
+                  : t(
+                      "Chưa có quẻ nào được lưu. Bạn hãy bốc quẻ và nhấn 'Lưu Quẻ' để lưu giữ!",
+                      "No saved readings yet. Draw a spread and click 'Save' to bookmark it!"
+                    )}
               </p>
             </div>
           ) : (

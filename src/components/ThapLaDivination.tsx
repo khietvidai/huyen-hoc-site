@@ -31,6 +31,7 @@ import { InkWashFilmModal } from "./InkWashFilmModal";
 import { InkWashCardInput } from "../utils/inkWashEngine";
 import { XuanBaguaStage, JadeCommandPanel, CardTwoSidedModal } from "./XuanBaguaStage";
 import { zenAudio } from "../utils/zenAudio";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface ThapLaDivinationProps {
   cardImages?: Record<number, string>;
@@ -56,6 +57,7 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
   onShowToast,
   onNavigateToDetail,
 }) => {
+  const { t } = useLanguage();
   // Step: 'ready' (chưa rút), 'shuffling' (đang xáo bài), 'drawn' (đã có kết quả)
   const [step, setStep] = useState<"ready" | "shuffling" | "drawn">("ready");
 
@@ -389,8 +391,11 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
     <div className="space-y-6">
       {/* 1. Header Giới Thiệu Hình Thức Tháp La Kinh Dịch — Ngọc Giản Kính Mờ */}
       <JadeCommandPanel
-        title="THÁP LA KINH DỊCH • CHỦ QUÁI, HÀO BIẾN & CHI QUÁI"
-        subtitle="Bốc ngẫu nhiên lá Quẻ Chủ (Bản Quái) từ 64 quẻ, sau đó AI phân định từ 0 đến 6 hào động để xác lập Quẻ Biến và dải bài Hào Từ biến dịch"
+        title={t("THÁP LA KINH DỊCH • CHỦ QUÁI, HÀO BIẾN & CHI QUÁI", "I CHING TAROT · PRIMARY, MOVING LINES & TRANSFORMED")}
+        subtitle={t(
+          "Bốc ngẫu nhiên lá Quẻ Chủ (Bản Quái) từ 64 quẻ, sau đó phân định từ 0 đến 6 hào động để xác lập Quẻ Biến và dải bài Hào Từ biến dịch",
+          "Draw a Primary Hexagram from 64 cards, then generate 0–6 Moving Lines to reveal the Transformed Hexagram and classical Line Texts"
+        )}
         badge="塔羅周易"
         rightSlot={
           <div className="flex items-center gap-2 shrink-0">
@@ -401,7 +406,7 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
                 className="px-3.5 py-2 rounded-xl text-xs font-serif font-bold bg-[#FFFDF8] text-[#3A2E21] border border-[#C4963E]/55 hover:border-[#9A1F1A] flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[#9A1F1A]" />
-                <span>Gieo Quẻ Mới</span>
+                <span>{t("Gieo Quẻ Mới", "New Cast")}</span>
               </button>
             )}
             {step === "drawn" && (
@@ -412,7 +417,7 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
                 className="px-3.5 py-2 rounded-xl text-xs font-serif font-bold bg-[#9A1F1A] text-[#FFFDF8] border border-[#C4963E] flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Camera className="w-3.5 h-3.5 text-[#E2C275]" />
-                <span>{isCapturing ? "Đang chụp..." : "Xuất Ảnh (PNG)"}</span>
+                <span>{isCapturing ? t("Đang chụp...", "Capturing...") : t("Xuất Ảnh (PNG)", "Export PNG")}</span>
               </button>
             )}
             {step === "drawn" && (

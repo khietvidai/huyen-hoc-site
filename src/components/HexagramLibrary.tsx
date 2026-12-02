@@ -3,6 +3,8 @@ import { Search, BookOpen, Filter, ArrowRight, Sparkles } from "lucide-react";
 import { Hexagram } from "../types";
 import { HEXAGRAMS } from "../data/hexagrams";
 import { CardVisual } from "./CardVisual";
+import { useLanguage } from "../i18n/LanguageContext";
+import { localizeHexagram } from "../data/hexagramsEn";
 
 interface HexagramLibraryProps {
   cardImages?: Record<number, string>;
@@ -15,20 +17,21 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
   onSelectHexagram,
   onImageUpdated,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTrigram, setSelectedTrigram] = useState<string>("Tất cả");
   const [cungFilterMode, setCungFilterMode] = useState<"contains" | "palace">("contains");
 
   const trigramsList = [
-    { id: "Tất cả", name: "Tất cả", symbol: "✦" },
-    { id: "Càn", name: "Càn", symbol: "☰" },
-    { id: "Khôn", name: "Khôn", symbol: "☷" },
-    { id: "Khảm", name: "Khảm", symbol: "☵" },
-    { id: "Ly", name: "Ly", symbol: "☲" },
-    { id: "Chấn", name: "Chấn", symbol: "☳" },
-    { id: "Tốn", name: "Tốn", symbol: "☴" },
-    { id: "Cấn", name: "Cấn", symbol: "☶" },
-    { id: "Đoài", name: "Đoài", symbol: "☱" },
+    { id: "Tất cả", name: t("Tất cả", "All"), symbol: "✦" },
+    { id: "Càn", name: t("Càn", "Heaven"), symbol: "☰" },
+    { id: "Khôn", name: t("Khôn", "Earth"), symbol: "☷" },
+    { id: "Khảm", name: t("Khảm", "Water"), symbol: "☵" },
+    { id: "Ly", name: t("Ly", "Fire"), symbol: "☲" },
+    { id: "Chấn", name: t("Chấn", "Thunder"), symbol: "☳" },
+    { id: "Tốn", name: t("Tốn", "Wind"), symbol: "☴" },
+    { id: "Cấn", name: t("Cấn", "Mountain"), symbol: "☶" },
+    { id: "Đoài", name: t("Đoài", "Lake"), symbol: "☱" },
   ];
 
   // 8 Cung Kinh Phòng chính thống
@@ -44,14 +47,18 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
   };
 
   const filteredHexagrams = HEXAGRAMS.filter((hex) => {
+    const loc = localizeHexagram(hex, lang);
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      hex.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      hex.vietnameseName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      hex.name.toLowerCase().includes(q) ||
+      hex.vietnameseName.toLowerCase().includes(q) ||
+      loc.name.toLowerCase().includes(q) ||
+      loc.vietnameseName.toLowerCase().includes(q) ||
       hex.hanzi.includes(searchTerm) ||
       hex.number.toString() === searchTerm.trim() ||
-      hex.judgment.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      hex.upperTrigram.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      hex.lowerTrigram.toLowerCase().includes(searchTerm.toLowerCase());
+      loc.judgment.toLowerCase().includes(q) ||
+      loc.upperTrigram.toLowerCase().includes(q) ||
+      loc.lowerTrigram.toLowerCase().includes(q);
 
     if (!matchesSearch) return false;
 
@@ -86,7 +93,10 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8C6D3B]" />
             <input
               type="text"
-              placeholder="Tra cứu tên quẻ (Càn, Khôn, Thái...), số quẻ (1..64) hoặc từ khóa ý nghĩa..."
+              placeholder={t(
+                "Tra cứu tên quẻ (Càn, Khôn, Thái...), số quẻ (1..64) hoặc từ khóa ý nghĩa...",
+                "Search hexagram name (Creative, Peace, Waiting...), number (1–64), or keyword..."
+              )}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-[#F4EEE2] border border-[#C4963E]/50 focus:bg-[#FFFDF9] focus:border-[#C4963E] rounded-xl pl-9 pr-4 py-2.5 text-xs sm:text-sm text-[#1C1610] placeholder-[#7D6B55] shadow-inner outline-none transition"
@@ -94,8 +104,8 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
           </div>
 
           <div className="text-xs text-[#6B5B47] flex items-center gap-1">
-            <span>Hiển thị:</span>
-            <strong className="text-[#7A5416] font-mono font-bold">{filteredHexagrams.length}</strong> / 64 Quẻ
+            <span>{t("Hiển thị:", "Showing:")}</span>
+            <strong className="text-[#7A5416] font-mono font-bold">{filteredHexagrams.length}</strong> / {t("64 Quẻ", "64 Hexagrams")}
           </div>
         </div>
 
@@ -103,7 +113,7 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#C4963E]/25">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-[#6B5B47] font-semibold flex items-center gap-1 mr-1">
-              <Filter className="w-3.5 h-3.5 text-[#9E7326]" /> Cung / Bát quái:
+              <Filter className="w-3.5 h-3.5 text-[#9E7326]" /> {t("Cung / Bát quái:", "Trigram / Palace:")}
             </span>
             {trigramsList.map((tri) => (
               <button
@@ -116,7 +126,7 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
                 }`}
               >
                 <span className="font-mono text-xs">{tri.symbol}</span>
-                <span>{tri.id === "Tất cả" ? "Tất cả" : `Cung ${tri.name}`}</span>
+                <span>{tri.id === "Tất cả" ? tri.name : isEn ? tri.name : `Cung ${tri.name}`}</span>
               </button>
             ))}
           </div>
@@ -132,7 +142,7 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
                     : "text-[#6B5B47] hover:text-[#1C1610]"
                 }`}
               >
-                Chứa quái
+                {t("Chứa quái", "Contains Trigram")}
               </button>
               <button
                 type="button"
@@ -143,7 +153,7 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
                     : "text-[#6B5B47] hover:text-[#1C1610]"
                 }`}
               >
-                8 Cung Kinh Phòng
+                {t("8 Cung Kinh Phòng", "8 Jing Fang Palaces")}
               </button>
             </div>
           )}
@@ -153,6 +163,7 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
       {/* Grid of Hexagrams */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredHexagrams.map((hex) => {
+          const loc = localizeHexagram(hex, lang);
           const customImage = cardImages[hex.number];
           return (
             <div
@@ -172,7 +183,7 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
                     #{hex.number.toString().padStart(2, "0")}
                   </span>
                   <span className="text-[11px] text-[#6B5B47] font-serif">
-                    {hex.element}
+                    {loc.element}
                   </span>
                 </div>
 
@@ -189,15 +200,15 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
                   </div>
                   <div className="min-w-0">
                     <h4 className="font-serif font-bold text-base text-[#1C1610] group-hover:text-[#8A611C] transition-colors truncate">
-                      {hex.name}
+                      {loc.name}
                     </h4>
                     <p className="text-xs text-[#514536] font-serif truncate">
-                      {hex.hanzi} • {hex.vietnameseName}
+                      {loc.hanzi} • {loc.vietnameseName}
                     </p>
                     <div className="text-[11px] text-[#7D6B55] mt-1">
-                      {hex.upperTrigram} / {hex.lowerTrigram} • {hex.element}
+                      {loc.upperTrigram} / {loc.lowerTrigram} • {loc.element}
                     </div>
-                    {customImage && (
+                    {customImage && !isEn && (
                       <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-mono mt-1">
                         <Sparkles className="w-2.5 h-2.5" /> Ảnh riêng
                       </span>
@@ -207,12 +218,12 @@ export const HexagramLibrary: React.FC<HexagramLibraryProps> = ({
 
                 {/* Snippet */}
                 <p className="text-xs text-[#514536] line-clamp-2 italic mb-3">
-                  "{hex.judgment}"
+                  "{loc.judgment}"
                 </p>
               </div>
 
               <div className="pt-2 border-t border-[#C4963E]/25 flex items-center justify-between text-[11px] text-[#8A611C] font-semibold group-hover:translate-x-0.5 transition-transform">
-                <span>Xem chi tiết quẻ</span>
+                <span>{t("Xem chi tiết quẻ", "Read Hexagram")}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </div>
             </div>

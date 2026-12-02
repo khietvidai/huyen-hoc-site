@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { Sun, ArrowRight } from "lucide-react";
 import { getDailyHexagramData } from "../utils/dailyHexagram";
 import { getThongThuDayDetails } from "../utils/thongThuDungSu";
+import { useLanguage } from "../i18n/LanguageContext";
+import { getHexagramEn, getCardImageUrls } from "../data/hexagramsEn";
 
 export interface DailyHexagramWidgetProps {
   onOpenModal: () => void;
@@ -14,6 +16,7 @@ export const DailyHexagramWidget: React.FC<DailyHexagramWidgetProps> = ({
   className = "",
   cardImages = {},
 }) => {
+  const { isEn, t } = useLanguage();
   const today = useMemo(() => new Date(), []);
   const dailyData = useMemo(() => getDailyHexagramData(today), [today]);
   const thongThuData = useMemo(
@@ -22,7 +25,11 @@ export const DailyHexagramWidget: React.FC<DailyHexagramWidgetProps> = ({
   );
 
   const { solarDateFormatted, hexNumber, hexagram, advice } = dailyData;
-  const cardImage = cardImages[hexNumber];
+  const hexEn = getHexagramEn(hexNumber);
+  const cardImage = isEn ? getCardImageUrls(hexNumber, null, "en").front : cardImages[hexNumber];
+  const displayDate = isEn
+    ? today.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+    : solarDateFormatted;
 
   return (
     <div
@@ -37,7 +44,7 @@ export const DailyHexagramWidget: React.FC<DailyHexagramWidgetProps> = ({
             <div className="w-12 h-16 rounded-sm overflow-hidden border border-gold-600 shrink-0">
               <img
                 src={cardImage}
-                alt={hexagram.name}
+                alt={isEn ? hexEn?.name || hexagram.name : hexagram.name}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
             </div>
@@ -52,29 +59,29 @@ export const DailyHexagramWidget: React.FC<DailyHexagramWidgetProps> = ({
             <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[10.5px] uppercase tracking-[0.22em]">
               <span className="text-gold-500 font-medium flex items-center gap-1.5">
                 <Sun className="w-3.5 h-3.5" />
-                Quẻ ngày &amp; Lịch dụng sự
+                {t("Quẻ ngày & Lịch dụng sự", "Daily Hexagram & Almanac")}
               </span>
-              <span className="text-ivory-500 tracking-[0.12em] tabular-nums">{solarDateFormatted}</span>
+              <span className="text-ivory-500 tracking-[0.12em] tabular-nums">{displayDate}</span>
             </div>
 
             <div className="flex items-baseline gap-x-3 gap-y-1 flex-wrap mt-1.5">
               <h3 className="font-display text-xl sm:text-2xl text-ivory-100 group-hover:text-gold-200 transition-colors leading-tight">
-                Quẻ #{hexNumber}: {hexagram.name}
+                {t(`Quẻ #${hexNumber}: ${hexagram.name}`, `Hexagram #${hexNumber}: ${hexEn?.name || hexagram.name}`)}
               </h3>
               <span className="text-[12px] font-serif italic text-gold-400 border-l border-gold-700 pl-3">
-                {advice.headline}
+                {isEn ? hexEn?.cardTitle || hexEn?.judgment || advice.headline : advice.headline}
               </span>
             </div>
 
             <p className="mt-1 text-[12.5px] text-ivory-500 font-serif line-clamp-1">
-              {advice.summary}
+              {isEn ? hexEn?.overview || advice.summary : advice.summary}
             </p>
           </div>
         </div>
 
         {/* Lời mời xem lời bình */}
         <span className="shrink-0 self-end sm:self-center flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-gold-500 group-hover:text-gold-300 transition-colors">
-          Xem quẻ &amp; lịch
+          {t("Xem quẻ & lịch", "Open Reading")}
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
         </span>
       </div>

@@ -218,10 +218,13 @@ export class InkWashAudioEngine {
     }
 
     const p = (async () => {
+      const isEnDoc =
+        typeof document !== "undefined" &&
+        document.documentElement.lang?.toLowerCase().startsWith("en");
       const profile = resolveVietnameseVoiceProfile(this.voiceProfile);
 
-      // 1. Primary: VoxCPM2 Controllable Voice Cloning using test_vi_design.wav
-      if (profile.useVoxCpm) {
+      // 1. Primary: VoxCPM2 Controllable Voice Cloning using test_vi_design.wav (Vietnamese only)
+      if (!isEnDoc && profile.useVoxCpm) {
         try {
           const refBytes = await this.loadRefVoiceBytes();
           const voxAudio = await synthesizeVoxCpmAnchored(
@@ -245,10 +248,10 @@ export class InkWashAudioEngine {
         }
       }
 
-      // 2. Fallback: /api/tts server/worker endpoint (VoxCPM2 test_vi_design.wav -> Edge Neural vi-VN-NamMinhNeural -6Hz)
+      // 2. Fallback: /api/tts server/worker endpoint (Edge Neural vi-VN or en-US)
       try {
         const res = await fetch(
-          `/api/tts?text=${encodeURIComponent(clean)}&voice=${encodeURIComponent(this.voiceProfile)}`
+          `/api/tts?text=${encodeURIComponent(clean)}&voice=${encodeURIComponent(this.voiceProfile)}&lang=${isEnDoc ? "en" : "vi"}`
         );
         if (res.ok) {
           const ab = await res.arrayBuffer();

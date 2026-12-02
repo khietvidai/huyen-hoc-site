@@ -43,6 +43,10 @@ import {
   getHouseForBranch,
 } from "../data/spreads";
 import { AppUser } from "../services/authService";
+import { useLanguage } from "../i18n/LanguageContext";
+import { getHexagramEn, getCardImageUrls } from "../data/hexagramsEn";
+import { SPREAD_MODE_EN, TWELVE_BRANCHES_EN, translatePositionLabel } from "../i18n/translations";
+import { formatSpreadForAIEn, formatSingleCardForAIEn } from "../i18n/englishPromptHelper";
 import {
   InkWashRenderer,
   decomposeCardToInkLayers,
@@ -2491,8 +2495,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onLogout,
   onOpenDonateModal,
 }) => {
+  const { lang, setLang, isEn, t } = useLanguage();
   const isRegisteredMember = Boolean(currentUser);
   const pendingLockedModeRef = useRef<SpreadMode | null>(null);
+
+  const getSpreadName = useCallback(
+    (m: SpreadMode) => (isEn ? SPREAD_MODE_EN[m]?.name || SPREAD_MODE_NAMES[m] : SPREAD_MODE_NAMES[m]),
+    [isEn]
+  );
+
+  const getLocalizedHexDetailUrl = useCallback(
+    (hexNumber: number, yaoNumber?: number) => {
+      const slug = HEX_SLUGS[hexNumber] || `qiangua${hexNumber}`;
+      const base = isEn ? "/en/hexagram" : "/vi/hexagram";
+      if (yaoNumber && yaoNumber >= 1 && yaoNumber <= 6) {
+        return `${base}/${slug}/yao-${yaoNumber}`;
+      }
+      return `${base}/${slug}`;
+    },
+    [isEn]
+  );
 
   /* Mỗi lần vào web khởi mở một quẻ trận ngẫu nhiên mới khác với lần vào trước */
   const [initialDailySpread] = useState<PersistedDailySpreadState>(() => loadOrCreateDailySpreadState());
@@ -2508,6 +2530,83 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [isCard2BReversed, setIsCard2BReversed] = useState<boolean>(initialDailySpread.isCard2BReversed);
   /* Vị trí Địa Chi (1..12: Tý..Hợi) an ★ Cung Mệnh tự động ngẫu nhiên trong Trận Thập Nhị Cung (12 Lá) */
   const [menhBranchNumber, setMenhBranchNumber] = useState<number>(initialDailySpread.menhBranchNumber);
+
+  const getCardDisplay = useCallback(
+    (card: DynamicCardItem) => {
+      const urls = getCardImageUrls(card.hexNumber, card.type === "yao" ? card.yaoNumber : null, lang);
+      if (!isEn) {
+        return {
+          front: card.img || urls.front,
+          back: card.backImg || urls.back,
+          name: card.name,
+          sub: card.sub,
+          desc: card.desc,
+          positionLabel: card.positionLabel,
+          shortBadgeLabel: card.shortBadgeLabel,
+        };
+      }
+      const hexEn = getHexagramEn(card.hexNumber);
+      const activeYao = card.type === "yao" ? card.yaoNumber : card.khongMinhLine;
+      const lineEn = activeYao ? hexEn?.lines.find((l) => l.line === activeYao) : undefined;
+      const nameEn = hexEn
+        ? card.type === "yao" && lineEn
+          ? `#${card.hexNumber} ${hexEn.name} · ${lineEn.name}`
+          : `#${card.hexNumber} ${hexEn.name}`
+        : card.name;
+      const subEn = hexEn
+        ? `${hexEn.hanzi} · ${hexEn.fullName} · ${hexEn.omen}`
+        : card.sub;
+
+      let descEn = "";
+      if (mode === "khong_minh" && card.slotIndex === 2) {
+        const kmBridge = getKhongMinhForHexagram(card.hexNumber);
+        const kmLine = kmBridge?.lines.find((l) => l.line === (activeYao || 1));
+        const oracleNum = card.khongMinhOracleNum || kmLine?.oracleNum || 1;
+        descEn = [
+          `【Zhuge Liang Oracle #${String(oracleNum).padStart(3, "0")} · Moving Line ${activeYao || 1} (${lineEn?.name || `Line ${activeYao || 1}`})】`,
+          kmLine?.oracleText ? `Original Verse (孔明神數): 「${kmLine.oracleText}」` : "",
+          lineEn?.text ? `Line Text: ${lineEn.text}` : "",
+          lineEn?.meaning ? `Meaning: ${lineEn.meaning}` : hexEn?.overview || "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+      } else if (lineEn) {
+        descEn = [
+          lineEn.title ? `${lineEn.title}.` : "",
+          lineEn.text ? `Line Text: ${lineEn.text}` : "",
+          lineEn.meaning,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      } else if (hexEn) {
+        descEn = `Judgment: ${hexEn.judgment} — ${hexEn.overview}`;
+      } else {
+        descEn = card.desc;
+      }
+
+      const posEn = card.positionLabel ? translatePositionLabel(card.positionLabel, "en") : undefined;
+      let badgeEn = card.shortBadgeLabel ? translatePositionLabel(card.shortBadgeLabel, "en") : posEn;
+      if (mode === "khong_minh" && card.slotIndex === 2) {
+        badgeEn = `★ 3. Zhuge Liang #${card.khongMinhOracleNum || 1}`;
+      } else if (mode === "cuu_cung" && card.slotIndex === 0) {
+        badgeEn = "★ Card 1: Center Palace (5)";
+      } else if (mode === "thap_nhi" && card.isMenhCung) {
+        const bEn = TWELVE_BRANCHES_EN[menhBranchNumber];
+        badgeEn = `★ Life Palace · ${bEn?.name || ""}`;
+      }
+
+      return {
+        front: urls.front,
+        back: urls.back,
+        name: nameEn,
+        sub: subEn,
+        desc: descEn,
+        positionLabel: posEn,
+        shortBadgeLabel: badgeEn,
+      };
+    },
+    [lang, isEn, mode, menhBranchNumber]
+  );
 
   /* Trạng thái đắc pháp nghi thức: false = nhấn nhanh (trích chuẩn như cũ), true = nhấn đủ Kính Thiên - Kính Địa - Kính Nhân (trích 100% bách khoa) */
   const [isRitualCompleted, setIsRitualCompleted] = useState<boolean>(initialDailySpread.isRitualCompleted);
@@ -4227,7 +4326,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   /* ── Sao chép toàn bộ trải bài cho AI (Quẻ Khổng Minh dùng chuẩn sách Khổng Minh Thần Toán Gia Kinh Dịch) ── */
   const handleCopyCardsForAI = useCallback(async () => {
     if (isDragonLocked) {
-      setCopiedToast("🔒 Cửu Nhị Tiểu Long còn đang ngủ! Hãy bấm nút “Gọi Cửu Nhị Tiểu Long Dậy” và chờ 5 giây để mở khóa.");
+      setCopiedToast(
+        isEn
+          ? "🔒 Little Dragon Cuu Nhi is still resting. Please wake Little Dragon first."
+          : "🔒 Cửu Nhị Tiểu Long còn đang ngủ! Hãy bấm nút “Gọi Cửu Nhị Tiểu Long Dậy” và chờ 5 giây để mở khóa."
+      );
       setTimeout(() => setCopiedToast(null), 3500);
       return;
     }
@@ -4244,7 +4347,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       copyAiToastTimerRef.current = null;
     }
 
-    if (mode === "khong_minh") {
+    if (isEn) {
+      setCopiedToast(
+        mode === "khong_minh"
+          ? "📜 Preparing Zhuge Liang Oracle & I Ching reading prompt..."
+          : "✨ Preparing full English I Ching spread & question for AI..."
+      );
+    } else if (mode === "khong_minh") {
       setCopiedToast("📜 Đang trích xuất hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch cho AI...");
     } else if (isRitualCompleted) {
       setCopiedToast("✨ Đang trích xuất 100% Bách Khoa Toàn Thư Kinh Dịch (Cửu Nhị Luận Giải & FAQ) cho AI...");
@@ -4252,18 +4361,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setCopiedToast("Đang chuẩn bị dữ liệu quẻ & luận giải tiêu chuẩn cho AI...");
     }
 
-    const text = await formatSpreadForAI(
-      cards,
-      mode,
-      isCard2Reversed,
-      isRitualCompleted,
-      userIntentQuestion,
-      hexagramPrediction,
-      userCustomAnswer,
-      { isCard2AReversed, isCard2BReversed, menhBranchNumber }
-    );
+    const text = isEn
+      ? formatSpreadForAIEn({
+          cards,
+          mode,
+          question: userIntentQuestion,
+          prediction: hexagramPrediction,
+          answer: userCustomAnswer,
+          isCard2Reversed,
+          isCard2AReversed,
+          isCard2BReversed,
+        })
+      : await formatSpreadForAI(
+          cards,
+          mode,
+          isCard2Reversed,
+          isRitualCompleted,
+          userIntentQuestion,
+          hexagramPrediction,
+          userCustomAnswer,
+          { isCard2AReversed, isCard2BReversed, menhBranchNumber }
+        );
     const ok = await copyToClipboard(text);
-    let liveMsg = ok ? "Đã sao chép quẻ bài và câu hỏi" : "Sao chép thất bại";
+    let liveMsg = ok
+      ? isEn
+        ? "Copied reading and question to clipboard"
+        : "Đã sao chép quẻ bài và câu hỏi"
+      : isEn
+      ? "Copy failed"
+      : "Sao chép thất bại";
     if (liveMsg === lastCopyAiLiveMsgRef.current) {
       liveMsg += "\u00A0";
     }
@@ -4277,30 +4403,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       if (hasQuestion) {
         setHasCopiedWithQuestion(true);
       }
-      const suffix = (hasQuestion && hasAnswer)
-        ? " (kèm Câu hỏi & Đáp án)"
-        : hasQuestion
-        ? " (kèm Câu hỏi)"
-        : hasAnswer
-        ? " (kèm Đáp án)"
-        : "";
-      if (mode === "khong_minh") {
+      if (isEn) {
+        const suffixEn = hasQuestion ? " (with your question)" : "";
         setCopiedToast(
-          `📜 Đã sao chép hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch${suffix} cho AI!`
-        );
-      } else if (isRitualCompleted) {
-        setCopiedToast(
-          `✨ Đã sao chép 100% Bách Khoa Toàn Thư${suffix} cho AI!`
+          mode === "khong_minh"
+            ? `📜 Copied Zhuge Liang Oracle & I Ching prompt${suffixEn}!`
+            : `✨ Copied full I Ching spread${suffixEn} for AI!`
         );
       } else {
-        setCopiedToast(
-          `Đã chép thông tin các lá bài${suffix} cho AI!`
-        );
+        const suffix = (hasQuestion && hasAnswer)
+          ? " (kèm Câu hỏi & Đáp án)"
+          : hasQuestion
+          ? " (kèm Câu hỏi)"
+          : hasAnswer
+          ? " (kèm Đáp án)"
+          : "";
+        if (mode === "khong_minh") {
+          setCopiedToast(
+            `📜 Đã sao chép hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch${suffix} cho AI!`
+          );
+        } else if (isRitualCompleted) {
+          setCopiedToast(
+            `✨ Đã sao chép 100% Bách Khoa Toàn Thư${suffix} cho AI!`
+          );
+        } else {
+          setCopiedToast(
+            `Đã chép thông tin các lá bài${suffix} cho AI!`
+          );
+        }
       }
     } else {
       setCopiedAI(false);
       setCopyAiFailed(true);
-      setCopiedToast("Không thể truy cập bộ nhớ tạm — vui lòng thử bấm sao chép lại!");
+      setCopiedToast(
+        isEn
+          ? "Could not access clipboard — please click Copy again!"
+          : "Không thể truy cập bộ nhớ tạm — vui lòng thử bấm sao chép lại!"
+      );
     }
 
     copyAiStateTimerRef.current = window.setTimeout(() => {
@@ -4313,12 +4452,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setCopiedToast(null);
       copyAiToastTimerRef.current = null;
     }, 3500);
-  }, [isDragonLocked, cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, isRitualCompleted, userIntentQuestion, hexagramPrediction, userCustomAnswer, triggerDragonFullAnimations]);
+  }, [isEn, isDragonLocked, cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, isRitualCompleted, userIntentQuestion, hexagramPrediction, userCustomAnswer, triggerDragonFullAnimations]);
 
   /* ── Sao chép 1 lá bài đơn lẻ cho AI (Chế độ Khổng Minh dùng chuẩn sách Khổng Minh Thần Toán Gia Kinh Dịch) ── */
   const handleCopySingleCardForAI = useCallback(async (card: DynamicCardItem) => {
     triggerDragonFullAnimations();
     const cleanedQuestion = userIntentQuestion.trim();
+
+    if (isEn) {
+      const text =
+        mode === "khong_minh"
+          ? formatSpreadForAIEn({
+              cards: [card, card, card],
+              mode: "khong_minh",
+              question: cleanedQuestion,
+              prediction: hexagramPrediction,
+              answer: userCustomAnswer,
+            })
+          : formatSingleCardForAIEn(card, cleanedQuestion);
+      const ok = await copyToClipboard(text);
+      if (ok) {
+        const hexEn = getHexagramEn(card.hexNumber);
+        setCopiedSingle(true);
+        setCopiedToast(
+          cleanedQuestion
+            ? `📜 Copied ${hexEn?.name || card.name} (with question) for AI!`
+            : `📜 Copied ${hexEn?.name || card.name} for AI!`
+        );
+        setTimeout(() => setCopiedSingle(false), 2200);
+        setTimeout(() => setCopiedToast(null), 3200);
+      }
+      return;
+    }
 
     if (mode === "khong_minh") {
       const hexTarget = HEXAGRAMS.find((h) => h.number === card.hexNumber) || HEXAGRAMS[0];
@@ -4539,6 +4704,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           if (domImg && domImg.complete && domImg.naturalWidth > 0) {
             return domImg;
           }
+          const localizedUrls = getCardImageUrls(card.hexNumber, card.type === "yao" ? card.yaoNumber : null, lang);
+          const preferredSrc = localizedUrls.front;
           const fallbackSrc =
             card.type === "yao"
               ? `/assets/oss/${card.hexNumber}/${card.hexNumber}-${card.yaoNumber}a.webp`
@@ -4563,9 +4730,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               img.src = src;
             });
 
-          const primary = await tryLoad(card.img);
+          const primary = await tryLoad(preferredSrc);
           if (primary) return primary;
-          if (fallbackSrc !== card.img) {
+          if (fallbackSrc !== preferredSrc) {
             return await tryLoad(fallbackSrc);
           }
           return null;
@@ -5328,21 +5495,24 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            lang,
             user_message: effectiveUserMsg,
             main_question: userIntentQuestion.trim(),
             huong_an_answer: autoHuongAn,
             spread_mode: mode,
-            spread_title: spreadName,
+            spread_title: isEn ? getSpreadName(mode) : spreadName,
             is_card2_reversed: mode === "thap_tinh" ? isCard2Reversed : false,
             is_ritual_completed: isRitualCompleted,
             cards: activeChatCards.map((c, idx) => ({
               id: c.id,
               hexNumber: c.hexNumber,
               yaoNumber: c.yaoNumber || c.khongMinhLine,
-              name: c.name,
-              sub: c.sub,
-              desc: c.desc,
-              positionLabel: c.positionLabel || `Lá thứ ${idx + 1}`,
+              name: isEn ? getCardDisplay(c).name : c.name,
+              sub: isEn ? getCardDisplay(c).sub : c.sub,
+              desc: isEn ? getCardDisplay(c).desc : c.desc,
+              positionLabel: isEn
+                ? getCardDisplay(c).positionLabel || `Card ${idx + 1}`
+                : c.positionLabel || `Lá thứ ${idx + 1}`,
             })),
             hexagram_text: aiText,
             messages: updatedHistory.map((m) => ({
@@ -5355,15 +5525,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         const data = await res.json();
         const replyText =
           (data && data.reply && String(data.reply).trim()) ||
-          `Kính chào quý bạn! **Tiểu Long Cửu Nhị** đã dựa trên Câu hỏi tại **Hương Án Khởi Niệm** cùng trận pháp **${spreadName}** (${cardNamesList}) để khuyên bảo: quý bạn hãy giữ tâm chính định, lấy chữ Tín và sự chuẩn bị chu đáo làm gốc, thuận thời mà hành động ắt gặt hái cát tường.`;
+          (isEn
+            ? `Greetings! **Little Dragon Cuu Nhi** has reflected upon your question and the **${getSpreadName(mode)}** spread: hold a centered mind, act with sincerity and preparation, and move in harmony with the timing of the hexagram.`
+            : `Kính chào quý bạn! **Tiểu Long Cửu Nhị** đã dựa trên Câu hỏi tại **Hương Án Khởi Niệm** cùng trận pháp **${spreadName}** (${cardNamesList}) để khuyên bảo: quý bạn hãy giữ tâm chính định, lấy chữ Tín và sự chuẩn bị chu đáo làm gốc, thuận thời mà hành động ắt gặt hái cát tường.`);
 
         const botMsgObj = {
           id: `bot_${Date.now()}`,
           role: "assistant" as const,
           content: replyText,
-          timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-          poseBadge: data?.pose_badge || "📜 Chiếu Soi Sách Thuyết Minh",
-          hexagramFocus: data?.hexagram_focus || `${spreadName} · ${cardNamesList}`,
+          timestamp: new Date().toLocaleTimeString(isEn ? "en-US" : "vi-VN", { hour: "2-digit", minute: "2-digit" }),
+          poseBadge: data?.pose_badge || (isEn ? "📜 64-Hexagram Companion Guidebook" : "📜 Chiếu Soi Sách Thuyết Minh"),
+          hexagramFocus: data?.hexagram_focus || `${isEn ? getSpreadName(mode) : spreadName} · ${cardNamesList}`,
         };
 
         setPhoneChatMessages((prev) => [...prev, botMsgObj]);
@@ -6075,6 +6247,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            lang,
             concise_direct: true,
             question: effectiveQuestion,
             huong_an_answer: huongAnAnswer.trim(),
@@ -6145,7 +6318,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         const ttsRes = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: conciseSpokenScript, voice: directHomeVoice }),
+          body: JSON.stringify({ text: conciseSpokenScript, voice: directHomeVoice, lang }),
         });
         if (ttsRes.ok) {
           const ab = await ttsRes.arrayBuffer();
@@ -7115,7 +7288,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
     if (SpeechRec && !webSpeechBrokenRef.current) {
       try {
         const rec = new SpeechRec();
-        rec.lang = "vi-VN";
+        rec.lang = isEn ? "en-US" : "vi-VN";
         rec.continuous = true;
         rec.interimResults = true;
         let finalTranscript = "";
@@ -7382,7 +7555,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         const ttsRes = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: videoScript, voice: directHomeVoice }),
+          body: JSON.stringify({ text: videoScript, voice: directHomeVoice, lang }),
         });
         if (ttsRes.ok) {
           const ab = await ttsRes.arrayBuffer();
@@ -8175,9 +8348,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       popoverOffset: 12,
       popoverClass: "cuunhi-driver-popover",
       progressText: "{{current}} / {{total}}",
-      nextBtnText: "Tiếp →",
-      prevBtnText: "← Trước",
-      doneBtnText: "Xong ✦",
+      nextBtnText: isEn ? "Next →" : "Tiếp →",
+      prevBtnText: isEn ? "← Back" : "← Trước",
+      doneBtnText: isEn ? "Done ✦" : "Xong ✦",
       onDestroyed: () => {
         document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
         activeDriverRef.current = null;
@@ -8208,8 +8381,36 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             document.body.classList.remove("cuunhi-tour-step-1");
           },
           popover: {
-            title: "☯ Bước 1 · Nút Bốc Quẻ & Luật Bộ Riêng",
-            description: `
+            title: isEn ? "☯ Step 1 · Start Divination & Dedicated Decks" : "☯ Bước 1 · Nút Bốc Quẻ & Luật Bộ Riêng",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-loc">
+                  <span class="cuunhi-guide-loc-badge">LOCATION</span>
+                  <span>The <strong>“☯ Start Divination”</strong> button highlighted in gold at the top of the page.</span>
+                </div>
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">👆 1 Tap</span>
+                    <span><strong>Quick Draw:</strong> Randomly draws 1 of <strong>11 sacred spreads</strong> <em>(uncheck <strong>✓ Keep Cards</strong> to redraw today)</em>.</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">✨ Hold 3s × 3</span>
+                    <span><strong>Three Bows Ritual:</strong> Hold for 3s across <span class="cuunhi-gold-tag">Heaven</span> ➔ <span class="cuunhi-gold-tag">Earth</span> ➔ <span class="cuunhi-gold-tag">Human</span> to unlock the complete <strong>64-Hexagram Encyclopedia</strong>.</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">🎴 448 Cards</span>
+                    <span>Each position draws from its own dedicated deck combining <strong>384 Moving Lines + 64 Main Hexagrams</strong>.</span>
+                  </div>
+                </div>
+                <button type="button" id="cuunhi-tour-try-draw-btn" class="cuunhi-guide-action-btn">
+                  🎲 Try Drawing a Fresh Spread →
+                </button>
+              </div>
+            `
+              : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-loc">
                   <span class="cuunhi-guide-loc-badge">VỊ TRÍ</span>
@@ -8313,8 +8514,20 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             document.body.classList.remove("cuunhi-tour-step-cards");
           },
           popover: {
-            title: "🃏 Bước 2 · Soi Thẻ 2 Mặt · Đổi Chiều & Cung Mệnh",
-            description: `
+            title: isEn ? "🃏 Step 2 · Inspect Both Sides · Flip & Life Palace" : "🃏 Bước 2 · Soi Thẻ 2 Mặt · Đổi Chiều & Cung Mệnh",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-card-desc">
+                    • <strong>Click any card</strong> to open the <strong>Two-Sided Card Viewer</strong> (Hexagram Art, Judgment/Line Text, &amp; Full Encyclopedia).<br/>
+                    • <strong>10 &amp; 11-Card Spreads:</strong> Click the <span class="cuunhi-gold-tag">🔄</span> badge above <strong>Card 2 / 2A / 2B</strong> to flip Upright ↔ Reversed.<br/>
+                    • <strong>12-Card Spread:</strong> <span class="cuunhi-gold-tag">★ Life Palace</span> is highlighted in gold across the 12 Earthly Branches.
+                  </div>
+                </div>
+              </div>
+            `
+              : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
@@ -8335,8 +8548,19 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
           },
           popover: {
-            title: "印 Bước 3 · Hương Án Khởi Niệm",
-            description: `
+            title: isEn ? "印 Step 3 · Incense Altar & Your Question" : "印 Bước 3 · Hương Án Khởi Niệm",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-card-desc">
+                    • <strong>Type your question</strong> or tap <strong>🎙️ Speak Question</strong> to dictate in English.<br/>
+                    • Your intention is automatically bundled with your spread when copying or consulting <strong>Little Dragon Cuu Nhi</strong>.
+                  </div>
+                </div>
+              </div>
+            `
+              : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
@@ -8357,15 +8581,41 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           },
           popover: {
             title: TEMPORARILY_HIDE_OTHER_SPREADS
-              ? "✦ Bước 4 · Quẻ Khổng Minh Thần Toán (3 Lá)"
+              ? isEn
+                ? "✦ Step 4 · Zhuge Liang Divine Oracle (3 Cards)"
+                : "✦ Bước 4 · Quẻ Khổng Minh Thần Toán (3 Lá)"
+              : isEn
+              ? "✦ Step 4 · Switch Across 11 Spreads"
               : "✦ Bước 4 · Chọn Nhanh 10 Trận Pháp",
             description: TEMPORARILY_HIDE_OTHER_SPREADS
-              ? `
+              ? isEn
+                ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">3 Cards</span>
+                    <span>Redraw the <strong>Zhuge Liang Oracle (3 Cards)</strong> — the 3rd card determines the Moving Line &amp; maps to the 384 Zhuge Liang Oracles.</span>
+                  </div>
+                </div>
+              </div>
+            `
+                : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-row">
                     <span class="cuunhi-guide-pill">3 Lá</span>
                     <span>Bốc lại <strong>Quẻ Khổng Minh (3 Lá)</strong> — lá thứ 3 cuối cùng định hào &amp; ứng với 384 quẻ xăm Khổng Minh Thần Toán.</span>
+                  </div>
+                </div>
+              </div>
+            `
+              : isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">1 → 12 Cards</span>
+                    <span>Choose Single, Yin-Yang, Three Powers, Five Elements, Seven Stars, Nine Palaces, Ten Stars, Extended, 12 Palaces, or I Ching Tarot Array.</span>
                   </div>
                 </div>
               </div>
@@ -8387,8 +8637,24 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         {
           element: "#cuunhi-command-dock-controls",
           popover: {
-            title: "🔒 Bước 5 · Giữ Bài Theo Ngày · Lưu & Mở Quẻ",
-            description: `
+            title: isEn ? "🔒 Step 5 · Keep Daily Spread · Save & History" : "🔒 Bước 5 · Giữ Bài Theo Ngày · Lưu & Mở Quẻ",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">✓ Keep Cards</span>
+                    <span>Keeps your drawn spread fixed across reloads. <strong>Uncheck</strong> anytime to draw a brand-new set of cards.</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">💾 Save · Temp</span>
+                    <span>Bookmark meaningful readings or revisit spreads drawn earlier today.</span>
+                  </div>
+                </div>
+              </div>
+            `
+              : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-row">
@@ -8410,8 +8676,18 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         {
           element: "#btn-copy-all-for-ai",
           popover: {
-            title: "⚡ Bước 6 · Chép Toàn Bộ Quẻ Bài & Câu Hỏi",
-            description: `
+            title: isEn ? "⚡ Step 6 · Copy Full Spread & Question" : "⚡ Bước 6 · Chép Toàn Bộ Quẻ Bài & Câu Hỏi",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-card-desc">
+                    One-click copy of every drawn card, moving line, and your question in structured English ready for deep reading with <strong>Little Dragon Cuu Nhi</strong>.
+                  </div>
+                </div>
+              </div>
+            `
+              : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
@@ -8427,8 +8703,18 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         {
           element: "#btn-capture-cards-snapshot",
           popover: {
-            title: "📸 Bước 7 · Chụp Hình Trọn Bộ Thẻ Bài",
-            description: `
+            title: isEn ? "📸 Step 7 · Capture High-Res Spread Image" : "📸 Bước 7 · Chụp Hình Trọn Bộ Thẻ Bài",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-card-desc">
+                    Export a crisp <strong>PNG snapshot</strong> of your complete spread (1 to 12 cards with English labels) to save or share.
+                  </div>
+                </div>
+              </div>
+            `
+              : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
@@ -8446,7 +8732,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
     activeDriverRef.current = driverObj;
     driverObj.drive();
-  }, [mode, isCard2AReversed, isCard2BReversed, menhBranchNumber, recordDrawnSpreadToTemp]);
+  }, [isEn, mode, isCard2AReversed, isCard2BReversed, menhBranchNumber, recordDrawnSpreadToTemp]);
 
   const startTourRef = useRef(handleStartUserGuideTour);
   startTourRef.current = handleStartUserGuideTour;
@@ -8833,15 +9119,51 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           >
             {/* Logo Cửu Nhị */}
             <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-2xl bg-zinc-950 flex items-center justify-center border border-[#C4963E]/50 shadow-sm">
-              <BrandMark size={32} title="Cửu Nhị" />
+              <BrandMark size={32} title={t("Cửu Nhị", "Cuu Nhi")} />
             </span>
             <span className="min-w-0 truncate font-serif text-sm font-bold text-[#1C1813] sm:text-base lg:text-lg">
-              I Ching Tarot · Cửu Nhị
+              {t("I Ching Tarot · Cửu Nhị", "I Ching Tarot · Cuu Nhi")}
             </span>
           </a>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Nút chuyển đổi nhanh VI / EN ngay trên Sticky Header */}
+          <div
+            role="group"
+            aria-label={t("Chọn ngôn ngữ", "Select language")}
+            className="inline-flex items-center rounded-full border border-[#C4963E]/55 bg-[#FDFBF7] p-0.5 shadow-xs"
+          >
+            <button
+              type="button"
+              id="btn-landing-lang-vi"
+              onClick={() => setLang("vi")}
+              aria-pressed={lang === "vi"}
+              className={`min-h-[28px] min-w-[32px] px-2 py-0.5 rounded-full text-[11px] font-serif font-bold transition cursor-pointer ${
+                lang === "vi"
+                  ? "bg-[#1C1610] text-[#F3E5AB] shadow-2xs"
+                  : "text-[#5C4A32] hover:text-[#1C1610]"
+              }`}
+              title="Tiếng Việt"
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              id="btn-landing-lang-en"
+              onClick={() => setLang("en")}
+              aria-pressed={lang === "en"}
+              className={`min-h-[28px] min-w-[32px] px-2 py-0.5 rounded-full text-[11px] font-serif font-bold transition cursor-pointer ${
+                lang === "en"
+                  ? "bg-[#1C1610] text-[#F3E5AB] shadow-2xs"
+                  : "text-[#5C4A32] hover:text-[#1C1610]"
+              }`}
+              title="English"
+            >
+              EN
+            </button>
+          </div>
+
           {/* Nút chụp hình thẻ bài: Tự động căn chỉnh & chụp trọn vẹn toàn bộ trải bài */}
           <button
             type="button"
@@ -8849,18 +9171,18 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             onClick={handleCaptureCardsSnapshot}
             disabled={isCapturingSnapshot}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1813] hover:text-amber-950 transition px-3 py-1.5 rounded-full bg-[#FDFBF7] hover:bg-amber-50 border border-[#C4963E]/55 hover:border-amber-500 cursor-pointer shadow-xs active:scale-95 disabled:opacity-60"
-            title="Tự động căn chụp đầy đủ toàn bộ thẻ bài đang trải"
+            title={t("Tự động căn chụp đầy đủ toàn bộ thẻ bài đang trải", "Capture a crisp PNG snapshot of the entire spread")}
           >
             {isCapturingSnapshot ? (
               <>
                 <span className="inline-block animate-spin text-sm">⏳</span>
-                <span className="hidden xs:inline sm:inline">Đang chụp...</span>
+                <span className="hidden xs:inline sm:inline">{t("Đang chụp...", "Capturing...")}</span>
               </>
             ) : (
               <>
                 <Camera className="w-3.5 h-3.5 text-amber-700" />
-                <span className="hidden xs:inline sm:inline">Chụp hình thẻ bài</span>
-                <span className="xs:hidden sm:hidden">Chụp hình</span>
+                <span className="hidden xs:inline sm:inline">{t("Chụp hình thẻ bài", "Capture Spread")}</span>
+                <span className="xs:hidden sm:hidden">{t("Chụp hình", "Capture")}</span>
               </>
             )}
           </button>
@@ -8871,7 +9193,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 type="button"
                 onClick={() => onEnterApp("yilore")}
                 className="inline-flex items-center gap-1.5 text-xs font-serif font-bold text-[#F3E5AB] px-3 py-1.5 rounded-full bg-gradient-to-b from-[#2A2118] to-[#1C1610] border border-[#D4AF37]/80 hover:brightness-110 transition cursor-pointer shadow-xs"
-                title="Thành viên đã mở khóa Full Quẻ Trận · Bấm để mở Sổ Tay Cửu Nhị"
+                title={t("Thành viên đã mở khóa Full Quẻ Trận · Bấm để mở Sổ Tay Cửu Nhị", "Open your Cuu Nhi Workspace")}
               >
                 <User aria-hidden="true" className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span className="max-w-[96px] truncate">{currentUser.name}</span>
@@ -8881,9 +9203,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   type="button"
                   onClick={onLogout}
                   className="inline-flex items-center justify-center text-[11px] font-semibold text-[#6E5D47] hover:text-[#9E2A2B] px-2 py-1.5 rounded-full hover:bg-[#EFE6D5] transition cursor-pointer"
-                  title="Đăng xuất tài khoản"
+                  title={t("Đăng xuất tài khoản", "Sign out")}
                 >
-                  Thoát
+                  {t("Thoát", "Sign Out")}
                 </button>
               )}
             </div>
@@ -8893,11 +9215,11 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               id="btn-header-auth-unlock"
               onClick={() => onOpenAuthModal?.("register")}
               className="inline-flex items-center gap-1.5 text-xs font-serif font-bold text-[#F3E5AB] px-3 py-1.5 rounded-full bg-gradient-to-b from-[#2A2118] to-[#1C1610] border border-[#D4AF37]/80 hover:brightness-110 transition cursor-pointer shadow-xs active:scale-95"
-              title="Đăng ký hoặc đăng nhập thành viên để mở khóa Full Quẻ Trận"
+              title={t("Đăng ký hoặc đăng nhập thành viên để mở khóa Full Quẻ Trận", "Sign in or register for full access")}
             >
               <User aria-hidden="true" className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span className="hidden sm:inline">Đăng ký / Đăng nhập</span>
-              <span className="sm:hidden">Thành viên</span>
+              <span className="hidden sm:inline">{t("Đăng ký / Đăng nhập", "Sign In / Join")}</span>
+              <span className="sm:hidden">{t("Thành viên", "Sign In")}</span>
             </button>
           )}
         </div>
@@ -8983,12 +9305,18 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               {/* Dòng chữ phụ 1 & 2 đúng nguyên bản ảnh */}
               <p className="mb-1 max-w-xl text-xs leading-relaxed sm:text-lg lg:mb-8 lg:text-xl" style={{ color: "rgba(255,255,255,0.7)" }}>
                 <span className="text-sm sm:text-2xl lg:text-3xl text-white/90 font-medium block mb-0.5">
-                  Bốc bài Kinh Dịch, Tinh hoa Phương Đông
+                  {t("Bốc bài Kinh Dịch, Tinh hoa Phương Đông", "I Ching Card Divination, Timeless Eastern Wisdom")}
                 </span>
                 <span className="text-[11px] sm:text-sm lg:text-base text-white/50 block">
                   {TEMPORARILY_HIDE_OTHER_SPREADS
-                    ? "64 Quẻ Chu Dịch · 384 Hào Tượng · Quẻ Khổng Minh Thần Toán"
-                    : "64 Quẻ Chu Dịch · 12 Trận Pháp · Lục Nhâm · Kỳ Môn · Thái Ất"}
+                    ? t(
+                        "64 Quẻ Chu Dịch · 384 Hào Tượng · Quẻ Khổng Minh Thần Toán",
+                        "64 I Ching Hexagrams · 384 Moving Lines · Zhuge Liang Divine Oracle"
+                      )
+                    : t(
+                        "64 Quẻ Chu Dịch · 12 Trận Pháp · Lục Nhâm · Kỳ Môn · Thái Ất",
+                        "64 I Ching Hexagrams · 12 Sacred Spreads · Liu Ren · Qi Men · Tai Yi"
+                      )}
                 </span>
               </p>
 
@@ -9008,10 +9336,13 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       border: "1px solid rgba(255,255,255,0.38)",
                       backdropFilter: "blur(8px)",
                     }}
-                    title="Bấm để bốc quẻ • Nhấn & giữ 3 lần Kính Thiên, Kính Địa, Kính Nhân để Bốc Tam Kính"
+                    title={t(
+                      "Bấm để bốc quẻ • Nhấn & giữ 3 lần Kính Thiên, Kính Địa, Kính Nhân để Bốc Tam Kính",
+                      "Click to draw • Press & hold 3 times (Heaven, Earth, Human) for the Three Bows Ritual"
+                    )}
                   >
                     <span className="text-xl">☯</span>
-                    <span className="truncate">Bắt Đầu Bốc Quẻ</span>
+                    <span className="truncate">{t("Bắt Đầu Bốc Quẻ", "Start Divination")}</span>
                   </RitualHoldButton>
 
                   {/* Nút Liên Hệ Zalo */}
@@ -9025,10 +9356,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       border: "1px solid rgba(255,255,255,0.38)",
                       backdropFilter: "blur(8px)",
                     }}
-                    title="Liên hệ Zalo tư vấn trực tiếp: 090 285 3305"
+                    title={t("Liên hệ Zalo tư vấn trực tiếp: 090 285 3305", "Direct consultation via Zalo: +84 90 285 3305")}
                   >
                     <span className="text-xl">💬</span>
-                    <span className="truncate">Liên Hệ Zalo</span>
+                    <span className="truncate">{t("Liên Hệ Zalo", "Contact Consultation")}</span>
                   </a>
                 </div>
 
@@ -9041,10 +9372,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       else window.dispatchEvent(new CustomEvent("open-donate-modal"));
                     }}
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-serif font-bold text-amber-300 hover:text-amber-200 bg-amber-950/60 hover:bg-amber-900/80 border border-amber-600/60 hover:border-amber-400 rounded-full transition-all cursor-pointer shadow-lg hover:shadow-amber-900/30 active:scale-95 group"
-                    title="Quét mã QR donate ủng hộ dự án Cửu Nhị"
+                    title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi I Ching project")}
                   >
                     <Heart className="w-4 h-4 text-rose-400 fill-rose-500/30 group-hover:scale-110 transition-transform" />
-                    <span>Donate Ủng Hộ Dự Án</span>
+                    <span>{t("Donate Ủng Hộ Dự Án", "Support Project")}</span>
                     <QrCode className="w-3.5 h-3.5 text-amber-400 group-hover:text-amber-200" />
                   </button>
 
@@ -9052,10 +9383,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     type="button"
                     onClick={handleStartUserGuideTour}
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-serif font-bold text-[#F3E5AB] hover:text-white bg-white/10 hover:bg-white/20 border border-[#D4AF37]/65 hover:border-[#F3E5AB] rounded-full transition-all cursor-pointer shadow-lg backdrop-blur-md active:scale-95 group"
-                    title="Khởi chạy hướng dẫn sử dụng tương tác 7 bước"
+                    title={t("Khởi chạy hướng dẫn sử dụng tương tác 7 bước", "Launch the 7-step interactive walkthrough")}
                   >
                     <Compass className="w-4 h-4 text-[#D4AF37] group-hover:rotate-45 transition-transform" />
-                    <span>Hướng Dẫn Sử Dụng</span>
+                    <span>{t("Hướng Dẫn Sử Dụng", "Interactive Guide")}</span>
                   </button>
                 </div>
               </div>
@@ -9066,28 +9397,28 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               >
                 <div>
                   <div className="text-2xl font-bold tracking-tight text-[#C4963E] sm:text-3xl font-serif">64</div>
-                  <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">Quẻ Chu Dịch</div>
+                  <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">{t("Quẻ Chu Dịch", "Hexagrams")}</div>
                 </div>
                 <div>
                   <div className="text-2xl font-bold tracking-tight text-[#C4963E] sm:text-3xl font-serif">384</div>
-                  <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">Hào Tượng</div>
+                  <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">{t("Hào Tượng", "Moving Lines")}</div>
                 </div>
                 {!TEMPORARILY_HIDE_OTHER_SPREADS && (
                   <>
                     <div>
                       <div className="text-2xl font-bold tracking-tight text-[#C4963E] sm:text-3xl font-serif">12</div>
-                      <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">Trận Pháp</div>
+                      <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">{t("Trận Pháp", "Spreads")}</div>
                     </div>
                     <div>
                       <div className="text-2xl font-bold tracking-tight text-[#C4963E] sm:text-3xl font-serif">9+</div>
-                      <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">Phương Pháp</div>
+                      <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">{t("Phương Pháp", "Methods")}</div>
                     </div>
                   </>
                 )}
                 {TEMPORARILY_HIDE_OTHER_SPREADS && (
                   <div>
                     <div className="text-2xl font-bold tracking-tight text-[#C4963E] sm:text-3xl font-serif">384</div>
-                    <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">Quẻ Xăm Khổng Minh</div>
+                    <div className="text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/50">{t("Quẻ Xăm Khổng Minh", "Zhuge Liang Oracles")}</div>
                   </div>
                 )}
               </div>
@@ -9108,10 +9439,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     border: "1px solid rgba(255,255,255,0.38)",
                     backdropFilter: "blur(8px)",
                   }}
-                  title="Nhấn để bốc quẻ • Nhấn & giữ 3 lần để bốc Tam Kính"
+                  title={t("Nhấn để bốc quẻ • Nhấn & giữ 3 lần để bốc Tam Kính", "Tap to draw • Hold 3 times for Three Bows Ritual")}
                 >
                   <span className="text-base sm:text-lg">☯</span>
-                  <span className="truncate">Bắt Đầu Bốc Quẻ</span>
+                  <span className="truncate">{t("Bắt Đầu Bốc Quẻ", "Start Divination")}</span>
                 </RitualHoldButton>
 
                 <a
@@ -9124,10 +9455,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     border: "1px solid rgba(255,255,255,0.38)",
                     backdropFilter: "blur(8px)",
                   }}
-                  title="Liên hệ Zalo tư vấn trực tiếp: 090 285 3305"
+                  title={t("Liên hệ Zalo tư vấn trực tiếp: 090 285 3305", "Direct consultation via Zalo: +84 90 285 3305")}
                 >
                   <span className="text-base sm:text-lg">💬</span>
-                  <span className="truncate">Liên Hệ Zalo</span>
+                  <span className="truncate">{t("Liên Hệ Zalo", "Contact Us")}</span>
                 </a>
               </div>
 
@@ -9140,10 +9471,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     else window.dispatchEvent(new CustomEvent("open-donate-modal"));
                   }}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-semibold text-amber-300 hover:text-amber-200 bg-amber-950/60 hover:bg-amber-900/80 border border-amber-600/60 hover:border-amber-400 transition cursor-pointer shadow-md active:scale-[0.98]"
-                  title="Quét mã QR donate ủng hộ dự án Cửu Nhị"
+                  title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project")}
                 >
                   <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30 shrink-0" />
-                  <span className="truncate">Donate Ủng Hộ</span>
+                  <span className="truncate">{t("Donate Ủng Hộ", "Support Us")}</span>
                   <QrCode className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 </button>
 
@@ -9151,10 +9482,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   type="button"
                   onClick={handleStartUserGuideTour}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-semibold text-[#F3E5AB] hover:text-white bg-white/10 hover:bg-white/20 border border-[#D4AF37]/65 hover:border-[#F3E5AB] transition cursor-pointer shadow-md backdrop-blur-md active:scale-[0.98]"
-                  title="Khởi chạy hướng dẫn sử dụng tương tác 7 bước"
+                  title={t("Khởi chạy hướng dẫn sử dụng tương tác 7 bước", "Launch interactive 7-step guide")}
                 >
                   <Compass className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
-                  <span className="truncate">Hướng Dẫn Sử Dụng</span>
+                  <span className="truncate">{t("Hướng Dẫn Sử Dụng", "User Guide")}</span>
                 </button>
               </div>
             </div>
@@ -9197,7 +9528,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             <span className="h-[1px] w-8 sm:w-14 bg-gradient-to-r from-transparent to-[#D4AF37]" />
             <span className="text-[#D4AF37] text-sm leading-none">☯</span>
             <span className="font-serif text-[10px] sm:text-xs font-semibold tracking-[0.26em] uppercase text-[#F3E5AB]">
-              Cửu Nhị Huyền Đàn · 64 Quẻ Chu Dịch
+              {t("Cửu Nhị Huyền Đàn · 64 Quẻ Chu Dịch", "Cuu Nhi I Ching Sanctuary · 64 Hexagrams")}
             </span>
             <span className="text-[#D4AF37] text-sm leading-none">✦</span>
             <span className="h-[1px] w-8 sm:w-14 bg-gradient-to-l from-transparent to-[#D4AF37]" />
@@ -9280,7 +9611,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#16130F] border border-[#C4963E]/70 text-[#F3E5AB] text-xs font-semibold mb-3.5 tracking-widest uppercase shadow-[0_4px_18px_rgba(20,16,10,0.16)]">
                 <span className="text-[#D4AF37]">✦</span>
                 <span>
-                  {mode === "that_tinh"
+                  {isEn
+                    ? SPREAD_MODE_EN[mode]?.name || "64 Hexagrams & 384 Lines of the I Ching"
+                    : mode === "that_tinh"
                     ? "Trận Pháp Thất Tinh Bắc Đẩu (7 Lá Chu Dịch)"
                     : mode === "cuu_cung"
                     ? "Trận Pháp Cửu Cung Phi Tinh (9 Lá · Lạc Thư Bát Quái)"
@@ -9306,18 +9639,20 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 </span>
                 {isRitualCompleted && (
                   <span className="ml-1 px-2 py-0.5 rounded-full bg-[#C4963E]/25 text-[#F3E5AB] text-[10px] font-bold border border-[#D4AF37]">
-                    ✦ Đắc Pháp Tam Kính
+                    {t("✦ Đắc Pháp Tam Kính", "✦ Three Bows Complete")}
                   </span>
                 )}
                 {isKeepCards && (
                   <span className="ml-1 px-2 py-0.5 rounded-full bg-amber-950 text-amber-200 text-[10px] font-bold border border-[#C4963E]/80 shadow-xs">
-                    🔒 Giữ nguyên
+                    {t("🔒 Giữ nguyên", "🔒 Locked")}
                   </span>
                 )}
                 <span className="text-[#D4AF37]">✦</span>
               </div>
               <h2 className="mb-3 text-3xl font-bold text-[#1C1813] sm:text-5xl lg:text-6xl tracking-tight font-serif drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
-                {mode === "that_tinh"
+                {isEn
+                  ? SPREAD_MODE_EN[mode]?.name || "Eastern I Ching Tarot Deck"
+                  : mode === "that_tinh"
                   ? "Trận Pháp Thất Tinh"
                   : mode === "cuu_cung"
                   ? "Trận Pháp Cửu Cung"
@@ -9342,7 +9677,42 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   : "Bộ Bài I Ching Tarot Phong Cách Đông Phương"}
               </h2>
               <p className="mx-auto max-w-2xl text-base leading-relaxed text-[#5C5346] sm:text-lg font-serif">
-                {mode === "that_tinh" ? (
+                {isEn ? (
+                  mode === "khong_minh" ? (
+                    <>
+                      Draw 3 cards (Heaven · Earth · Human) — the 3rd card reveals{" "}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-950 text-[#FDE68A] text-xs sm:text-sm font-bold border border-amber-500/80 shadow-xs">
+                        ★ Card 3: Zhuge Liang Oracle #{cards[2]?.khongMinhOracleNum || 1} · {getHexagramEn(cards[2]?.hexNumber || 1)?.name || "The Creative"} (Line {cards[2]?.khongMinhLine || 1})
+                      </span>{" "}
+                      {cards[2]?.khongMinhFromMain64 && (
+                        <button
+                          type="button"
+                          onClick={handleRerollKhongMinhLine}
+                          className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-full bg-[#FAF0D7] hover:bg-[#F3E5AB] text-[#6E4E16] text-xs font-bold border border-[#C4963E]/70 transition cursor-pointer active:scale-95"
+                          title="Randomize another moving line (1–6)"
+                        >
+                          🎲 Reroll Moving Line
+                        </button>
+                      )}
+                    </>
+                  ) : mode === "thap_nhi" ? (
+                    <>
+                      Twelve dedicated decks arrayed across the 12 Earthly Branches (Rat → Pig), placing{" "}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-950 text-[#FDE68A] text-xs sm:text-sm font-bold border border-amber-500/80 shadow-xs">
+                        ★ Life Palace at {TWELVE_BRANCHES_EN[menhBranchNumber]?.name || "Tiger (Yin)"} ({TWELVE_BRANCHES_EN[menhBranchNumber]?.lunarMonth || "Lunar Month 1"})
+                      </span>{" "}
+                      <button
+                        type="button"
+                        onClick={handleRerollMenhBranch}
+                        className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-full bg-[#FAF0D7] hover:bg-[#F3E5AB] text-[#6E4E16] text-xs font-bold border border-[#C4963E]/70 transition cursor-pointer active:scale-95"
+                      >
+                        🎲 Reroll Life Palace
+                      </button>
+                    </>
+                  ) : (
+                    <>{SPREAD_MODE_EN[mode]?.subtitle || "Five millennia of I Ching wisdom reimagined through timeless visual symbolism."}</>
+                  )
+                ) : mode === "that_tinh" ? (
                   <>
                     Khảo sát toàn diện 7 phương diện: Quá khứ, Bản thân hiện tại, Diễn biến, Gợi ý chiến lược, Kết quả, Ngoại cảnh và Điểm mù bản thân.
                   </>
@@ -9466,7 +9836,12 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           <div ref={captionRef} className="relative z-10 mt-6 mb-10 text-center pointer-events-auto">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EFE9DA]/90 border border-[#C4963E]/35 text-xs sm:text-sm text-[#6E5626] font-serif tracking-wide shadow-2xs">
               <span className="text-[#C4963E]">✦</span>
-              <span>Nhấp vào từng lá bài để soi Mặt Trước &amp; Mặt Sau, tra cứu Hào Từ &amp; Luận Giải Cửu Nhị</span>
+              <span>
+                {t(
+                  "Nhấp vào từng lá bài để soi Mặt Trước & Mặt Sau, tra cứu Hào Từ & Luận Giải Cửu Nhị",
+                  "Click any card to view Front & Back art, Moving Line text & Cuu Nhi's full interpretation"
+                )}
+              </span>
               <span className="text-[#C4963E]">✦</span>
             </span>
           </div>
@@ -9494,7 +9869,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           }`}
           style={{ pointerEvents: "none" }}
         >
-          {cards.map((card, idx) => (
+          {cards.map((card, idx) => {
+            const cardDisp = getCardDisplay(card);
+            return (
             <div
               key={card.id + "-" + idx}
               ref={(el) => { slotRefs.current[idx] = el; }}
@@ -9519,11 +9896,11 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   <div className="absolute -top-7 sm:-top-8 md:-top-9 left-1/2 -translate-x-1/2 whitespace-nowrap text-center z-40 pointer-events-auto select-none">
                     {mode === "khong_minh" && idx === 2 ? (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.55)] backdrop-blur-sm">
-                        <span>{card.shortBadgeLabel || "★ 3. Quẻ Khổng Minh"}</span>
+                        <span>{cardDisp.shortBadgeLabel || t("★ 3. Quẻ Khổng Minh", "★ 3. Zhuge Liang Oracle")}</span>
                       </span>
                     ) : mode === "cuu_cung" && idx === 0 ? (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.55)] backdrop-blur-sm">
-                        <span>{card.shortBadgeLabel || "★ Lá 1: Trung Cung (5)"}</span>
+                        <span>{cardDisp.shortBadgeLabel || t("★ Lá 1: Trung Cung (5)", "★ Card 1: Center Palace (5)")}</span>
                       </span>
                     ) : mode === "thap_tinh" && idx === 1 ? (
                       <button
@@ -9537,22 +9914,26 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                             ? "bg-rose-950 text-rose-200 border-2 border-rose-500 shadow-rose-950/60"
                             : "bg-emerald-950 text-emerald-200 border-2 border-emerald-500 shadow-emerald-950/60"
                         }`}
-                        title="Bấm vào đây để đổi chiều Lá 2: Xuôi (Hỗ Trợ) ↔ Ngược (Trở Ngại)"
+                        title={t("Bấm vào đây để đổi chiều Lá 2: Xuôi (Hỗ Trợ) ↔ Ngược (Trở Ngại)", "Click to flip Card 2: Upright (Support) ↔ Reversed (Obstacle)")}
                       >
-                        <span>{isCard2Reversed ? "2. Ngược: Trở Ngại" : "2. Xuôi: Hỗ Trợ"}</span>
+                        <span>
+                          {isCard2Reversed
+                            ? t("2. Ngược: Trở Ngại", "2. Reversed: Obstacle")
+                            : t("2. Xuôi: Hỗ Trợ", "2. Upright: Support")}
+                        </span>
                         <span className="text-[10px] text-amber-300">🔄</span>
                       </button>
                     ) : mode === "thap_tinh" && idx === 0 ? (
                       <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-zinc-900/95 text-amber-200 border border-amber-600/60 shadow-lg backdrop-blur-sm">
-                        1. Tình Huống Hiện Tại
+                        {t("1. Tình Huống Hiện Tại", "1. Present Situation")}
                       </span>
                     ) : mode === "thap_tinh" && idx === 9 ? (
                       <span className="inline-block px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950/95 text-amber-200 border border-amber-500/80 shadow-lg backdrop-blur-sm">
-                        10. Lá Bài Khuyên Bảo
+                        {t("10. Lá Bài Khuyên Bảo", "10. Guiding Counsel")}
                       </span>
                     ) : mode === "thap_nhat" && idx === 0 ? (
                       <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-zinc-900/95 text-amber-200 border border-amber-600/60 shadow-lg backdrop-blur-sm">
-                        1. Tình Huống Hiện Tại
+                        {t("1. Tình Huống Hiện Tại", "1. Present Situation")}
                       </span>
                     ) : mode === "thap_nhat" && idx === 1 ? (
                       <button
@@ -9566,9 +9947,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                             ? "bg-rose-950 text-rose-200 border-2 border-rose-500 shadow-rose-950/60"
                             : "bg-emerald-950 text-emerald-200 border-2 border-emerald-500 shadow-emerald-950/60"
                         }`}
-                        title="Bấm để đổi chiều Lá 2A: Xuôi (Bổ Trợ Tích Cực) ↔ Ngược (Bổ Trợ Suy Yếu)"
+                        title={t("Bấm để đổi chiều Lá 2A: Xuôi (Bổ Trợ Tích Cực) ↔ Ngược (Bổ Trợ Suy Yếu)", "Flip Card 2A: Upright (Support) ↔ Reversed (Weakened)")}
                       >
-                        <span>{isCard2AReversed ? "2A. Ngược: Bổ Trợ Suy" : "2A. Xuôi: Bổ Trợ"}</span>
+                        <span>{isCard2AReversed ? t("2A. Ngược: Bổ Trợ Suy", "2A. Rev: Weak Support") : t("2A. Xuôi: Bổ Trợ", "2A. Up: Support")}</span>
                         <span className="text-[10px] text-amber-300">🔄</span>
                       </button>
                     ) : mode === "thap_nhat" && idx === 2 ? (
@@ -9583,22 +9964,22 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                             ? "bg-emerald-950 text-emerald-200 border-2 border-emerald-500 shadow-emerald-950/60"
                             : "bg-rose-950 text-rose-200 border-2 border-rose-500 shadow-rose-950/60"
                         }`}
-                        title="Bấm để đổi chiều Lá 2B: Xuôi (Thách Thức Trở Ngại) ↔ Ngược (Áp Lực Giảm Nhẹ)"
+                        title={t("Bấm để đổi chiều Lá 2B: Xuôi (Thách Thức Trở Ngại) ↔ Ngược (Áp Lực Giảm Nhẹ)", "Flip Card 2B: Upright (Challenge) ↔ Reversed (Easing)")}
                       >
-                        <span>{isCard2BReversed ? "2B. Ngược: Áp Lực Giảm" : "2B. Xuôi: Thách Thức"}</span>
+                        <span>{isCard2BReversed ? t("2B. Ngược: Áp Lực Giảm", "2B. Rev: Easing") : t("2B. Xuôi: Thách Thức", "2B. Up: Challenge")}</span>
                         <span className="text-[10px] text-amber-300">🔄</span>
                       </button>
                     ) : mode === "thap_nhat" && idx === 10 ? (
                       <span className="inline-block px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950/95 text-amber-200 border border-amber-500/80 shadow-lg backdrop-blur-sm">
-                        10. Lá Bài Khuyên Bảo
+                        {t("10. Lá Bài Khuyên Bảo", "10. Guiding Counsel")}
                       </span>
                     ) : mode === "thap_nhi" && card.isMenhCung ? (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.55)] backdrop-blur-sm">
-                        <span>{card.shortBadgeLabel || `★ Cung Mệnh · ${card.branchName || ""}`}</span>
+                        <span>{cardDisp.shortBadgeLabel || `★ ${t("Cung Mệnh", "Life Palace")} · ${card.branchName || ""}`}</span>
                       </span>
                     ) : (
                       <span className="inline-block px-2.5 py-0.5 rounded-full text-[10.5px] sm:text-xs font-serif font-bold bg-zinc-900/90 text-stone-100 border border-stone-600/60 shadow-lg backdrop-blur-sm">
-                        {card.shortBadgeLabel || card.positionLabel}
+                        {cardDisp.shortBadgeLabel || cardDisp.positionLabel}
                       </span>
                     )}
                   </div>
@@ -9626,23 +10007,23 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     <span className="card-symbol text-3xl sm:text-4xl opacity-65 z-10">{card.symbol}</span>
                     <div className="z-10 text-center">
                       <span className="card-name text-white font-semibold text-xs sm:text-sm tracking-wider block">
-                        {card.name}
+                        {cardDisp.name}
                       </span>
                       <span className="text-[10px] text-[#C4963E] block mt-0.5 opacity-80">
-                        {card.type === "yao" ? "Hào Từ Chu Dịch" : "64 Quẻ Chu Dịch"}
+                        {card.type === "yao" ? t("Hào Từ Chu Dịch", "I Ching Moving Line") : t("64 Quẻ Chu Dịch", "64 I Ching Hexagrams")}
                       </span>
                     </div>
                   </div>
 
-                  {/* Ảnh thẻ bài chuẩn từ assets/oss (quẻ hoặc hào) - Full hình 100% */}
+                  {/* Ảnh thẻ bài (VI: assets/oss · EN: yilore-cards/en & calligraphy yao_all) */}
                   <img
-                    alt={card.name}
+                    alt={cardDisp.name}
                     loading={idx === Math.floor(cards.length / 2) ? "eager" : "lazy"}
                     decoding="async"
                     className={`relative z-10 w-full h-full pointer-events-none select-none rounded-2xl ${
                       card.type === "yao" ? "object-contain bg-zinc-950/90 drop-shadow-md" : "object-cover"
                     }`}
-                    src={card.img}
+                    src={cardDisp.front}
                     onError={(e) => {
                       const target = e.currentTarget;
                       target.onerror = null;
@@ -9663,7 +10044,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -9695,17 +10077,19 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16130F]/90 border border-[#C4963E]/50 mb-5 shadow-xs">
                 <span className="text-[#D4AF37] text-xs">☯</span>
                 <span className="text-[11px] font-semibold tracking-[0.22em] uppercase text-[#F3E5AB]">
-                  AI × KINH DỊCH × HUYỀN HỌC PHƯƠNG ĐÔNG
+                  {t("AI × KINH DỊCH × HUYỀN HỌC PHƯƠNG ĐÔNG", "CUU NHI × I CHING × EASTERN WISDOM")}
                 </span>
               </div>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1C1813] font-serif leading-tight mb-5">
-                Mang trí tuệ cổ nhân vào<br />
-                <span className="text-[#B8862D]">cuộc sống hôm nay</span>
+                {t("Mang trí tuệ cổ nhân vào", "Bringing ancient wisdom into")}
+                <br />
+                <span className="text-[#B8862D]">{t("cuộc sống hôm nay", "everyday decisions")}</span>
               </h2>
               <p className="text-base sm:text-lg leading-relaxed mb-7 text-[#5A5043] font-serif">
-                Khi bạn cảm thấy bế tắc trong sự nghiệp, tình cảm hay những ngã rẽ cuộc đời,
-                I Ching Tarot kết hợp phương pháp chiêm bốc cổ truyền và AI để chuyển hóa
-                sự phức tạp thành hướng dẫn rõ ràng, có thể hành động.
+                {t(
+                  "Khi bạn cảm thấy bế tắc trong sự nghiệp, tình cảm hay những ngã rẽ cuộc đời, I Ching Tarot kết hợp phương pháp chiêm bốc cổ truyền và trí tuệ Cửu Nhị để chuyển hóa sự phức tạp thành hướng dẫn rõ ràng, có thể hành động.",
+                  "Whenever you stand at a crossroads in career, relationships, or life direction, I Ching Tarot unites timeless classical divination with Little Dragon Cuu Nhi's insight—turning uncertainty into clear, actionable guidance."
+                )}
               </p>
 
               <div className="space-y-3.5 mb-8">
@@ -9714,7 +10098,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     <div className="w-2 h-2 rounded-full bg-[#C4963E]" />
                   </div>
                   <span className="text-sm sm:text-base text-[#3D352B]">
-                    Luận giải AI: hướng dẫn tập trung, sắc sảo cho từng câu hỏi cụ thể của bạn
+                    {t(
+                      "Luận giải Tiểu Long Cửu Nhị: hướng dẫn tập trung, sắc sảo cho từng câu hỏi cụ thể của bạn",
+                      "Little Dragon Cuu Nhi Readings: focused, nuanced counsel tailored to your specific question"
+                    )}
                   </span>
                 </div>
 
@@ -9724,8 +10111,14 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   </div>
                   <span className="text-sm sm:text-base text-[#3D352B]">
                     {TEMPORARILY_HIDE_OTHER_SPREADS
-                      ? "Quẻ Khổng Minh Thần Toán: Bốc 3 lá, lấy lá thứ 3 cuối cùng định hào & 384 quẻ xăm linh ứng"
-                      : "Đa dạng phương pháp: Bốc bài, Xăm Khổng Minh, Cỏ Thi, 3 Đồng Xu, Mai Hoa, Lục Nhâm"}
+                      ? t(
+                          "Quẻ Khổng Minh Thần Toán: Bốc 3 lá, lấy lá thứ 3 cuối cùng định hào & 384 quẻ xăm linh ứng",
+                          "Zhuge Liang Divine Oracle: Draw 3 cards — the 3rd card locks the moving line & maps to 384 classical oracles"
+                        )
+                      : t(
+                          "Đa dạng phương pháp: Bốc bài, Xăm Khổng Minh, Cỏ Thi, 3 Đồng Xu, Mai Hoa, Lục Nhâm",
+                          "Multiple classical methods: Card Draw, Zhuge Liang Oracle, Yarrow Stalks, Three Coins, Plum Blossom & Six Ren"
+                        )}
                   </span>
                 </div>
 
@@ -9735,7 +10128,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       <div className="w-2 h-2 rounded-full bg-[#C4963E]" />
                     </div>
                     <span className="text-sm sm:text-base text-[#3D352B]">
-                      12 trận pháp trải bài từ đơn giản đến chuyên sâu (Thất Tinh, Cửu Cung, Thập Nhị Cung)
+                      {t(
+                        "12 trận pháp trải bài từ đơn giản đến chuyên sâu (Thất Tinh, Cửu Cung, Thập Nhị Cung)",
+                        "12 sacred spread layouts from single-card focus to Seven Stars, Nine Palaces, and Twelve Houses"
+                      )}
                     </span>
                   </div>
                 )}
@@ -9764,7 +10160,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       >
                         印
                       </span>
-                      <span>Hương Án Khởi Niệm · Câu Hỏi Chiêm Bốc</span>
+                      <span>{t("Hương Án Khởi Niệm · Câu Hỏi Chiêm Bốc", "Incense Altar · Your Divination Question")}</span>
                     </label>
                     <div className="flex items-center gap-2.5">
                       <button
@@ -9778,17 +10174,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                             ? "bg-[#9E2A2B] text-amber-50 border-[#D4AF37] animate-pulse"
                             : "bg-[#FFFDF8] hover:bg-[#FAF0D7] text-[#4A320A] border-[#8A6220]/80"
                         }`}
-                        title="Nhập câu hỏi bằng giọng nói tiếng Việt"
+                        title={t("Nhập câu hỏi bằng giọng nói tiếng Việt", "Dictate your question by voice")}
                       >
                         <span aria-hidden="true">
                           {isTranscribingVoiceQ ? "⏳" : isRecordingVoiceQ ? "🔴" : "🎙️"}
                         </span>
                         <span>
                           {isTranscribingVoiceQ
-                            ? "Đang dịch..."
+                            ? t("Đang dịch...", "Transcribing...")
                             : isRecordingVoiceQ
-                            ? `Đang nghe (${formatSecondsMMSS(voiceRecordSec)}) · Bấm để xong`
-                            : "Nói câu hỏi"}
+                            ? t(`Đang nghe (${formatSecondsMMSS(voiceRecordSec)}) · Bấm để xong`, `Listening (${formatSecondsMMSS(voiceRecordSec)}) · Tap to stop`)
+                            : t("Nói câu hỏi", "Speak Question")}
                         </span>
                       </button>
                       {userIntentQuestion.trim() ? (
@@ -9796,14 +10192,14 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                           type="button"
                           onClick={() => handleQuestionChange("")}
                           className="min-h-7 px-2 py-1 rounded-md text-[11px] text-[#5C3D0E] hover:text-[#9E2A2B] hover:bg-[#FFFDF8]/70 font-semibold transition cursor-pointer flex items-center gap-1"
-                          title="Xóa nội dung câu hỏi & câu trả lời Hương Án"
+                          title={t("Xóa nội dung câu hỏi & câu trả lời Hương Án", "Clear question")}
                         >
                           <span aria-hidden="true">✕</span>
-                          <span>Xóa</span>
+                          <span>{t("Xóa", "Clear")}</span>
                         </button>
                       ) : (
                         <span className="hidden sm:inline text-xs italic text-[#6B532E] font-serif">
-                          “Tâm tĩnh tắc linh”
+                          {t("“Tâm tĩnh tắc linh”", "“Still the mind, and clarity arises”")}
                         </span>
                       )}
                     </div>
@@ -9815,13 +10211,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     rows={2}
                     value={userIntentQuestion}
                     onChange={(e) => handleQuestionChange(e.target.value)}
-                    placeholder="Nhập câu hỏi hoặc sự việc đang trăn trở (VD: Sự nghiệp tháng tới diễn biến ra sao? Có nên ký kết hợp tác này không?...)"
+                    placeholder={t(
+                      "Nhập câu hỏi hoặc sự việc đang trăn trở (VD: Sự nghiệp tháng tới diễn biến ra sao? Có nên ký kết hợp tác này không?...)",
+                      "Enter the question or crossroads on your mind (e.g., How will my career unfold next month? Should I sign this partnership?...)"
+                    )}
                     className="w-full h-auto min-h-[5.25rem] max-h-56 [field-sizing:content] resize-y rounded-xl bg-[#FFFFFF] border-[1.5px] border-[#8A6220] hover:border-[#6B4A14] px-4 py-3 text-base text-[#18120B] font-medium placeholder:text-[#6B5638] placeholder:font-normal focus-visible:border-[#9E2A2B] focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[#9E2A2B]! transition leading-relaxed font-serif shadow-[0_2px_10px_rgba(62,42,14,0.08),inset_0_1px_0_rgba(255,255,255,1)]"
                   />
                 </div>
               </div>
 
-              {/* MODULE 2: CỬU NHỊ COMMAND DOCK (NGỌC GIẢN KÍNH MỜ GIẤY TUYÊN THÀNH HÒA QUYỆN NÚI THỦY MẶC) */}
+              {/* MODULE 2: CỬU NHỊ COMMAND DOCK */}
               <div
                 className="mt-4 w-full rounded-2xl border border-[#C4963E]/45 p-4 sm:p-5 backdrop-blur-xl flex flex-col gap-3.5"
                 style={{
@@ -9836,29 +10235,29 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     <span className="text-[#B8862D] text-xs">☯</span>
                     <span>
                       {TEMPORARILY_HIDE_OTHER_SPREADS
-                        ? `Cửu Nhị Command Dock · ${SPREAD_MODE_NAMES[mode] || "Trận Pháp"}`
-                        : "Cửu Nhị Command Dock · Chọn Trận Pháp"}
+                        ? `${t("Cửu Nhị Command Dock", "Cuu Nhi Command Dock")} · ${getSpreadName(mode)}`
+                        : t("Cửu Nhị Command Dock · Chọn Trận Pháp", "Cuu Nhi Command Dock · Select Spread")}
                     </span>
                   </span>
                   <div className="flex items-center gap-1.5">
                     {isRitualCompleted && (
                       <span className="text-[10px] font-bold text-[#F3E5AB] bg-[#1C1610] border border-[#D4AF37] px-2.5 py-0.5 rounded-full shadow-2xs">
-                        ✦ Đắc Pháp
+                        {t("✦ Đắc Pháp", "✦ Empowered")}
                       </span>
                     )}
                     {isKeepCards && (
                       <span className="text-[10px] font-semibold text-[#7A5518] bg-[#FAF0D7] border border-[#C4963E]/55 px-2.5 py-0.5 rounded-full">
-                        🔒 Đang khóa bài
+                        {t("🔒 Đang khóa bài", "🔒 Cards Locked")}
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={handleStartUserGuideTour}
                       className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-serif font-bold text-[#6E4E16] hover:text-[#1C1610] bg-[#FAF0D7]/90 hover:bg-[#F3E5AB] border border-[#C4963E]/60 transition cursor-pointer shadow-2xs active:scale-95"
-                      title="Mở hướng dẫn sử dụng tương tác 7 bước"
+                      title={t("Mở hướng dẫn sử dụng tương tác 7 bước", "Open 7-step interactive guide")}
                     >
                       <Compass className="w-3 h-3 text-[#B8862D]" />
-                      <span>Hướng dẫn</span>
+                      <span>{t("Hướng dẫn", "Guide")}</span>
                     </button>
                   </div>
                 </div>
@@ -9954,8 +10353,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                           <span className="truncate">
                             {TEMPORARILY_HIDE_OTHER_SPREADS
                               ? mode === "khong_minh"
-                                ? "Quẻ Khổng Minh Thần Toán (3 Lá · Bấm Rút Quẻ Mới)"
-                                : "Quẻ Khổng Minh Thần Toán (3 Lá · Bấm Chuyển Sang Quẻ Khổng Minh)"
+                                ? t(
+                                    "Quẻ Khổng Minh Thần Toán (3 Lá · Bấm Rút Quẻ Mới)",
+                                    "Zhuge Liang Divine Oracle (3 Cards · Tap to Draw)"
+                                  )
+                                : t(
+                                    "Quẻ Khổng Minh Thần Toán (3 Lá · Bấm Chuyển Sang Quẻ Khổng Minh)",
+                                    "Zhuge Liang Divine Oracle (3 Cards · Switch Spread)"
+                                  )
+                              : isEn
+                              ? SPREAD_MODE_EN[sp.id]?.short || sp.short
                               : sp.short}
                           </span>
                           {isLockedForGuest && (
@@ -10021,10 +10428,23 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     <span className="font-bold flex flex-wrap items-center gap-1.5">
                       <span className="text-[#B8862D]">★</span>
                       <span>
-                        Lá 3 (Quẻ Khổng Minh #{cards[2].khongMinhOracleNum || 1}): {cards[2].name} · Động Hào {cards[2].khongMinhLine || 1}{" "}
-                        <span className="font-normal text-[#7A5518]">
-                          ({cards[2].khongMinhFromMain64 ? "64 Lá Chính ➔ Random Hào" : "Bộ 384 Hào"})
-                        </span>
+                        {isEn ? (
+                          <>
+                            Card 3 (Zhuge Liang Oracle #{cards[2].khongMinhOracleNum || 1}):{" "}
+                            {getHexagramEn(cards[2].hexNumber)?.name || cards[2].name} · Moving Line{" "}
+                            {cards[2].khongMinhLine || 1}{" "}
+                            <span className="font-normal text-[#7A5518]">
+                              ({cards[2].khongMinhFromMain64 ? "64 Main Cards ➔ Random Line" : "384 Moving-Line Deck"})
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            Lá 3 (Quẻ Khổng Minh #{cards[2].khongMinhOracleNum || 1}): {cards[2].name} · Động Hào {cards[2].khongMinhLine || 1}{" "}
+                            <span className="font-normal text-[#7A5518]">
+                              ({cards[2].khongMinhFromMain64 ? "64 Lá Chính ➔ Random Hào" : "Bộ 384 Hào"})
+                            </span>
+                          </>
+                        )}
                       </span>
                     </span>
                     {cards[2].khongMinhFromMain64 && (
@@ -10032,10 +10452,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         type="button"
                         onClick={handleRerollKhongMinhLine}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1C1610] hover:brightness-125 text-[#F3E5AB] text-[11px] font-bold border border-[#D4AF37]/80 transition cursor-pointer active:scale-95"
-                        title="Random sang 1 hào động khác (1–6) cho lá Quẻ Chính thứ 3"
+                        title={t("Random sang 1 hào động khác (1–6) cho lá Quẻ Chính thứ 3", "Randomize another moving line (1–6) for Card 3")}
                       >
                         <span>🎲</span>
-                        <span>Random Hào Động</span>
+                        <span>{t("Random Hào Động", "Reroll Line")}</span>
                       </button>
                     )}
                   </div>
@@ -10047,19 +10467,28 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     <span className="font-bold flex items-center gap-1.5">
                       <span className="text-[#B8862D]">★</span>
                       <span>
-                        Cung Mệnh tự động: Địa Chi{" "}
-                        {TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNumber)?.name || "Dần"} (
-                        {TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNumber)?.lunarMonth || "Tháng Giêng"})
+                        {isEn ? (
+                          <>
+                            Auto Life Palace: {TWELVE_BRANCHES_EN[menhBranchNumber]?.name || "Tiger (Yin)"} (
+                            {TWELVE_BRANCHES_EN[menhBranchNumber]?.lunarMonth || "Lunar Month 1"})
+                          </>
+                        ) : (
+                          <>
+                            Cung Mệnh tự động: Địa Chi{" "}
+                            {TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNumber)?.name || "Dần"} (
+                            {TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNumber)?.lunarMonth || "Tháng Giêng"})
+                          </>
+                        )}
                       </span>
                     </span>
                     <button
                       type="button"
                       onClick={handleRerollMenhBranch}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1C1610] hover:brightness-125 text-[#F3E5AB] text-[11px] font-bold border border-[#D4AF37]/80 transition cursor-pointer active:scale-95"
-                      title="Random sang vị trí Địa Chi khác làm ★ Cung Mệnh"
+                      title={t("Random sang vị trí Địa Chi khác làm ★ Cung Mệnh", "Reroll the ★ Life Palace branch")}
                     >
                       <span>🎲</span>
-                      <span>Random Cung Mệnh</span>
+                      <span>{t("Random Cung Mệnh", "Reroll Life Palace")}</span>
                     </button>
                   </div>
                 )}
@@ -10077,7 +10506,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                           ? "bg-[#F5E8C7] text-[#5C3D0E] border border-[#C4963E] font-bold shadow-2xs"
                           : "bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] border border-[#C4963E]/30"
                       }`}
-                      title="Ô giữ nguyên: Bật/Tắt giữ nguyên các lá bài hiện tại khi đổi trận pháp"
+                      title={t(
+                        "Ô giữ nguyên: Bật/Tắt giữ nguyên các lá bài hiện tại khi đổi trận pháp",
+                        "Toggle Keep Cards to preserve or redraw cards"
+                      )}
                     >
                       <span
                         className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] font-bold shrink-0 ${
@@ -10088,7 +10520,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       >
                         ✓
                       </span>
-                      <span className="truncate">Giữ nguyên</span>
+                      <span className="truncate">{t("Giữ nguyên", "Keep Cards")}</span>
                     </RitualHoldButton>
 
                     {/* Nút Lưu Quẻ */}
@@ -10096,10 +10528,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       type="button"
                       onClick={() => setIsSaveDialogOpen(true)}
                       className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
-                      title="Lưu trải bài hiện tại kèm Câu hỏi AI và Đáp án tự điền"
+                      title={t("Lưu trải bài hiện tại kèm Câu hỏi AI và Đáp án tự điền", "Save this reading with your question and notes")}
                     >
                       <Bookmark className="w-3.5 h-3.5 text-[#B8862D]" />
-                      <span>Lưu Quẻ</span>
+                      <span>{t("Lưu Quẻ", "Save")}</span>
                     </button>
 
                     {/* Nút Mở Quẻ */}
@@ -10110,10 +10542,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         setIsSavedSpreadsModalOpen(true);
                       }}
                       className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
-                      title="Mở danh sách các quẻ đã lưu"
+                      title={t("Mở danh sách các quẻ đã lưu", "Open your saved readings")}
                     >
                       <FolderOpen className="w-3.5 h-3.5 text-[#B8862D]" />
-                      <span>Mở Quẻ</span>
+                      <span>{t("Mở Quẻ", "Saved")}</span>
                       {savedSpreads.length > 0 && (
                         <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#1C1610] text-[#F3E5AB]">
                           {savedSpreads.length}
@@ -10129,10 +10561,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         setIsTempSpreadsModalOpen(true);
                       }}
                       className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
-                      title="Mở danh sách các quẻ tạm thời mới mở hôm nay chưa nhấn lưu"
+                      title={t("Mở danh sách các quẻ tạm thời mới mở hôm nay chưa nhấn lưu", "View today's unsaved draws")}
                     >
                       <Clock className="w-3.5 h-3.5 text-[#B8862D]" />
-                      <span className="truncate">Quẻ Tạm</span>
+                      <span className="truncate">{t("Quẻ Tạm", "Recent")}</span>
                       {tempSpreads.length > 0 && (
                         <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#F3E5AB] text-[#5C3D0E] border border-[#C4963E]/60">
                           {tempSpreads.length}
@@ -10141,7 +10573,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     </button>
                   </div>
 
-                  {/* CỤM 3: HERO CTA - CHÉP QUẺ BÀI & CÂU HỎI CHO AI (ĐIỂM NHẤN SƠN MÀI HỔ PHÁCH × VÀNG KIM HOÀNG GIA) */}
+                  {/* CỤM 3: HERO CTA - CHÉP QUẺ BÀI & CÂU HỎI CHO AI */}
                   <div className="relative w-full">
                     <button
                       type="button"
@@ -10164,25 +10596,28 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                               boxShadow: "0 10px 24px -4px rgba(28, 22, 16, 0.28), inset 0 1px 0 rgba(212, 175, 55, 0.35)",
                             }
                       }
-                      title="Sao chép hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch (kèm câu hỏi & phương pháp luận giải) để gửi cho AI phân tích"
+                      title={t(
+                        "Sao chép hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch (kèm câu hỏi & phương pháp luận giải)",
+                        "Copy the full English spread, moving lines & your question for deep reading"
+                      )}
                     >
                       <span className="text-base text-[#E5C158] shrink-0" aria-hidden="true">
                         {copiedAI ? "✓" : copyAiFailed ? "!" : mode === "khong_minh" ? "⚡" : isRitualCompleted ? "✨" : "⚡"}
                       </span>
                       <span>
                         {copiedAI
-                          ? "Đã Sao Chép Toàn Bộ Quẻ Cho AI!"
+                          ? t("Đã Sao Chép Toàn Bộ Quẻ Cho AI!", "Copied Full Spread to Clipboard!")
                           : copyAiFailed
-                          ? "Sao Chép Lỗi — Bấm Để Thử Lại"
+                          ? t("Sao Chép Lỗi — Bấm Để Thử Lại", "Copy Failed — Click to Retry")
                           : mode === "khong_minh"
-                          ? "Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI"
+                          ? t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question")
                           : isRitualCompleted
-                          ? "Chép Toàn Thư Bách Khoa Cho AI (Đắc Pháp)"
-                          : "Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI"}
+                          ? t("Chép Toàn Thư Bách Khoa Cho AI (Đắc Pháp)", "Copy Full Encyclopedia Reading")
+                          : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question")}
                       </span>
                       {(userIntentQuestion.trim() || userCustomAnswer.trim()) && !copiedAI && !copyAiFailed && (
                         <span className="text-[10px] font-sans font-bold text-[#1C1610] bg-[#F3E5AB] px-2 py-0.5 rounded-full border border-[#D4AF37]">
-                          +Kèm Tâm Niệm
+                          {t("+Kèm Tâm Niệm", "+With Question")}
                         </span>
                       )}
                     </button>
@@ -10213,14 +10648,14 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     border: "1px solid rgba(212, 175, 55, 0.75)",
                     boxShadow: "0 6px 18px rgba(184, 134, 45, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
                   }}
-                  title="Quét mã QR donate ủng hộ dự án Cửu Nhị"
+                  title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi I Ching project")}
                 >
                   <Heart className="w-4 h-4 text-rose-500 fill-rose-500/20 group-hover:scale-110 transition-transform" />
-                  <span>Donate Ủng Hộ</span>
+                  <span>{t("Donate Ủng Hộ", "Support Project")}</span>
                   <QrCode className="w-3.5 h-3.5 text-amber-600" />
                 </button>
 
-                {/* Ngôn ngữ & Đăng nhập / Tài khoản Cửu Nhị (Đồng bộ vỏ Lụa Tuyên Thành + nút Sơn Mài Hổ Phách, xóa bỏ bg-stone-50 & bg-black) */}
+                {/* Ngôn ngữ & Đăng nhập / Tài khoản Cửu Nhị */}
                 <div
                   className="inline-flex h-11 items-center gap-2 rounded-full px-1.5 pl-3 backdrop-blur-md"
                   style={{
@@ -10233,34 +10668,58 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     <button
                       type="button"
                       onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-                      className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-serif font-bold text-[#4A3B28] transition hover:text-[#1C1610]"
-                      aria-label="Language"
-                      title="Chuyển đổi ngôn ngữ"
+                      aria-expanded={isLangMenuOpen}
+                      aria-haspopup="true"
+                      className="flex h-8 min-w-[44px] cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-serif font-bold text-[#4A3B28] transition hover:text-[#1C1610] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                      aria-label={t("Chuyển đổi ngôn ngữ", "Switch language")}
+                      title={t("Chuyển đổi ngôn ngữ", "Switch language")}
                     >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="text-[#996515]">
+                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" className="text-[#996515]">
                         <path d="M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20" stroke="currentColor" strokeWidth="1.6" />
                         <path d="M12 2a15 15 0 000 20M12 2a15 15 0 010 20" stroke="currentColor" strokeWidth="1.6" />
                       </svg>
-                      <span className="uppercase tracking-wider text-[11px]">VI</span>
+                      <span className="uppercase tracking-wider text-[11px]">{lang.toUpperCase()}</span>
                     </button>
                     {isLangMenuOpen && (
-                      <ul className="absolute bottom-full left-0 z-[120] mb-2 min-w-[10.5rem] rounded-xl border border-[#C4963E]/45 bg-[#FDFBF7] py-1 shadow-xl text-left">
-                        <li>
-                          <a className="block px-3 py-2 text-sm bg-[#F5E8C7]/70 text-[#5C3D0E] font-semibold" href="#">
-                            🇻🇳 Tiếng Việt
-                          </a>
-                        </li>
-                        <li>
-                          <a className="block px-3 py-2 text-sm text-[#4A3B28] hover:bg-[#FAF3E3]" href="#">
-                            🇬🇧 English
-                          </a>
-                        </li>
-                        <li>
-                          <a className="block px-3 py-2 text-sm text-[#4A3B28] hover:bg-[#FAF3E3]" href="#">
-                            🇹🇼 繁體中文
-                          </a>
-                        </li>
-                      </ul>
+                      <div
+                        className="absolute bottom-full left-0 z-[120] mb-2 min-w-[11rem] rounded-xl border border-[#C4963E]/45 bg-[#FDFBF7] py-1 shadow-xl text-left"
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") setIsLangMenuOpen(false);
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLang("vi");
+                            setIsLangMenuOpen(false);
+                          }}
+                          aria-current={lang === "vi" ? "true" : undefined}
+                          className={`w-full text-left flex items-center justify-between px-3 py-2 text-sm transition cursor-pointer ${
+                            lang === "vi"
+                              ? "bg-[#F5E8C7]/80 text-[#5C3D0E] font-bold"
+                              : "text-[#4A3B28] hover:bg-[#FAF3E3]"
+                          }`}
+                        >
+                          <span>🇻🇳 Tiếng Việt</span>
+                          {lang === "vi" && <span aria-hidden="true">✓</span>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLang("en");
+                            setIsLangMenuOpen(false);
+                          }}
+                          aria-current={lang === "en" ? "true" : undefined}
+                          className={`w-full text-left flex items-center justify-between px-3 py-2 text-sm transition cursor-pointer ${
+                            lang === "en"
+                              ? "bg-[#F5E8C7]/80 text-[#5C3D0E] font-bold"
+                              : "text-[#4A3B28] hover:bg-[#FAF3E3]"
+                          }`}
+                        >
+                          <span>🇬🇧 English</span>
+                          {lang === "en" && <span aria-hidden="true">✓</span>}
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -10274,7 +10733,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         id="btn-user-cuunhi-badge"
                         onClick={() => onEnterApp("yilore")}
                         className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#2A2118] to-[#1C1610] border border-[#D4AF37]/75 px-3.5 text-xs font-serif font-bold text-[#F3E5AB] transition hover:brightness-110 shadow-2xs cursor-pointer"
-                        title="Nhấn để vào ứng dụng Cửu Nhị (/en/app)"
+                        title={t("Nhấn để vào ứng dụng Cửu Nhị", "Open the Cuu Nhi App Suite")}
                       >
                         <span className="text-[#D4AF37]">☯</span>
                         <span className="max-w-[100px] truncate">{currentUser.name}</span>
@@ -10287,9 +10746,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                           type="button"
                           onClick={onLogout}
                           className="inline-flex h-8 items-center justify-center rounded-full px-2.5 text-xs font-semibold text-[#6E5D47] hover:text-[#9E2A2B] hover:bg-[#EFE6D5] transition cursor-pointer"
-                          title="Đăng xuất tài khoản Cửu Nhị"
+                          title={t("Đăng xuất tài khoản Cửu Nhị", "Sign out of your account")}
                         >
-                          Thoát
+                          {t("Thoát", "Sign Out")}
                         </button>
                       )}
                     </div>
@@ -10305,7 +10764,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         boxShadow: "0 4px 10px rgba(28, 22, 16, 0.22)",
                       }}
                     >
-                      Đăng nhập
+                      {t("Đăng nhập", "Sign In")}
                     </button>
                   )}
                 </div>
@@ -10430,25 +10889,33 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       <footer className="bg-[#080810] py-10 px-6 text-center border-t border-white/10 text-stone-300">
         <div className="flex items-center justify-center gap-2.5 mb-4">
           <span className="h-8 w-8 rounded-xl bg-zinc-900 border border-[#C4963E]/40 flex items-center justify-center overflow-hidden">
-            <BrandMark size={24} title="Cửu Nhị" />
+            <BrandMark size={24} title={t("Cửu Nhị", "Cuu Nhi")} />
           </span>
           <span className="font-serif text-lg font-bold text-white tracking-wide">
-            I Ching Tarot · Cửu Nhị
+            {t("I Ching Tarot · Cửu Nhị", "I Ching Tarot · Cuu Nhi")}
           </span>
         </div>
 
         <div className="flex items-center justify-center gap-6 mb-6 flex-wrap text-xs text-stone-400">
           <button type="button" onClick={() => onEnterApp("divination")} className="hover:text-white transition cursor-pointer">
-            ☯ Bốc Quẻ
+            {t("☯ Bốc Quẻ", "☯ Divination")}
           </button>
-          <button type="button" onClick={() => window.open(getHexagramsUrl(), "_blank", "noopener,noreferrer")} className="text-[#C4963E] hover:underline font-semibold cursor-pointer">
-            📖 Bách Khoa 64 Quẻ Kinh Dịch ↗
+          <button
+            type="button"
+            onClick={() => window.open(isEn ? "/en/hexagram/" : getHexagramsUrl(), "_blank", "noopener,noreferrer")}
+            className="text-[#C4963E] hover:underline font-semibold cursor-pointer"
+          >
+            {t("📖 Bách Khoa 64 Quẻ Kinh Dịch ↗", "📖 64 Hexagrams Encyclopedia ↗")}
           </button>
-          <button type="button" onClick={() => window.open(getBlogUrl(), "_blank", "noopener,noreferrer")} className="text-[#C4963E] hover:underline font-semibold cursor-pointer">
-            📝 Blog Dịch Học ↗
+          <button
+            type="button"
+            onClick={() => window.open(isEn ? "/en/blog/" : getBlogUrl(), "_blank", "noopener,noreferrer")}
+            className="text-[#C4963E] hover:underline font-semibold cursor-pointer"
+          >
+            {t("📝 Blog Dịch Học ↗", "📝 I Ching Blog ↗")}
           </button>
           <button type="button" onClick={() => onEnterApp("pricing")} className="hover:text-white transition cursor-pointer">
-            Báo Giá
+            {t("Báo Giá", "Pricing")}
           </button>
           <button
             type="button"
@@ -10457,23 +10924,28 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               else window.dispatchEvent(new CustomEvent("open-donate-modal"));
             }}
             className="hover:text-amber-300 text-amber-400/90 font-semibold transition cursor-pointer flex items-center gap-1.5"
-            title="Quét mã QR donate ủng hộ dự án Cửu Nhị"
+            title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project")}
           >
             <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30" />
-            <span>Donate Ủng Hộ</span>
+            <span>{t("Donate Ủng Hộ", "Support Project")}</span>
             <QrCode className="w-3.5 h-3.5 text-amber-400" />
           </button>
         </div>
 
         <p className="text-[11px] text-stone-500 m-0">
-          Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm
+          {t(
+            "Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm",
+            "I Ching Tarot Divination · 周易塔羅 · 5,000 Years of Eastern Wisdom"
+          )}
         </p>
       </footer>
 
       {/* ══════════════════════════════════════════════════════════════════
           7. MODAL: CHI TIẾT THẺ BÀI (HỘP GẤM BẢO VẬT 2 MẶT)
           ══════════════════════════════════════════════════════════════════ */}
-      {selectedCard && (
+      {selectedCard && (() => {
+        const selDisp = getCardDisplay(selectedCard);
+        return (
         <div
           className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/88 backdrop-blur-md overflow-y-auto"
           onClick={() => setSelectedCard(null)}
@@ -10495,7 +10967,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               type="button"
               onClick={() => setSelectedCard(null)}
               className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-[#C4963E]/30 border border-[#C4963E]/30 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer z-10"
-              title="Đóng bảng chi tiết"
+              title={t("Đóng bảng chi tiết", "Close card viewer")}
+              aria-label={t("Đóng", "Close")}
             >
               ✕
             </button>
@@ -10511,7 +10984,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     : "text-[#D8C8A8] hover:text-white"
                 }`}
               >
-                ✦ Cả 2 Mặt
+                {t("✦ Cả 2 Mặt", "✦ Both Sides")}
               </button>
               <button
                 type="button"
@@ -10522,7 +10995,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     : "text-[#D8C8A8] hover:text-white"
                 }`}
               >
-                Mặt Trước
+                {t("Mặt Trước", "Front")}
               </button>
               <button
                 type="button"
@@ -10533,7 +11006,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     : "text-[#D8C8A8] hover:text-white"
                 }`}
               >
-                Mặt Sau
+                {t("Mặt Sau", "Back")}
               </button>
             </div>
 
@@ -10543,7 +11016,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 {/* Khung Mặt Trước */}
                 <div className="flex flex-col items-center">
                   <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
-                    <span className="text-[#D4AF37]">✦</span> Mặt Trước (Quẻ Tượng)
+                    <span className="text-[#D4AF37]">✦</span> {t("Mặt Trước (Quẻ Tượng)", "Front (Hexagram Art)")}
                   </span>
                   <div
                     className={`relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition-transform duration-500 ${
@@ -10562,8 +11035,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     }}
                   >
                     <img
-                      src={selectedCard.img}
-                      alt={`${selectedCard.name} - Mặt trước`}
+                      src={selDisp.front}
+                      alt={`${selDisp.name} - ${t("Mặt trước", "Front")}`}
                       className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                       onError={(e) => {
                         const target = e.currentTarget;
@@ -10582,7 +11055,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 {/* Khung Mặt Sau */}
                 <div className="flex flex-col items-center">
                   <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
-                    <span className="text-[#D4AF37]">✦</span> Mặt Sau (Thoán Từ)
+                    <span className="text-[#D4AF37]">✦</span> {t("Mặt Sau (Thoán Từ)", "Back (Judgment)")}
                   </span>
                   <div
                     className="relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition"
@@ -10594,13 +11067,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     }}
                   >
                     <img
-                      src={
-                        selectedCard.backImg ||
-                        (selectedCard.type === "yao"
-                          ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}b.webp`
-                          : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}b.webp`)
-                      }
-                      alt={`${selectedCard.name} - Mặt sau`}
+                      src={selDisp.back}
+                      alt={`${selDisp.name} - ${t("Mặt sau", "Back")}`}
                       className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                       onError={(e) => {
                         const target = e.currentTarget;
@@ -10619,7 +11087,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             ) : (
               <div className="relative z-10 mx-auto flex flex-col items-center justify-center mb-4">
                 <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
-                  <span className="text-[#D4AF37]">✦</span> {modalCardView === "front" ? "Mặt Trước (Quẻ Tượng)" : "Mặt Sau (Thoán Từ)"}
+                  <span className="text-[#D4AF37]">✦</span>{" "}
+                  {modalCardView === "front" ? t("Mặt Trước (Quẻ Tượng)", "Front (Hexagram Art)") : t("Mặt Sau (Thoán Từ)", "Back (Judgment)")}
                 </span>
                 <div
                   className={`relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition-transform duration-500 ${
@@ -10638,15 +11107,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   }}
                 >
                   <img
-                    src={
-                      modalCardView === "front"
-                        ? selectedCard.img
-                        : selectedCard.backImg ||
-                          (selectedCard.type === "yao"
-                            ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}b.webp`
-                            : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}b.webp`)
-                    }
-                    alt={`${selectedCard.name} - ${modalCardView === "front" ? "Mặt trước" : "Mặt sau"}`}
+                    src={modalCardView === "front" ? selDisp.front : selDisp.back}
+                    alt={`${selDisp.name} - ${modalCardView === "front" ? t("Mặt trước", "Front") : t("Mặt sau", "Back")}`}
                     className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                     onError={(e) => {
                       const target = e.currentTarget;
@@ -10665,7 +11127,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               </div>
             )}
 
-            {selectedCard.positionLabel && (
+            {selDisp.positionLabel && (
               <div className="relative z-10 mb-3 flex flex-wrap items-center justify-center gap-2">
                 <span
                   className={`inline-block px-3.5 py-1 rounded-full text-xs font-bold font-serif tracking-wider ${
@@ -10676,16 +11138,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       : "bg-[#C4963E]/20 text-[#F3E5AB] border border-[#C4963E]/55"
                   }`}
                 >
-                  Vị trí: {selectedCard.positionLabel}
+                  {t("Vị trí:", "Position:")} {selDisp.positionLabel}
                 </span>
                 {mode === "khong_minh" && selectedCard.slotIndex === 2 && selectedCard.khongMinhFromMain64 && (
                   <button
                     type="button"
                     onClick={handleRerollKhongMinhLine}
                     className="px-3 py-1 rounded-full text-xs font-bold bg-[#1C1610] hover:bg-[#2A2118] text-[#F3E5AB] border border-[#D4AF37]/80 transition cursor-pointer flex items-center gap-1 shadow-md"
-                    title="Gieo ngẫu nhiên lại hào động (1–6) cho lá Quẻ Chính thứ 3"
+                    title={t("Gieo ngẫu nhiên lại hào động (1–6) cho lá Quẻ Chính thứ 3", "Randomize another moving line (1–6)")}
                   >
-                    <span>🎲 Đổi Hào Động (Hào {selectedCard.khongMinhLine || 1})</span>
+                    <span>🎲 {t(`Đổi Hào Động (Hào ${selectedCard.khongMinhLine || 1})`, `Reroll Line (Line ${selectedCard.khongMinhLine || 1})`)}</span>
                   </button>
                 )}
                 {mode === "thap_tinh" && selectedCard.id === cards[1]?.id && (
@@ -10697,9 +11159,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         ? "bg-rose-950 text-rose-200 border border-rose-500 hover:bg-rose-900"
                         : "bg-emerald-950 text-emerald-200 border border-emerald-500 hover:bg-emerald-900"
                     }`}
-                    title="Bấm để đổi thế: Chiều Xuôi (Hỗ Trợ) ↔ Chiều Ngược (Trở Ngại)"
                   >
-                    <span>🔄 Đổi thế: {isCard2Reversed ? "Ngược (Trở Ngại)" : "Xuôi (Hỗ Trợ)"}</span>
+                    <span>
+                      🔄 {isCard2Reversed ? t("Đổi thế: Ngược (Trở Ngại)", "Flip: Reversed (Obstacle)") : t("Đổi thế: Xuôi (Hỗ Trợ)", "Flip: Upright (Support)")}
+                    </span>
                   </button>
                 )}
                 {mode === "thap_nhat" && selectedCard.id === cards[1]?.id && (
@@ -10711,9 +11174,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         ? "bg-rose-950 text-rose-200 border border-rose-500 hover:bg-rose-900"
                         : "bg-emerald-950 text-emerald-200 border border-emerald-500 hover:bg-emerald-900"
                     }`}
-                    title="Đổi thế Lá 2A: Chiều Xuôi (Bổ Trợ) ↔ Chiều Ngược (Bổ Trợ Suy)"
                   >
-                    <span>🔄 Đổi thế 2A: {isCard2AReversed ? "Ngược (Bổ Trợ Suy)" : "Xuôi (Bổ Trợ)"}</span>
+                    <span>🔄 {isCard2AReversed ? t("Đổi thế 2A: Ngược (Bổ Trợ Suy)", "Flip 2A: Reversed") : t("Đổi thế 2A: Xuôi (Bổ Trợ)", "Flip 2A: Upright")}</span>
                   </button>
                 )}
                 {mode === "thap_nhat" && selectedCard.id === cards[2]?.id && (
@@ -10725,9 +11187,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         ? "bg-emerald-950 text-emerald-200 border border-emerald-500 hover:bg-emerald-900"
                         : "bg-rose-950 text-rose-200 border border-rose-500 hover:bg-rose-900"
                     }`}
-                    title="Đổi thế Lá 2B: Chiều Xuôi (Thách Thức) ↔ Chiều Ngược (Áp Lực Giảm)"
                   >
-                    <span>🔄 Đổi thế 2B: {isCard2BReversed ? "Ngược (Áp Lực Giảm)" : "Xuôi (Thách Thức)"}</span>
+                    <span>🔄 {isCard2BReversed ? t("Đổi thế 2B: Ngược (Áp Lực Giảm)", "Flip 2B: Reversed") : t("Đổi thế 2B: Xuôi (Thách Thức)", "Flip 2B: Upright")}</span>
                   </button>
                 )}
                 {mode === "thap_nhi" && (
@@ -10735,9 +11196,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     type="button"
                     onClick={handleRerollMenhBranch}
                     className="px-3 py-1 rounded-full text-xs font-bold bg-[#1C1610] hover:bg-[#2A2118] text-[#F3E5AB] border border-[#D4AF37]/80 transition cursor-pointer flex items-center gap-1 shadow-md"
-                    title="Gieo ngẫu nhiên lại vị trí ★ Cung Mệnh"
                   >
-                    <span>🎲 Đổi Cung Mệnh</span>
+                    <span>🎲 {t("Đổi Cung Mệnh", "Reroll Life Palace")}</span>
                   </button>
                 )}
               </div>
@@ -10745,16 +11205,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
             <div className="relative z-10 mb-2">
               <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#C4963E]/20 text-[#E5C158] border border-[#C4963E]/40 uppercase tracking-wider">
-                {selectedCard.deckNumber ? `Bộ Riêng #${selectedCard.deckNumber} · ` : ""}
-                {selectedCard.type === "yao" ? "384 Hào Từ Chu Dịch" : "64 Quẻ Chu Dịch"}
+                {selectedCard.deckNumber ? `${t("Bộ Riêng", "Deck")} #${selectedCard.deckNumber} · ` : ""}
+                {selectedCard.type === "yao" ? t("384 Hào Từ Chu Dịch", "384 I Ching Moving Lines") : t("64 Quẻ Chu Dịch", "64 I Ching Hexagrams")}
               </span>
             </div>
 
             <span className="relative z-10 text-4xl text-[#D4AF37] font-bold block mb-1 drop-shadow">{selectedCard.symbol}</span>
-            <h3 className="relative z-10 text-xl font-serif font-bold text-[#FAF0D7] mb-1">{selectedCard.name}</h3>
-            <p className="relative z-10 text-xs text-[#B8A88A] mb-3 font-serif">{selectedCard.sub}</p>
+            <h3 className="relative z-10 text-xl font-serif font-bold text-[#FAF0D7] mb-1">{selDisp.name}</h3>
+            <p className="relative z-10 text-xs text-[#B8A88A] mb-3 font-serif">{selDisp.sub}</p>
             <p className="relative z-10 text-xs leading-relaxed text-[#E6D7B8] bg-[#0B0907]/85 border border-[#C4963E]/25 rounded-xl p-3.5 text-left font-serif">
-              {selectedCard.desc}
+              {selDisp.desc}
             </p>
 
             <div className="relative z-10 mt-5 flex flex-col sm:flex-row gap-2.5 justify-center">
@@ -10768,36 +11228,37 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/60 ring-1 ring-amber-400/40"
                     : "bg-[#221D17] hover:bg-[#2C251D] text-[#F3E5AB] border-[#C4963E]/45"
                 }`}
-                title={
-                  isRitualCompleted
-                    ? "✨ Đã đắc pháp: Sao chép 100% bách khoa toàn thư của lá bài này cho AI (bao gồm Cửu Nhị Luận Giải, Chiêm Đoán 4 Phương Diện & FAQ)"
-                    : "Sao chép nội dung tiêu chuẩn của lá bài này (quẻ tượng -> tên -> ý nghĩa -> lời giải) để gửi cho AI"
-                }
               >
                 <span>{copiedSingle ? "✓" : isRitualCompleted ? "✨" : "📋"}</span>
                 <span>
                   {copiedSingle
-                    ? "Đã chép cho AI!"
+                    ? t("Đã chép cho AI!", "Copied!")
                     : isRitualCompleted
-                    ? "Chép Toàn Thư cho AI"
-                    : "Chép lá này cho AI"}
+                    ? t("Chép Toàn Thư cho AI", "Copy Full Reading")
+                    : t("Chép lá này cho AI", "Copy Card")}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  const targetUrl = getHexDetailUrl(
+                  const targetUrl = getLocalizedHexDetailUrl(
                     selectedCard.hexNumber,
                     selectedCard.yaoNumber || selectedCard.khongMinhLine
                   );
                   window.open(targetUrl, "_blank", "noopener,noreferrer");
                 }}
                 className="flex-1 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#E5C158] via-[#D4AF37] to-[#B8862D] text-stone-950 font-serif font-bold text-xs hover:brightness-110 transition shadow-lg cursor-pointer flex items-center justify-center gap-2"
-                title="Mở trang luận giải chi tiết của quẻ này trong Bách Khoa Kinh Dịch"
+                title={t("Mở trang luận giải chi tiết của quẻ này trong Bách Khoa Kinh Dịch", "Open full encyclopedia page for this hexagram")}
               >
                 <span>📖</span>
                 <span>
-                  {selectedCard.type === "yao" && selectedCard.yaoNumber
+                  {isEn
+                    ? selectedCard.type === "yao" && selectedCard.yaoNumber
+                      ? `Read Line ${selectedCard.yaoNumber} · ${selDisp.name} ↗`
+                      : selectedCard.khongMinhLine
+                      ? `Read Oracle #${selectedCard.khongMinhOracleNum || ""} (Line ${selectedCard.khongMinhLine}) ↗`
+                      : `Read Full Hexagram · ${selDisp.name} ↗`
+                    : selectedCard.type === "yao" && selectedCard.yaoNumber
                     ? `Luận Giải Hào ${selectedCard.yaoNumber} Quẻ ${selectedCard.name} ↗`
                     : selectedCard.khongMinhLine
                     ? `Luận Giải Quẻ Khổng Minh #${selectedCard.khongMinhOracleNum || ""} (Hào ${selectedCard.khongMinhLine} ${selectedCard.name}) ↗`
@@ -10807,7 +11268,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════════════════════
           8. MODAL: PHÒNG GIEO QUẺ TUNG 3 ĐỒNG XU (DIVINATION STUDIO)
@@ -10831,19 +11293,31 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
             <div className="text-center mb-5">
               <span className="inline-block px-3.5 py-1 rounded-full text-xs font-serif font-semibold bg-[#C4963E]/20 text-[#F3E5AB] border border-[#C4963E]/40 mb-2 uppercase tracking-widest">
-                ☯ Cửu Nhị Lục Hào · Càn Long Thông Bảo
+                {t("☯ Cửu Nhị Lục Hào · Càn Long Thông Bảo", "☯ Cuu Nhi Six-Line Oracle · Traditional Three Coins")}
               </span>
-              <h2 className="text-2xl font-serif font-bold text-[#FAF0D7] mb-1">Phòng Gieo Quẻ Kinh Dịch AI</h2>
-              <p className="text-xs text-[#B8A88A]">Tĩnh tâm nghĩ về câu hỏi và tung 3 đồng xu cổ 6 lần để lập quẻ Lục Hào.</p>
+              <h2 className="text-2xl font-serif font-bold text-[#FAF0D7] mb-1">
+                {t("Phòng Gieo Quẻ Kinh Dịch AI", "I Ching Three-Coin Divination Studio")}
+              </h2>
+              <p className="text-xs text-[#B8A88A]">
+                {t(
+                  "Tĩnh tâm nghĩ về câu hỏi và tung 3 đồng xu cổ 6 lần để lập quẻ Lục Hào.",
+                  "Still your mind on your question and toss three ancient coins six times to build your hexagram."
+                )}
+              </p>
             </div>
 
             <div className="mb-4">
-              <label className="block text-xs font-serif font-medium text-[#D8C8A8] mb-1.5">Câu hỏi trong tâm:</label>
+              <label className="block text-xs font-serif font-medium text-[#D8C8A8] mb-1.5">
+                {t("Câu hỏi trong tâm:", "Question on your mind:")}
+              </label>
               <input
                 type="text"
                 value={oracleQuestion}
                 onChange={(e) => setOracleQuestion(e.target.value)}
-                placeholder="Ví dụ: Vận thế sự nghiệp tháng tới của tôi ra sao?..."
+                placeholder={t(
+                  "Ví dụ: Vận thế sự nghiệp tháng tới của tôi ra sao?...",
+                  "e.g., How will my career evolve next month?..."
+                )}
                 className="w-full rounded-xl bg-[#0B0907]/90 border border-[#C4963E]/35 px-4 py-2.5 text-sm text-[#FAF0D7] placeholder-[#7D6F5B] focus:outline-none focus:border-[#E5C158] font-serif"
               />
             </div>
@@ -10871,12 +11345,12 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   const lineVal = lines[num - 1];
                   return (
                     <div key={num} className="flex items-center justify-between text-stone-400 py-0.5 border-b border-white/5">
-                      <span className="w-12 text-left">Hào {num}</span>
+                      <span className="w-12 text-left">{t(`Hào ${num}`, `Line ${num}`)}</span>
                       <div className="flex-1 flex justify-center px-4">
                         {lineVal === undefined ? (
                           <span className="w-full h-2 rounded bg-white/10" />
                         ) : lineVal === 1 ? (
-                          <span className="w-full h-2 rounded bg-[#C4963E]" title="Hào Dương" />
+                          <span className="w-full h-2 rounded bg-[#C4963E]" title={t("Hào Dương", "Yang Line")} />
                         ) : (
                           <div className="w-full flex gap-2">
                             <span className="flex-1 h-2 rounded bg-cyan-400" />
@@ -10885,7 +11359,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         )}
                       </div>
                       <span className="w-16 text-right">
-                        {lineVal === undefined ? "--" : lineVal === 1 ? "Dương ⚊" : "Âm ⚋"}
+                        {lineVal === undefined ? "--" : lineVal === 1 ? t("Dương ⚊", "Yang ⚊") : t("Âm ⚋", "Yin ⚋")}
                       </span>
                     </div>
                   );
@@ -10903,7 +11377,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#1C140A] text-[#F3E5AB] text-[10px] font-serif font-bold border border-[#D4AF37] leading-none">
                     寶
                   </span>
-                  <span>Tung Đồng Xu (Hào {coinsTossStep + 1}/6)</span>
+                  <span>{t(`Tung Đồng Xu (Hào ${coinsTossStep + 1}/6)`, `Toss Coins (Line ${coinsTossStep + 1}/6)`)}</span>
                 </button>
               ) : (
                 <button
@@ -10911,7 +11385,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   onClick={handleResetOracle}
                   className="px-6 py-2.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
                 >
-                  ↻ Gieo Quẻ Mới
+                  {t("↻ Gieo Quẻ Mới", "↻ Cast New Hexagram")}
                 </button>
               )}
             </div>
@@ -10921,17 +11395,19 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               <div className="rounded-2xl bg-white/5 border border-[#C4963E]/40 p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2">
                   <div>
-                    <span className="text-[10px] text-[#C4963E] font-bold uppercase">Quẻ Thỉnh Được</span>
+                    <span className="text-[10px] text-[#C4963E] font-bold uppercase">{t("Quẻ Thỉnh Được", "Cast Hexagram")}</span>
                     <h3 className="text-lg font-bold text-white">{oracleResult.name}</h3>
                   </div>
                   <div className="text-2xl font-bold text-[#C4963E]">{oracleResult.symbol}</div>
                 </div>
                 <div>
-                  <h4 className="text-xs font-semibold text-stone-300">Thoán Từ:</h4>
+                  <h4 className="text-xs font-semibold text-stone-300">{t("Thoán Từ:", "Judgment:")}</h4>
                   <p className="text-xs text-stone-300 italic">{oracleResult.text}</p>
                 </div>
                 <div className="bg-black/40 rounded-xl p-3 border border-white/5">
-                  <h4 className="text-[11px] font-bold text-[#C4963E] uppercase mb-1">Lời Khuyên Tiểu Long Cửu Nhị:</h4>
+                  <h4 className="text-[11px] font-bold text-[#C4963E] uppercase mb-1">
+                    {t("Lời Khuyên Tiểu Long Cửu Nhị:", "Little Dragon Cuu Nhi's Counsel:")}
+                  </h4>
                   <p className="text-xs leading-relaxed text-stone-200">{oracleResult.ai}</p>
                 </div>
                 <button
@@ -10943,8 +11419,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   className="w-full py-2.5 rounded-xl bg-[#C4963E] text-stone-950 font-bold text-xs hover:bg-[#d4a344] transition shadow cursor-pointer"
                 >
                   {TEMPORARILY_HIDE_OTHER_SPREADS
-                    ? "Vào Bàn Bốc Quẻ Khổng Minh Chuyên Sâu →"
-                    : "Vào Bàn Bốc Quẻ Chuyên Sâu 12 Trận Pháp →"}
+                    ? t("Vào Bàn Bốc Quẻ Khổng Minh Chuyên Sâu →", "Enter Deep Divination Studio →")
+                    : t("Vào Bàn Bốc Quẻ Chuyên Sâu 12 Trận Pháp →", "Enter Full 12-Spread Studio →")}
                 </button>
               </div>
             )}
@@ -10974,15 +11450,22 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
             <div className="text-center mb-5">
               <span className="inline-block px-3.5 py-1 rounded-full text-xs font-serif font-semibold bg-[#C4963E]/20 text-[#F3E5AB] border border-[#C4963E]/45 mb-2 uppercase tracking-widest">
-                ☯ Cửu Nhị Thiên Mệnh Tạo Hóa Cục
+                ☯ {t("Cửu Nhị Thiên Mệnh Tạo Hóa Cục", "Cuu Nhi Bureau of Heavenly Destiny")}
               </span>
-              <h2 className="text-2xl font-serif font-bold text-[#FAF0D7] mb-1">Sớ Điệp Cấu Hình Nhân Sinh</h2>
-              <p className="text-xs text-[#B8A88A]">Xuất bản phiếu kiểm định bản mệnh nguyên bản theo Tứ Trụ Bát Tự &amp; Chu Dịch.</p>
+              <h2 className="text-2xl font-serif font-bold text-[#FAF0D7] mb-1">
+                {t("Sớ Điệp Cấu Hình Nhân Sinh", "Destiny Configuration Decree")}
+              </h2>
+              <p className="text-xs text-[#B8A88A]">
+                {t(
+                  "Xuất bản phiếu kiểm định bản mệnh nguyên bản theo Tứ Trụ Bát Tự & Chu Dịch.",
+                  "Issue an authentic natal blueprint certificate based on Four Pillars (BaZi) & the I Ching."
+                )}
+              </p>
             </div>
 
             <div className="space-y-3.5 mb-5 text-xs font-serif">
               <div>
-                <label className="block text-[#D8C8A8] mb-1">Ngày Xuất Xưởng (Dương Lịch):</label>
+                <label className="block text-[#D8C8A8] mb-1">{t("Ngày Xuất Xưởng (Dương Lịch):", "Date of Birth (Solar Calendar):")}</label>
                 <input
                   type="date"
                   value={birthDate}
@@ -10992,29 +11475,29 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               </div>
 
               <div>
-                <label className="block text-[#D8C8A8] mb-1">Giờ Xuất Xưởng (Thời Thần):</label>
+                <label className="block text-[#D8C8A8] mb-1">{t("Giờ Xuất Xưởng (Thời Thần):", "Hour of Birth (Two-Hour Branch):")}</label>
                 <select
                   value={birthHour}
                   onChange={(e) => setBirthHour(e.target.value)}
                   className="w-full rounded-xl bg-[#14100C] border border-[#C4963E]/35 px-3.5 py-2.5 text-[#FAF0D7] focus:outline-none focus:border-[#E5C158]"
                 >
-                  <option value="23-1">Giờ Tý (23:00 - 00:59)</option>
-                  <option value="1-3">Giờ Sửu (01:00 - 02:59)</option>
-                  <option value="3-5">Giờ Dần (03:00 - 04:59)</option>
-                  <option value="5-7">Giờ Mão (05:00 - 06:59)</option>
-                  <option value="7-9">Giờ Thìn (07:00 - 08:59)</option>
-                  <option value="9-11">Giờ Tỵ (09:00 - 10:59)</option>
-                  <option value="11-13">Giờ Ngọ (11:00 - 12:59)</option>
-                  <option value="13-15">Giờ Mùi (13:00 - 14:59)</option>
-                  <option value="15-17">Giờ Thân (15:00 - 16:59)</option>
-                  <option value="17-19">Giờ Dậu (17:00 - 18:59)</option>
-                  <option value="19-21">Giờ Tuất (19:00 - 20:59)</option>
-                  <option value="21-23">Giờ Hợi (21:00 - 22:59)</option>
+                  <option value="23-1">{t("Giờ Tý (23:00 - 00:59)", "Zi / Rat Hour (23:00 - 00:59)")}</option>
+                  <option value="1-3">{t("Giờ Sửu (01:00 - 02:59)", "Chou / Ox Hour (01:00 - 02:59)")}</option>
+                  <option value="3-5">{t("Giờ Dần (03:00 - 04:59)", "Yin / Tiger Hour (03:00 - 04:59)")}</option>
+                  <option value="5-7">{t("Giờ Mão (05:00 - 06:59)", "Mao / Rabbit Hour (05:00 - 06:59)")}</option>
+                  <option value="7-9">{t("Giờ Thìn (07:00 - 08:59)", "Chen / Dragon Hour (07:00 - 08:59)")}</option>
+                  <option value="9-11">{t("Giờ Tỵ (09:00 - 10:59)", "Si / Snake Hour (09:00 - 10:59)")}</option>
+                  <option value="11-13">{t("Giờ Ngọ (11:00 - 12:59)", "Wu / Horse Hour (11:00 - 12:59)")}</option>
+                  <option value="13-15">{t("Giờ Mùi (13:00 - 14:59)", "Wei / Goat Hour (13:00 - 14:59)")}</option>
+                  <option value="15-17">{t("Giờ Thân (15:00 - 16:59)", "Shen / Monkey Hour (15:00 - 16:59)")}</option>
+                  <option value="17-19">{t("Giờ Dậu (17:00 - 18:59)", "You / Rooster Hour (17:00 - 18:59)")}</option>
+                  <option value="19-21">{t("Giờ Tuất (19:00 - 20:59)", "Xu / Dog Hour (19:00 - 20:59)")}</option>
+                  <option value="21-23">{t("Giờ Hợi (21:00 - 22:59)", "Hai / Pig Hour (21:00 - 22:59)")}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[#D8C8A8] mb-1">Mẫu Hình Âm Dương:</label>
+                <label className="block text-[#D8C8A8] mb-1">{t("Mẫu Hình Âm Dương:", "Yin-Yang Polarity:")}</label>
                 <div className="flex gap-5">
                   <label className="flex items-center gap-2 cursor-pointer text-[#FAF0D7]">
                     <input
@@ -11025,7 +11508,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       onChange={() => setGender("Nam")}
                       className="accent-[#D4AF37]"
                     />
-                    Nam (Càn Dương ☰)
+                    {t("Nam (Càn Dương ☰)", "Male (Qian Yang ☰)")}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer text-[#FAF0D7]">
                     <input
@@ -11036,7 +11519,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       onChange={() => setGender("Nữ")}
                       className="accent-[#D4AF37]"
                     />
-                    Nữ (Khôn Âm ☷)
+                    {t("Nữ (Khôn Âm ☷)", "Female (Kun Yin ☷)")}
                   </label>
                 </div>
               </div>
@@ -11048,7 +11531,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               className="w-full py-3 rounded-full font-serif font-bold text-[#14100B] border border-[#FFF2C6] transition-transform active:scale-95 shadow-[0_8px_28px_rgba(212,175,55,0.32)] mb-4 cursor-pointer"
               style={{ background: "linear-gradient(135deg, #F3E5AB 0%, #D4AF37 55%, #B8862D 100%)" }}
             >
-              🖨️ Khai Ấn &amp; In Sớ Điệp Kiểm Định Nhân Sinh
+              🖨️ {t("Khai Ấn & In Sớ Điệp Kiểm Định Nhân Sinh", "Stamp Seal & Issue Destiny Certificate")}
             </button>
 
             {receiptGenerated && (
@@ -11060,27 +11543,57 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 >
                   <span className="text-[10px] tracking-widest">九二</span>
                   <span className="text-xs tracking-wider border-y border-[#A62626]/60 px-1 my-0.5">天命印</span>
-                  <span className="text-[8px] uppercase">Giám Định</span>
+                  <span className="text-[8px] uppercase">{t("Giám Định", "Verified")}</span>
                 </div>
 
                 <div className="text-center border-b-2 border-[#C4963E]/45 pb-2.5 mb-3">
-                  <p className="font-bold text-xs tracking-[0.22em] uppercase text-[#7C5516]">☯ CỬU NHỊ THIÊN MỆNH TẠO HÓA CỤC ☯</p>
-                  <p className="text-[11px] font-semibold text-[#2E251A] mt-0.5">CHỨNG NHẬN KIỂM ĐỊNH CẤU HÌNH NGUYÊN BẢN</p>
-                  <p className="text-[9.5px] font-mono text-[#7D6E57] mt-0.5">Mã Sớ Điệp: CN-2026-8888 · Chuẩn Văn Vương</p>
+                  <p className="font-bold text-xs tracking-[0.22em] uppercase text-[#7C5516]">
+                    ☯ {t("CỬU NHỊ THIÊN MỆNH TẠO HÓA CỤC", "CUU NHI BUREAU OF HEAVENLY DESTINY")} ☯
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#2E251A] mt-0.5">
+                    {t("CHỨNG NHẬN KIỂM ĐỊNH CẤU HÌNH NGUYÊN BẢN", "AUTHENTIC NATAL BLUEPRINT CERTIFICATE")}
+                  </p>
+                  <p className="text-[9.5px] font-mono text-[#7D6E57] mt-0.5">
+                    {t("Mã Sớ Điệp: CN-2026-8888 · Chuẩn Văn Vương", "Decree ID: CN-2026-8888 · King Wen Standard")}
+                  </p>
                 </div>
                 <div className="space-y-1.5 mb-3 text-[11.5px]">
-                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1"><span>Nguyên Mẫu Bản Thể:</span><span className="font-bold text-[#1C1610]">{gender === "Nam" ? "Nam · Càn Vi Thiên (☰)" : "Nữ · Khôn Vi Địa (☷)"}</span></div>
-                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1"><span>Niên Nhật Xuất Xưởng:</span><span className="font-mono font-semibold">{birthDate}</span></div>
-                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1"><span>Thời Thần Khởi Khí:</span><span className="font-semibold">Khung Giờ {birthHour}</span></div>
-                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1"><span>Bản Mệnh Ngũ Hành:</span><span className="font-bold text-[#8C5E14]">Bạch Lạp Kim (Chân Kim Luyện Lửa)</span></div>
-                  <div className="flex justify-between"><span>Độ Tương Thích Thiên Đạo:</span><span className="font-bold text-emerald-800">98.5% (Đắc Thời · Tối Ưu)</span></div>
+                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1">
+                    <span>{t("Nguyên Mẫu Bản Thể:", "Archetype Polarity:")}</span>
+                    <span className="font-bold text-[#1C1610]">
+                      {gender === "Nam"
+                        ? t("Nam · Càn Vi Thiên (☰)", "Male · Qian Heaven (☰)")
+                        : t("Nữ · Khôn Vi Địa (☷)", "Female · Kun Earth (☷)")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1">
+                    <span>{t("Niên Nhật Xuất Xưởng:", "Solar Birth Date:")}</span>
+                    <span className="font-mono font-semibold">{birthDate}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1">
+                    <span>{t("Thời Thần Khởi Khí:", "Birth Hour Branch:")}</span>
+                    <span className="font-semibold">{t(`Khung Giờ ${birthHour}`, `Hour Window ${birthHour}`)}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#E5DEC9] pb-1">
+                    <span>{t("Bản Mệnh Ngũ Hành:", "Natal Element:")}</span>
+                    <span className="font-bold text-[#8C5E14]">{t("Bạch Lạp Kim (Chân Kim Luyện Lửa)", "Candle-Wax Metal (Fire-Tempered Gold)")}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{t("Độ Tương Thích Thiên Đạo:", "Cosmic Alignment:")}</span>
+                    <span className="font-bold text-emerald-800">{t("98.5% (Đắc Thời · Tối Ưu)", "98.5% (Timely · Optimal)")}</span>
+                  </div>
                 </div>
                 <div className="border-t border-[#C4963E]/40 pt-2.5 mb-2.5 text-[11px] text-[#3B3123] leading-relaxed pr-16">
-                  <p className="font-bold text-[#7C5516] mb-0.5">※ Cẩm Nang Bảo Dưỡng &amp; Vận Hành:</p>
-                  <p>Thiên bẩm có trực giác bén nhạy và tư duy chiến lược sâu sắc. Cần bảo dưỡng định kỳ bằng giấc ngủ sâu, tĩnh tâm quán chiếu và giữ tâm bất động trước biến động ngoại cảnh.</p>
+                  <p className="font-bold text-[#7C5516] mb-0.5">※ {t("Cẩm Nang Bảo Dưỡng & Vận Hành:", "Cultivation & Guidance Notes:")}</p>
+                  <p>
+                    {t(
+                      "Thiên bẩm có trực giác bén nhạy và tư duy chiến lược sâu sắc. Cần bảo dưỡng định kỳ bằng giấc ngủ sâu, tĩnh tâm quán chiếu và giữ tâm bất động trước biến động ngoại cảnh.",
+                      "Endowed with keen intuition and deep strategic clarity. Nurture regularly through restorative rest, quiet contemplation, and inner stillness amidst external shifts."
+                    )}
+                  </p>
                 </div>
                 <div className="text-center border-t-2 border-[#C4963E]/45 pt-2 text-[9px] font-semibold tracking-wider text-[#7D6E57]">
-                  ✦ NGUYÊN BẢN ĐỘC NHẤT VÔ NHỊ · TÂM TĨNH VẠN SỰ THÔNG ✦
+                  ✦ {t("NGUYÊN BẢN ĐỘC NHẤT VÔ NHỊ · TÂM TĨNH VẠN SỰ THÔNG", "SINGULAR ORIGINAL EDITION · STILL MIND, CLEAR PATH")} ✦
                 </div>
               </div>
             )}
@@ -11092,7 +11605,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       <SaveSpreadDialog
         isOpen={isSaveDialogOpen}
         onClose={() => setIsSaveDialogOpen(false)}
-        spreadTitle={SPREAD_MODE_NAMES[mode] || "Trận Pháp Kinh Dịch"}
+        spreadTitle={getSpreadName(mode)}
         cardsCount={cards.length}
         question={userIntentQuestion}
         prediction={hexagramPrediction}
@@ -11143,8 +11656,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         isOpen={isSnapshotModalOpen}
         onClose={() => setIsSnapshotModalOpen(false)}
         imageUrl={snapshotImageUrl}
-        title="Ảnh Toàn Bộ Thẻ Bài Trải Trận"
-        filename={`trai-bai-iching-tarot-${new Date().toISOString().slice(0, 10)}.png`}
+        title={t("Ảnh Toàn Bộ Thẻ Bài Trải Trận", "Full I Ching Tarot Spread Snapshot")}
+        filename={`${isEn ? "iching-tarot-spread" : "trai-bai-iching-tarot"}-${new Date().toISOString().slice(0, 10)}.png`}
       />
 
 

@@ -4,6 +4,8 @@ import { Hexagram } from "../types";
 import { HexagramVisual } from "./HexagramVisual";
 import { zenAudio } from "../utils/zenAudio";
 import { downloadDataUrlAsPng } from "../utils/captureHelper";
+import { useLanguage } from "../i18n/LanguageContext";
+import { localizeHexagram, getCardImageUrls } from "../data/hexagramsEn";
 
 interface CardVisualProps {
   hexagram?: Hexagram;
@@ -42,6 +44,26 @@ export const CardVisual: React.FC<CardVisualProps> = ({
   enableZoomModal = false,
   onVideoUpdated,
 }) => {
+  const { lang, isEn, t } = useLanguage();
+  const displayHex = hexagram ? localizeHexagram(hexagram, lang) : undefined;
+  const resolvedImageUrl = (() => {
+    if (!hexagram) return imageUrl;
+    if (isEn) {
+      // In English mode, prefer native English card artwork unless user uploaded a custom data/blob image
+      const isCustomUserImg = typeof imageUrl === "string" && (imageUrl.startsWith("data:") || imageUrl.startsWith("blob:"));
+      if (!isCustomUserImg) {
+        return getCardImageUrls(hexagram.number, null, "en").front;
+      }
+    }
+    return imageUrl;
+  })();
+  const resolvedBackUrl = (() => {
+    if (isEn && hexagram && (!cardBackUrl || !cardBackUrl.startsWith("data:"))) {
+      return getCardImageUrls(hexagram.number, null, "en").back;
+    }
+    return cardBackUrl;
+  })();
+
   const [isZoomed, setIsZoomed] = useState(false);
   const [isZoomFlipped, setIsZoomFlipped] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
@@ -170,8 +192,8 @@ export const CardVisual: React.FC<CardVisualProps> = ({
   };
 
   const handleDownloadCard = () => {
-    if (!imageUrl) return;
-    downloadDataUrlAsPng(imageUrl, `la-bai-${hexagram ? hexagram.number : "iching"}.png`);
+    if (!resolvedImageUrl) return;
+    downloadDataUrlAsPng(resolvedImageUrl, `${isEn ? "iching-card" : "la-bai"}-${hexagram ? hexagram.number : "iching"}.png`);
   };
 
   // Size configurations
@@ -291,7 +313,7 @@ export const CardVisual: React.FC<CardVisualProps> = ({
   }
 
   // If no hexagram is passed
-  if (!hexagram) return null;
+  if (!hexagram || !displayHex) return null;
 
   return (
     <>
@@ -309,7 +331,7 @@ export const CardVisual: React.FC<CardVisualProps> = ({
             handleOpenZoom();
           }
         }}
-        title={hexagram ? `Quẻ #${hexagram.number}: ${hexagram.name}` : undefined}
+        title={displayHex ? `${t("Quẻ", "Hexagram")} #${displayHex.number}: ${displayHex.name}` : undefined}
         style={{
           transform: enableParallax && tilt.active
             ? `perspective(550px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg) translateZ(24px) scale3d(1.08, 1.08, 1.08)`
@@ -324,7 +346,7 @@ export const CardVisual: React.FC<CardVisualProps> = ({
           willChange: "transform",
         }}
         className={`group relative select-none rounded-xl sm:rounded-2xl overflow-hidden border-2 transition-colors duration-300 shadow-xl cursor-pointer ${
-          imageUrl
+          resolvedImageUrl
             ? "border-[#C9A55A]/60 hover:border-[#F3E6C8] shadow-[0_4px_16px_rgba(0,0,0,0.6)]"
             : "border-[#4A3E2D] hover:border-[#C9A55A] bg-gradient-to-b from-[#241E17] via-[#181410] to-[#120F0C]"
         } ${sizeClasses[size]} ${className}`}
@@ -369,20 +391,20 @@ export const CardVisual: React.FC<CardVisualProps> = ({
                 className="absolute top-1 right-1 pointer-events-none z-10"
               >
                 <span className="px-1.5 py-0.5 rounded bg-red-950/90 backdrop-blur-xs font-serif font-bold text-[8px] sm:text-[9px] text-red-300 border border-red-700/80 shadow">
-                  NGƯỢC
+                  {t("NGƯỢC", "REV")}
                 </span>
               </div>
             )}
           </div>
-        ) : imageUrl ? (
-          /* USER LOADED CARD ART - PURE & CLEAN (No text overlays or dark gradients) */
+        ) : resolvedImageUrl ? (
+          /* USER LOADED OR LOCALIZED CARD ART - PURE & CLEAN */
           <div
             style={{ transform: "translateZ(8px)" }}
             className="relative w-full h-full bg-[#100D0B] overflow-hidden flex items-center justify-center p-0.5 sm:p-1"
           >
             <img
-              src={imageUrl}
-              alt={hexagram.name}
+              src={resolvedImageUrl}
+              alt={displayHex.name}
               referrerPolicy="no-referrer"
               className={`w-full h-full ${
                 fitMode === "cover" ? "object-cover group-hover:scale-105" : "object-contain"
@@ -398,13 +420,13 @@ export const CardVisual: React.FC<CardVisualProps> = ({
                 className="absolute top-1 right-1 pointer-events-none z-10"
               >
                 <span className="px-1.5 py-0.5 rounded bg-red-950/90 backdrop-blur-xs font-serif font-bold text-[8px] sm:text-[9px] text-red-300 border border-red-700/80 shadow">
-                  NGƯỢC
+                  {t("NGƯỢC", "REV")}
                 </span>
               </div>
             )}
           </div>
         ) : (
-          /* DEFAULT MYSTIC CARD ART (when user has not uploaded image yet) */
+          /* DEFAULT MYSTIC CARD ART */
           <div
             style={{ transform: "translateZ(8px)" }}
             className="w-full h-full p-2 sm:p-2.5 flex flex-col justify-between items-center text-center relative"
@@ -413,24 +435,24 @@ export const CardVisual: React.FC<CardVisualProps> = ({
             <div className="w-full flex items-center justify-between text-[#8E7E69]">
               <div className="flex items-center gap-1">
                 <span className="font-mono text-[9px] sm:text-[10px] font-bold text-[#C9A55A]">
-                  #{hexagram.number.toString().padStart(2, "0")}
+                  #{displayHex.number.toString().padStart(2, "0")}
                 </span>
                 {isReversed && (
                   <span className="px-1 py-0.2 rounded bg-red-950/80 font-serif font-bold text-[7px] sm:text-[8px] text-red-300 border border-red-700/60">
-                    NGƯỢC
+                    {t("NGƯỢC", "REV")}
                   </span>
                 )}
               </div>
-              <span className="font-serif text-[10px] sm:text-xs text-[#C8B89E]">{hexagram.hanzi}</span>
+              <span className="font-serif text-[10px] sm:text-xs text-[#C8B89E]">{displayHex.hanzi}</span>
             </div>
 
             {/* Hexagram Trigrams & Line Graphic */}
             <div className={`my-auto flex flex-col items-center ${isReversed ? "rotate-180" : ""}`}>
               <div className="w-12 sm:w-16 my-1">
-                <HexagramVisual hexagram={hexagram} size="sm" showLabels={false} />
+                <HexagramVisual hexagram={displayHex} size="sm" showLabels={false} />
               </div>
               <div className="mt-0.5 text-[9px] sm:text-[10px] text-[#A6957E] font-serif">
-                {hexagram.upperTrigram} / {hexagram.lowerTrigram}
+                {displayHex.upperTrigram} / {displayHex.lowerTrigram}
               </div>
             </div>
 
@@ -438,10 +460,10 @@ export const CardVisual: React.FC<CardVisualProps> = ({
             {showName && (
               <div className="w-full space-y-0.5">
                 <h5 className="font-serif font-bold text-[10px] sm:text-xs text-[#F3E6C8] line-clamp-1">
-                  {hexagram.name}
+                  {displayHex.name}
                 </h5>
                 <div className="text-[8px] sm:text-[9px] text-[#8C7D6A] line-clamp-1">
-                  {hexagram.vietnameseName}
+                  {displayHex.vietnameseName}
                 </div>
               </div>
             )}
@@ -469,14 +491,14 @@ export const CardVisual: React.FC<CardVisualProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-[#C9A55A] shadow-[0_0_6px_#C9A55A]" />
                 <h4 className="font-serif font-bold text-sm sm:text-base text-[#F5EBD6] truncate">
-                  Quẻ #{hexagram.number} {hexagram.name}
+                  {t("Quẻ", "Hexagram")} #{displayHex.number} {displayHex.name}
                   <span className="text-[#A89882] font-normal text-xs ml-1.5 hidden sm:inline">
-                    ({hexagram.vietnameseName})
+                    ({displayHex.vietnameseName})
                   </span>
                 </h4>
                 {isReversed && (
                   <span className="px-1.5 py-0.2 rounded bg-red-950 font-serif font-bold text-[9px] text-red-300 border border-red-700">
-                    NGƯỢC
+                    {t("NGƯỢC", "REV")}
                   </span>
                 )}
               </div>
@@ -628,10 +650,10 @@ export const CardVisual: React.FC<CardVisualProps> = ({
                           isReversed ? "rotate-180" : ""
                         }`}
                       />
-                    ) : imageUrl ? (
+                    ) : resolvedImageUrl ? (
                       <img
-                        src={imageUrl}
-                        alt={hexagram.name}
+                        src={resolvedImageUrl}
+                        alt={displayHex.name}
                         referrerPolicy="no-referrer"
                         draggable={false}
                         className={`max-w-[85vw] max-h-[72vh] object-contain rounded-xl shadow-[0_0_35px_rgba(0,0,0,0.85)] border border-[#3E3224]/50 pointer-events-none ${
@@ -645,7 +667,7 @@ export const CardVisual: React.FC<CardVisualProps> = ({
                         }`}
                       >
                         <div className="w-36 sm:w-48 my-3">
-                          <HexagramVisual hexagram={hexagram} size="lg" showLabels={true} />
+                          <HexagramVisual hexagram={displayHex} size="lg" showLabels={true} />
                         </div>
                       </div>
                     )}
@@ -660,10 +682,10 @@ export const CardVisual: React.FC<CardVisualProps> = ({
                     }}
                     className="absolute inset-0 w-full h-full flex items-center justify-center rounded-xl overflow-hidden border-2 border-[#C9A55A]/80 shadow-[0_0_35px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#1C150E] via-[#120D08] to-[#0A0704]"
                   >
-                    {cardBackUrl ? (
+                    {resolvedBackUrl ? (
                       <img
-                        src={cardBackUrl}
-                        alt="Lưng bài Kinh Dịch"
+                        src={resolvedBackUrl}
+                        alt={t("Lưng bài Kinh Dịch", "I Ching Card Back")}
                         referrerPolicy="no-referrer"
                         draggable={false}
                         className="w-full h-full max-w-[85vw] max-h-[72vh] object-contain pointer-events-none"

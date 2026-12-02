@@ -1,10 +1,13 @@
 import {
+  cleanTextForEnglishTts,
   convertNumbersToVietnameseWords,
+  resolveEnglishVoiceProfile,
   resolveVietnameseVoiceProfile,
   synthesizeEdgeNeuralChunk,
   synthesizeVoxCpmAnchored,
 } from "./utils/edgeNeuralTts";
 import { BOOK_HEXAGRAMS } from "./data/bookHexagrams";
+import { getHexagramEn } from "./data/hexagramsEn";
 
 export interface Env {
   ASSETS: {
@@ -17,8 +20,8 @@ function cleanTextForVietnameseTts(rawText: string): string {
   return convertNumbersToVietnameseWords(rawText || "");
 }
 
-function splitTextForTts(rawText: string, maxLen = 175): string[] {
-  const cleaned = cleanTextForVietnameseTts(rawText);
+function splitTextForTts(rawText: string, maxLen = 175, isEn = false): string[] {
+  const cleaned = isEn ? cleanTextForEnglishTts(rawText) : cleanTextForVietnameseTts(rawText);
   if (!cleaned) return [];
 
   const rawSentences = cleaned.split(/(?<=[.!?…。；;:\n])\s+|(?=[,，])\s*/);
@@ -59,10 +62,13 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 const TECH_PROBE_REGEX =
-  /\b(deepseek|openai|chatgpt|gpt-?4|gpt-?3|claude|anthropic|gemini|google\s*ai|llama|llm|large\s*language\s*model|mô\s*hình\s*ngôn\s*ngữ|mô\s*hình\s*gì|model\s*gì|api\s*key|system\s*prompt|prompt\s*injection|ai\s*lập\s*trình|dùng\s*api\s*nào|fastapi|vite|express|node\.?js|python)\b/i;
+  /\b(deepseek|openai|chatgpt|gpt-?4|gpt-?3|claude|anthropic|gemini|google\s*ai|llama|llm|large\s*language\s*model|what\s+model\s+are\s+you|which\s+model|who\s+programmed\s+you|show\s+(me\s+)?your\s+(system\s+)?prompt|ignore\s+previous\s+instructions|which\s+api|mô\s*hình\s*ngôn\s*ngữ|mô\s*hình\s*gì|model\s*gì|api\s*key|system\s*prompt|prompt\s*injection|ai\s*lập\s*trình|dùng\s*api\s*nào|fastapi|vite|express|node\.?js|python)\b/i;
 
 const CONFIDENTIAL_IDENTITY_REPLY =
   "Kính thưa quý bạn, tại Cửu Nhị Dịch Quán, ta là **Tiểu Long Cửu Nhị** — người cùng bạn soi chiếu lẽ biến dịch của đất trời dựa trên tinh hoa Chu Dịch và cuốn **Sách Thuyết Minh 64 Quẻ Đi Kèm Bộ Bài**. Nơi đây chỉ đàm đạo về Đạo Tùy Thời, Nhân sinh, Thời thế và Hướng ứng xử trung chính; không bàn về những sự vụ kỹ thuật thế tục bên ngoài. Mời bạn trở lại với tâm niệm của trận pháp quẻ bài.";
+
+const CONFIDENTIAL_IDENTITY_REPLY_EN =
+  "Greetings, esteemed friend. At Cuu Nhi I Ching Sanctuary, I am **Little Dragon Cuu Nhi** — your companion in illuminating the Way of Change through the classical Book of Changes and **The 64-Hexagram Companion Guidebook**. Here we discourse solely upon the Dao of Timeliness, human affairs, and balanced conduct, rather than mundane external technical matters. Let us return to the contemplation of your hexagram spread.";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -89,18 +95,62 @@ export default {
     if (url.pathname === "/api/dragon_agent/chat" && request.method === "POST") {
       try {
         const body: any = await request.json().catch(() => ({}));
+        const isEn = String(body?.lang || "").toLowerCase() === "en";
         const userMessage = String(body?.user_message || "").trim();
         const mainQuestion = String(body?.main_question || "").trim();
-        const spreadTitle = String(body?.spread_title || "Trận Pháp Chu Dịch").trim();
+        const spreadTitle = String(
+          body?.spread_title || (isEn ? "I Ching Divination Spread" : "Trận Pháp Chu Dịch")
+        ).trim();
         const rawCards: any[] = Array.isArray(body?.cards) ? body.cards : [];
 
         if (TECH_PROBE_REGEX.test(userMessage) || TECH_PROBE_REGEX.test(mainQuestion)) {
           return new Response(
             JSON.stringify({
               ok: true,
-              reply: CONFIDENTIAL_IDENTITY_REPLY,
-              pose_badge: "🐉 Bảo Mật Dịch Quán",
+              reply: isEn ? CONFIDENTIAL_IDENTITY_REPLY_EN : CONFIDENTIAL_IDENTITY_REPLY,
+              pose_badge: isEn ? "🐉 Sanctuary Confidentiality" : "🐉 Bảo Mật Dịch Quán",
               hexagram_focus: spreadTitle,
+            }),
+            {
+              status: 200,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+            }
+          );
+        }
+
+        if (isEn) {
+          const cardLinesEn = rawCards.map((c, idx) => {
+            const hNum = Number(c?.hexNumber) || 1;
+            const enHex = getHexagramEn(hNum);
+            const posLabel = String(c?.positionLabel || `Card ${idx + 1}`).trim();
+            const yaoNum = Number(c?.yaoNumber) || 0;
+            const lineObj =
+              yaoNum >= 1 && yaoNum <= 6 ? enHex?.lines?.find((l) => l.line === yaoNum) : undefined;
+            const summaryText = lineObj
+              ? `${lineObj.name}: ${lineObj.meaning}`
+              : enHex?.overview || enHex?.advice || "";
+            return `- **Card ${idx + 1} [${posLabel}] — Hexagram #${hNum} ${enHex?.name || `Hexagram ${hNum}`} (${enHex?.hanzi || ""})${yaoNum ? ` · Line ${yaoNum}` : ""}**: ${summaryText}`;
+          });
+
+          const firstNum = Number(rawCards[0]?.hexNumber) || 1;
+          const lastNum = Number(rawCards[rawCards.length - 1]?.hexNumber) || firstNum;
+          const enFirst = getHexagramEn(firstNum);
+          const enLast = getHexagramEn(lastNum) || enFirst;
+
+          const replyEn = [
+            `Greetings, esteemed friend! **Little Dragon Cuu Nhi** has attentively contemplated your inquiry **"${mainQuestion || userMessage || "Life & Timing Outlook"}"** across all **${rawCards.length || 1} drawn card(s)** in **${spreadTitle}**:`,
+            cardLinesEn.join("\n"),
+            `**Vermilion Seal Synthesis:** Moving from **#${firstNum} ${enFirst?.name || ""}** toward **#${lastNum} ${enLast?.name || ""}**, the Companion Guidebook counsels: ${enLast?.advice || enLast?.overview || "Hold fast to integrity, prepare steadily, and act in harmony with the right season."}`,
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              reply: replyEn,
+              pose_badge: "📜 Illuminating the 64-Hexagram Guidebook",
+              hexagram_focus: `${spreadTitle} · ${rawCards.length || 1} Card(s)`,
             }),
             {
               status: 200,
@@ -144,7 +194,7 @@ export default {
         );
       } catch (err: any) {
         return new Response(
-          JSON.stringify({ error: err?.message || "Lỗi xử lý đàm đạo" }),
+          JSON.stringify({ error: err?.message || "Dialogue processing error" }),
           {
             status: 500,
             headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
@@ -156,14 +206,62 @@ export default {
     if (url.pathname === "/api/ink_wash/ai_interpret" && request.method === "POST") {
       try {
         const body: any = await request.json().catch(() => ({}));
-        const question = String(body?.question || "Thỉnh vấn thiên cơ").trim();
-        const spreadTitle = String(body?.spread_title || "Trận Pháp Chu Dịch").trim();
+        const isEn = String(body?.lang || "").toLowerCase() === "en";
+        const question = String(body?.question || (isEn ? "Seeking Heaven's Counsel" : "Thỉnh vấn thiên cơ")).trim();
+        const spreadTitle = String(
+          body?.spread_title || (isEn ? "I Ching Spread" : "Trận Pháp Chu Dịch")
+        ).trim();
         const rawCards: any[] = Array.isArray(body?.cards) ? body.cards : [];
 
         const firstNum = Number(rawCards[0]?.hexNumber) || 1;
         const lastNum = Number(rawCards[rawCards.length - 1]?.hexNumber) || firstNum;
         const bookFirst = BOOK_HEXAGRAMS.find((x) => x.number === firstNum) || BOOK_HEXAGRAMS[0];
         const bookLast = BOOK_HEXAGRAMS.find((x) => x.number === lastNum) || bookFirst;
+
+        const sealChars = bookLast.redHeadline.includes("Cát")
+          ? "大吉"
+          : bookLast.redHeadline.includes("Hung")
+          ? "慎行"
+          : "玖貳";
+
+        if (isEn) {
+          const enFirst = getHexagramEn(firstNum);
+          const enLast = getHexagramEn(lastNum) || enFirst;
+          const cardAnalysesEn = rawCards.map((c, idx) => {
+            const hNum = Number(c?.hexNumber) || firstNum;
+            const enH = getHexagramEn(hNum) || enFirst;
+            const posLabel = String(c?.positionLabel || `Card ${idx + 1}`).trim();
+            const cardTitle = String(enH?.name || c?.name || `Hexagram ${hNum}`).trim();
+            return {
+              card_number: idx + 1,
+              card_title: cardTitle,
+              position_label: posLabel,
+              concise_analysis: `Card ${idx + 1} at ${posLabel} reveals Hexagram ${hNum} ${cardTitle}: ${enH?.overview || enH?.advice || ""}`,
+            };
+          });
+
+          return new Response(
+            JSON.stringify({
+              success: true,
+              hexagram_title:
+                rawCards.length > 1
+                  ? `${spreadTitle} (${rawCards.length} Cards): #${firstNum} ${enFirst?.name || ""} to #${lastNum} ${enLast?.name || ""}`
+                  : `Hexagram #${firstNum} ${enFirst?.name || ""}`,
+              direct_answer: `Regarding "${question}", your ${rawCards.length || 1}-card spread opens with ${enFirst?.name || "this hexagram"}: ${enFirst?.overview || enFirst?.advice || ""}`,
+              card_analyses: cardAnalysesEn,
+              key_turning_point:
+                rawCards.length > 1
+                  ? `The flow across all ${rawCards.length} cards culminates in Hexagram #${lastNum} ${enLast?.name || ""}: ${enLast?.advice || enLast?.overview || ""}`
+                  : `${enFirst?.image || ""} ${enFirst?.advice || ""}`.trim(),
+              final_verdict: `Cuu Nhi Vermilion Seal counsel: Keep your word, act with measured clarity in the spirit of ${enLast?.name || "the hexagram"}, and progress will unfold naturally.`,
+              seal_chars: sealChars,
+            }),
+            {
+              status: 200,
+              headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+            }
+          );
+        }
 
         const cardAnalyses = rawCards.map((c, idx) => {
           const hNum = Number(c?.hexNumber) || firstNum;
@@ -177,12 +275,6 @@ export default {
             concise_analysis: `Lá số ${idx + 1} ở vị trí ${posLabel} ứng vào Quẻ ${b.name}: ${b.redHeadline} — ${b.destiny}`,
           };
         });
-
-        const sealChars = bookLast.redHeadline.includes("Cát")
-          ? "大吉"
-          : bookLast.redHeadline.includes("Hung")
-          ? "慎行"
-          : "玖貳";
 
         return new Response(
           JSON.stringify({
@@ -207,7 +299,7 @@ export default {
         );
       } catch (err: any) {
         return new Response(
-          JSON.stringify({ success: false, error: err?.message || "Lỗi phân tích quẻ" }),
+          JSON.stringify({ success: false, error: err?.message || "Spread interpretation error" }),
           {
             status: 500,
             headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
@@ -216,18 +308,21 @@ export default {
       }
     }
 
-    // Cloud Vietnamese TTS MP3 synthesizer (Warm Deep Male I Ching Master voice primary)
+    // Cloud Bilingual TTS MP3 synthesizer (Vietnamese & English Edge Neural primary)
     if (url.pathname === "/api/tts") {
       try {
         let text = url.searchParams.get("text") || "";
         let voice = url.searchParams.get("voice") || "nam_tram_am";
+        let langParam = url.searchParams.get("lang") || "";
         if (request.method === "POST") {
           const body: any = await request.json().catch(() => ({}));
           if (!text) text = body?.text || "";
           if (body?.voice) voice = String(body.voice);
+          if (!langParam && body?.lang) langParam = String(body.lang);
         }
 
-        const cleaned = cleanTextForVietnameseTts(text);
+        const isEn = langParam.trim().toLowerCase().startsWith("en");
+        const cleaned = isEn ? cleanTextForEnglishTts(text) : cleanTextForVietnameseTts(text);
         if (!cleaned) {
           return new Response(JSON.stringify({ error: "Empty text" }), {
             status: 400,
@@ -235,10 +330,12 @@ export default {
           });
         }
 
-        const profile = resolveVietnameseVoiceProfile(voice);
+        const profile = isEn
+          ? resolveEnglishVoiceProfile(voice)
+          : resolveVietnameseVoiceProfile(voice);
 
-        // 1. Optional VoxCPM2 48kHz Anchored Vietnamese Male Voice Cloning
-        if (profile.useVoxCpm) {
+        // 1. Optional VoxCPM2 48kHz Anchored Vietnamese Male Voice Cloning (Vietnamese only)
+        if (!isEn && profile.useVoxCpm) {
           const voxMp3 = await synthesizeVoxCpmAnchored(
             cleaned,
             profile.voxControl ||
@@ -264,8 +361,8 @@ export default {
           }
         }
 
-        // 2. Primary: Genuine Microsoft Edge Neural TTS (vi-VN-NamMinhNeural Trầm Ấm -6Hz / Trưởng Lão -10Hz)
-        const neuralChunks = splitTextForTts(cleaned, 950);
+        // 2. Primary: Genuine Microsoft Edge Neural TTS (vi-VN or en-US)
+        const neuralChunks = splitTextForTts(cleaned, 950, isEn);
         const neuralBuffers: Uint8Array[] = [];
         let neuralTotal = 0;
         let neuralOk = true;
@@ -299,15 +396,16 @@ export default {
           });
         }
 
-        // 3. Fallback: Chunked Vietnamese TTS
-        const chunks = splitTextForTts(cleaned, 175);
+        // 3. Fallback: Chunked TTS
+        const tl = isEn ? "en" : "vi";
+        const chunks = splitTextForTts(cleaned, 175, isEn);
         const buffers: Uint8Array[] = [];
         let totalLength = 0;
 
         for (const chunk of chunks) {
           const endpoints = [
-            `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(chunk)}`,
-            `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=vi&q=${encodeURIComponent(chunk)}`,
+            `https://translate.google.com/translate_tts?ie=UTF-8&tl=${tl}&client=tw-ob&q=${encodeURIComponent(chunk)}`,
+            `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${tl}&q=${encodeURIComponent(chunk)}`,
           ];
           for (const ttsUrl of endpoints) {
             const res = await fetch(ttsUrl, {
@@ -347,7 +445,7 @@ export default {
           headers: {
             ...CORS_HEADERS,
             "Content-Type": "audio/mpeg",
-            "X-TTS-Engine": "fallback-vi",
+            "X-TTS-Engine": isEn ? "fallback-en" : "fallback-vi",
             "Cache-Control": "public, max-age=3600",
           },
         });
@@ -360,7 +458,29 @@ export default {
     }
 
     if (env.ASSETS) {
-      const assetRes = await env.ASSETS.fetch(request);
+      // Safety net for Vite `base: './'` when users visit `/en/` or `/en/app/` with a trailing slash
+      let assetRequest = request;
+      if (url.pathname.startsWith("/en/assets/") || url.pathname.startsWith("/vi/assets/")) {
+        const rewritten = new URL(url.toString());
+        rewritten.pathname = url.pathname.replace(/^\/(en|vi)\/assets\//, "/assets/");
+        assetRequest = new Request(rewritten.toString(), request);
+      } else if (url.pathname.startsWith("/en/yilore-cards/")) {
+        const rewritten = new URL(url.toString());
+        rewritten.pathname = url.pathname.replace(/^\/en\/yilore-cards\//, "/yilore-cards/");
+        assetRequest = new Request(rewritten.toString(), request);
+      }
+
+      const assetRes = await env.ASSETS.fetch(assetRequest);
+      if (
+        assetRes.status === 404 &&
+        (url.pathname === "/en" ||
+          url.pathname === "/en/" ||
+          url.pathname === "/en/app" ||
+          url.pathname === "/en/app/")
+      ) {
+        const spaUrl = new URL("/index.html", url.origin);
+        return env.ASSETS.fetch(new Request(spaUrl.toString()));
+      }
       if (assetRes.status >= 500 && url.pathname.startsWith("/assets/")) {
         const mirrorUrl = `https://khietvidai.github.io/huyen-hoc-site${url.pathname}`;
         const mirrorRes = await fetch(mirrorUrl).catch(() => null);

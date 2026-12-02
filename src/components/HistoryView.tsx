@@ -23,6 +23,9 @@ import {
 } from "../data/spreads";
 import { HexagramVisual } from "./HexagramVisual";
 import { CardVisual } from "./CardVisual";
+import { useLanguage } from "../i18n/LanguageContext";
+import { CATEGORIES_EN } from "../i18n/translations";
+import { localizeHexagram } from "../data/hexagramsEn";
 
 interface HistoryViewProps {
   records: DivinationRecord[];
@@ -47,11 +50,19 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onImportRecords,
   onOpenWorkspace,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("Tất cả");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>("");
   const [isConfirmClearAll, setIsConfirmClearAll] = useState(false);
+
+  const getCategoryDisplay = (cat: string) => {
+    if (!isEn) return cat;
+    if (cat === "Tất cả") return "All";
+    if (cat === "Yêu thích") return "Favorites";
+    return CATEGORIES_EN[cat] || cat;
+  };
 
   // Categories list
   const categories = [
@@ -129,7 +140,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8C7D69]" />
             <input
               type="text"
-              placeholder="Tìm kiếm theo câu hỏi, tên quẻ hoặc ghi chú..."
+              placeholder={t("Tìm kiếm theo câu hỏi, tên quẻ hoặc ghi chú...", "Search by question, hexagram, or notes...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-[#12100E] border border-[#382F22] focus:border-[#C89B3C] rounded-xl pl-9 pr-4 py-2 text-xs sm:text-sm text-[#F0E4D0] outline-none"
@@ -142,7 +153,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               <button
                 onClick={() => onOpenWorkspace(undefined, "sheets")}
                 className="flex items-center gap-1.5 px-3 py-2 text-xs text-[#A7F3D0] hover:text-[#FFF] bg-[#142318] hover:bg-[#1A3121] border border-[#255231] rounded-xl transition-colors cursor-pointer shadow"
-                title="Đồng bộ nhật ký bốc quẻ sang Google Sheets"
+                title={t("Đồng bộ nhật ký bốc quẻ sang Google Sheets", "Sync divination journal to Google Sheets")}
               >
                 <Table className="w-3.5 h-3.5 text-[#34A853]" />
                 Google Sheets
@@ -150,7 +161,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             )}
             <label className="flex items-center gap-1.5 px-3 py-2 text-xs text-[#C8B89E] hover:text-[#FFF] bg-[#221D16] hover:bg-[#2E261D] border border-[#3B3224] rounded-xl cursor-pointer transition-colors">
               <Upload className="w-3.5 h-3.5" />
-              Nhập JSON
+              {t("Nhập JSON", "Import JSON")}
               <input type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
             </label>
             <button
@@ -159,12 +170,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               className="flex items-center gap-1.5 px-3 py-2 text-xs text-[#C8B89E] hover:text-[#FFF] bg-[#221D16] hover:bg-[#2E261D] border border-[#3B3224] rounded-xl transition-colors cursor-pointer disabled:opacity-40"
             >
               <Download className="w-3.5 h-3.5" />
-              Xuất JSON
+              {t("Xuất JSON", "Export JSON")}
             </button>
             {records.length > 0 && (
               isConfirmClearAll ? (
                 <div className="flex items-center gap-1.5 bg-red-950/80 border border-red-700 px-2 py-1 rounded-xl animate-in fade-in">
-                  <span className="text-[11px] text-red-200">Xóa hết?</span>
+                  <span className="text-[11px] text-red-200">{t("Xóa hết?", "Clear all?")}</span>
                   <button
                     onClick={() => {
                       onClearAll();
@@ -172,13 +183,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     }}
                     className="px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold cursor-pointer"
                   >
-                    Xác nhận
+                    {t("Xác nhận", "Confirm")}
                   </button>
                   <button
                     onClick={() => setIsConfirmClearAll(false)}
                     className="px-2 py-0.5 rounded bg-[#2E261D] text-[#C8B89E] text-[11px] cursor-pointer"
                   >
-                    Hủy
+                    {t("Hủy", "Cancel")}
                   </button>
                 </div>
               ) : (
@@ -187,7 +198,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   className="flex items-center gap-1.5 px-3 py-2 text-xs text-red-400 hover:text-red-300 bg-red-950/40 hover:bg-red-950/70 border border-red-900/60 rounded-xl transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Xóa Hết
+                  {t("Xóa Hết", "Clear All")}
                 </button>
               )
             )}
@@ -206,7 +217,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   : "bg-[#1E1A14] text-[#A89A84] hover:text-white border border-[#2F271E]"
               }`}
             >
-              {cat}
+              {getCategoryDisplay(cat)}
             </button>
           ))}
         </div>
@@ -219,16 +230,23 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             <BookmarkCheck className="w-6 h-6" />
           </div>
           <h4 className="font-serif text-[#EDE0C9] text-base font-bold mb-1">
-            Chưa có ghi chép quẻ nào trong mục này
+            {t("Chưa có ghi chép quẻ nào trong mục này", "No divination records in this category yet")}
           </h4>
           <p className="text-xs max-w-sm mx-auto leading-relaxed">
-            Mỗi khi bạn gieo quẻ hoặc bốc bài Kinh Dịch, hãy nhấn nút "Lưu Quẻ" để lưu giữ và chiêm nghiệm sự ứng nghiệm theo thời gian.
+            {t(
+              "Mỗi khi bạn gieo quẻ hoặc bốc bài Kinh Dịch, hãy nhấn nút \"Lưu Quẻ\" để lưu giữ và chiêm nghiệm sự ứng nghiệm theo thời gian.",
+              "Whenever you cast a hexagram or draw I Ching cards, click \"Save Reading\" to archive and reflect on how it unfolds over time."
+            )}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {filteredRecords.map((record) => {
-            const formattedDate = new Date(record.timestamp).toLocaleString("vi-VN", {
+            const locPrimary = localizeHexagram(record.primaryHexagram, lang);
+            const locTransformed = record.transformedHexagram
+              ? localizeHexagram(record.transformedHexagram, lang)
+              : undefined;
+            const formattedDate = new Date(record.timestamp).toLocaleString(isEn ? "en-US" : "vi-VN", {
               hour: "2-digit",
               minute: "2-digit",
               day: "2-digit",
@@ -251,41 +269,41 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       </span>
                       <span>•</span>
                       <span className="px-2 py-0.5 rounded bg-[#241D15] text-[#D8C4A0] border border-[#382E21]">
-                        {record.category}
+                        {getCategoryDisplay(record.category)}
                       </span>
                       {record.drawnCards && (record.spreadType === "custom" || record.customPositions || (record.drawnCards.length !== 1 && record.drawnCards.length !== 2 && record.drawnCards.length !== 3 && record.drawnCards.length !== 7 && record.drawnCards.length !== 10)) ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            Trận Tùy Chỉnh ({record.drawnCards.length} Lá)
+                            {t(`Trận Tùy Chỉnh (${record.drawnCards.length} Lá)`, `Custom Spread (${record.drawnCards.length} Cards)`)}
                           </span>
                         </>
                       ) : record.drawnCards && (record.spreadType === "seven_stars" || record.drawnCards.length === 7) ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            Thất Tinh Trận (7 Lá)
+                            {t("Thất Tinh Trận (7 Lá)", "Seven Stars (7 Cards)")}
                           </span>
                         </>
                       ) : record.drawnCards && (record.spreadType === "nine_palaces" || record.drawnCards.length === 9) ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            Cửu Cung Phong Thủy (9 Lá)
+                            {t("Cửu Cung Phong Thủy (9 Lá)", "Nine Palaces (9 Cards)")}
                           </span>
                         </>
                       ) : record.drawnCards && (record.spreadType === "ten_stars_expanded" || record.drawnCards.length === 11) ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            Thập Tinh Mở Rộng (11 Lá: 2A & 2B)
+                            {t("Thập Tinh Mở Rộng (11 Lá: 2A & 2B)", "Expanded Ten Stars (11 Cards)")}
                           </span>
                         </>
                       ) : record.drawnCards && (record.spreadType === "ten_stars" || record.drawnCards.length === 10) ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            Thập Tinh Trận (10 Lá)
+                            {t("Thập Tinh Trận (10 Lá)", "Ten Stars (10 Cards)")}
                           </span>
                         </>
                       ) : record.drawnCards && record.drawnCards.length === 3 ? (
@@ -293,24 +311,27 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
                             {record.threeMode === "choice_abc"
-                              ? `3 Lựa chọn: ${record.choiceALabel || "A"} • ${record.choiceBLabel || "B"} • ${record.choiceCLabel || "C"}`
+                              ? t(
+                                  `3 Lựa chọn: ${record.choiceALabel || "A"} • ${record.choiceBLabel || "B"} • ${record.choiceCLabel || "C"}`,
+                                  `3 Choices: ${record.choiceALabel || "A"} • ${record.choiceBLabel || "B"} • ${record.choiceCLabel || "C"}`
+                                )
                               : record.threeMode === "tam_tai"
-                              ? "3 Lá: Tam Tài (Thiên • Địa • Nhân)"
-                              : "3 Lá: Quá khứ • Hiện tại • Tương lai"}
+                              ? t("3 Lá: Tam Tài (Thiên • Địa • Nhân)", "3 Cards: Three Powers (Heaven • Earth • Humanity)")
+                              : t("3 Lá: Quá khứ • Hiện tại • Tương lai", "3 Cards: Past • Present • Future")}
                           </span>
                         </>
                       ) : record.doubleMode === "choice_ab" ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            So sánh: {record.choiceALabel || "A"} vs {record.choiceBLabel || "B"}
+                            {t("So sánh", "Compare")}: {record.choiceALabel || "A"} vs {record.choiceBLabel || "B"}
                           </span>
                         </>
                       ) : record.doubleMode === "present_future" ? (
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#C9A55A] font-semibold bg-[#261E14] px-1.5 py-0.5 rounded border border-[#443522]">
-                            Hiện tại & Tương lai
+                            {t("Hiện tại & Tương lai", "Present & Future")}
                           </span>
                         </>
                       ) : record.cardsDrawSummary ? (
@@ -326,13 +347,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         <>
                           <span>•</span>
                           <span className="text-[10px] text-[#EAD8B1] font-semibold bg-[#2B1F13] px-1.5 py-0.5 rounded border border-[#543E26]">
-                            📦 {record.deckCount} Bộ ({record.multiDeckMode === "combined" ? `Trộn chung ${record.deckCount * 64} lá` : "Từng bộ"})
+                            📦 {record.deckCount} {t("Bộ", "Decks")} ({record.multiDeckMode === "combined" ? t(`Trộn chung ${record.deckCount * 64} lá`, `Combined ${record.deckCount * 64} cards`) : t("Từng bộ", "Separate")})
                           </span>
                         </>
                       )}
                     </div>
                     <h4 className="text-base font-serif font-bold text-[#F3E7D0]">
-                      "{record.question || "Xem tổng quan thời vận"}"
+                      "{record.question || t("Xem tổng quan thời vận", "General life & fortune overview")}"
                     </h4>
                   </div>
 
@@ -341,7 +362,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     {onOpenWorkspace && (
                       <button
                         onClick={() => onOpenWorkspace(record, "docs")}
-                        title="Đồng bộ quẻ này với Google Docs, Sheets, Gmail"
+                        title={t("Đồng bộ quẻ này với Google Docs, Sheets, Gmail", "Sync this reading to Google Docs, Sheets, Gmail")}
                         className="p-2 text-[#A89882] hover:text-[#93C5FD] bg-[#201B15] hover:bg-[#1E2B3E] border border-[#382E22] hover:border-[#2B4366] rounded-lg transition-colors cursor-pointer"
                       >
                         <FileText className="w-4 h-4 text-[#4285F4]" />
@@ -349,7 +370,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     )}
                     <button
                       onClick={() => onToggleFavorite(record.id)}
-                      title={record.isFavorite ? "Bỏ yêu thích" : "Đánh dấu yêu thích"}
+                      title={record.isFavorite ? t("Bỏ yêu thích", "Remove favorite") : t("Đánh dấu yêu thích", "Mark as favorite")}
                       className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                         record.isFavorite
                           ? "bg-amber-950/80 text-amber-300 border-amber-800"
@@ -363,7 +384,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#14120F] bg-gradient-to-r from-[#C89B3C] to-[#E2C37A] hover:brightness-110 rounded-lg shadow cursor-pointer transition-all"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      Xem Lại
+                      {t("Xem Lại", "View")}
                     </button>
                     <button
                       onClick={() => onDeleteRecord(record.id)}
@@ -530,27 +551,27 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <div>
                         <div className="text-[10px] uppercase font-mono text-[#C9A55A] truncate max-w-[200px]">
                           {record.doubleMode === "choice_ab"
-                            ? `Lựa chọn A: ${record.choiceALabel || "Phương án A"}`
+                            ? `${t("Lựa chọn A", "Option A")}: ${record.choiceALabel || t("Phương án A", "Choice A")}`
                             : record.doubleMode === "present_future"
-                            ? "Hiện tại (Gốc rễ)"
-                            : "Quẻ Chủ Đã Bốc"}
+                            ? t("Hiện tại (Gốc rễ)", "Present (Root)")
+                            : t("Quẻ Chủ Đã Bốc", "Primary Hexagram")}
                         </div>
                         <h5 className="font-serif font-bold text-[#EFE2CC] text-sm">
-                          Quẻ #{record.primaryHexagram.number}: {record.primaryHexagram.name}
+                          {t("Quẻ", "Hexagram")} #{locPrimary.number}: {locPrimary.name}
                         </h5>
                         <p className="text-[11px] text-[#A69780] font-serif">
-                          {record.primaryHexagram.hanzi} • {record.primaryHexagram.vietnameseName}
+                          {locPrimary.hanzi} • {locPrimary.vietnameseName}
                         </p>
                       </div>
                     </div>
 
                     {/* Transformed or 2nd card info */}
-                    {record.transformedHexagram && (
+                    {locTransformed && (
                       <div className="flex items-center gap-3.5 bg-[#1B1813] border border-[#2D261E] rounded-xl p-3">
                         <div className="flex-shrink-0">
                           <CardVisual
-                            hexagram={record.transformedHexagram}
-                            imageUrl={cardImages[record.transformedHexagram.number]}
+                            hexagram={locTransformed}
+                            imageUrl={cardImages[locTransformed.number]}
                             size="xs"
                             showUploadTrigger={false}
                           />
@@ -558,16 +579,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         <div>
                           <div className="text-[10px] uppercase font-mono text-[#E28355] truncate max-w-[200px]">
                             {record.doubleMode === "choice_ab"
-                              ? `Lựa chọn B: ${record.choiceBLabel || "Phương án B"}`
+                              ? `${t("Lựa chọn B", "Option B")}: ${record.choiceBLabel || t("Phương án B", "Choice B")}`
                               : record.doubleMode === "present_future"
-                              ? "Tương lai (Xu hướng)"
-                              : "Lá Biến Chuyển"}
+                              ? t("Tương lai (Xu hướng)", "Future (Trend)")
+                              : t("Lá Biến Chuyển", "Transformed Card")}
                           </div>
                           <h5 className="font-serif font-bold text-[#EFE2CC] text-sm">
-                            Quẻ #{record.transformedHexagram.number}: {record.transformedHexagram.name}
+                            {t("Quẻ", "Hexagram")} #{locTransformed.number}: {locTransformed.name}
                           </h5>
                           <p className="text-[11px] text-[#A69780] font-serif">
-                            {record.transformedHexagram.hanzi} • {record.transformedHexagram.vietnameseName}
+                            {locTransformed.hanzi} • {locTransformed.vietnameseName}
                           </p>
                         </div>
                       </div>
@@ -582,7 +603,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <textarea
                         value={noteDraft}
                         onChange={(e) => setNoteDraft(e.target.value)}
-                        placeholder="Ghi nhận nghiệm quẻ: việc đã diễn ra ra sao, bài học tâm đắc..."
+                        placeholder={t("Ghi nhận nghiệm quẻ: việc đã diễn ra ra sao, bài học tâm đắc...", "Record your reflection: how events unfolded, key insights...")}
                         className="w-full bg-[#12100E] border border-[#3D3325] focus:border-[#C89B3C] rounded-lg p-2.5 text-xs text-[#E8DCBF] outline-none"
                         rows={2}
                       />
@@ -591,13 +612,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                           onClick={() => setEditingId(null)}
                           className="px-3 py-1 text-xs text-[#9E907D] hover:text-white"
                         >
-                          Hủy
+                          {t("Hủy", "Cancel")}
                         </button>
                         <button
                           onClick={() => handleSaveNote(record.id)}
                           className="px-3 py-1 text-xs font-bold text-[#14120F] bg-[#C89B3C] hover:bg-[#E2C37A] rounded-md shadow"
                         >
-                          Lưu Ghi Chú
+                          {t("Lưu Ghi Chú", "Save Note")}
                         </button>
                       </div>
                     </div>
@@ -606,14 +627,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <div className="flex items-center gap-1.5 italic truncate max-w-lg">
                         <Edit3 className="w-3.5 h-3.5 text-[#C9A55A] flex-shrink-0" />
                         <span className="truncate">
-                          {record.notes ? `"${record.notes}"` : "Chưa có ghi chú nghiệm quẻ."}
+                          {record.notes ? `"${record.notes}"` : t("Chưa có ghi chú nghiệm quẻ.", "No reflection note yet.")}
                         </span>
                       </div>
                       <button
                         onClick={() => handleStartEditNote(record)}
                         className="text-[11px] text-[#C9A55A] hover:underline flex-shrink-0 cursor-pointer"
                       >
-                        {record.notes ? "Sửa ghi chú" : "+ Viết nghiệm quẻ"}
+                        {record.notes ? t("Sửa ghi chú", "Edit note") : t("+ Viết nghiệm quẻ", "+ Add reflection")}
                       </button>
                     </div>
                   )}

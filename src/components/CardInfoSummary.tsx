@@ -1,5 +1,7 @@
 import React from "react";
 import { Hexagram } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
+import { localizeHexagram } from "../data/hexagramsEn";
 
 export interface CardInfoSummaryProps {
   card?: Hexagram | null;
@@ -22,8 +24,10 @@ export const CardInfoSummary: React.FC<CardInfoSummaryProps> = ({
   showJudgment = true,
   showAdvice = false,
 }) => {
+  const { lang, t } = useLanguage();
   if (!card) return null;
 
+  const loc = localizeHexagram(card, lang);
   const reversed = isReversed ?? card.isReversed ?? false;
 
   // Điềm quẻ Cát / Hung styling
@@ -71,28 +75,28 @@ export const CardInfoSummary: React.FC<CardInfoSummaryProps> = ({
         {/* Số quẻ & Tên quẻ */}
         <div className="flex items-center justify-center gap-1.5 flex-wrap">
           <span className="font-mono text-[10px] font-bold text-[#C9A55A] bg-[#22170E] px-1.5 py-0.2 rounded border border-[#48331E]">
-            #{card.number.toString().padStart(2, "0")}
+            #{loc.number.toString().padStart(2, "0")}
           </span>
           <span className="font-serif font-bold text-[11px] sm:text-xs text-[#F5EAD4] tracking-wide">
-            {card.name}
+            {loc.name}
           </span>
           <span className="font-serif text-[10px] sm:text-[11px] text-[#C9A55A]">
-            ({card.hanzi})
+            ({loc.hanzi})
           </span>
         </div>
 
         {/* Âm Hán Việt & Thượng/Hạ quái */}
         <div className="text-[9.5px] sm:text-[10px] text-[#B8A690] font-serif flex items-center justify-center gap-1 flex-wrap">
-          <span>{card.vietnameseName}</span>
+          <span>{loc.vietnameseName}</span>
           <span>•</span>
           <span>
-            {card.upperTrigram}/{card.lowerTrigram}
+            {loc.upperTrigram}/{loc.lowerTrigram}
           </span>
-          {card.element && (
+          {loc.element && (
             <>
               <span>•</span>
               <span className={`px-1 rounded text-[8.5px] font-mono border ${getElementColorClass(card.element)}`}>
-                Hành {card.element}
+                {t(`Hành ${loc.element}`, loc.element)}
               </span>
             </>
           )}
@@ -100,29 +104,29 @@ export const CardInfoSummary: React.FC<CardInfoSummaryProps> = ({
 
         {/* Badges Omen & Chiều lá bài */}
         <div className="flex items-center justify-center gap-1 flex-wrap pt-0.5">
-          {card.omen && (
+          {loc.omen && (
             <span
               className={`px-1.5 py-0.2 rounded text-[8.5px] font-serif font-bold border ${getOmenBadgeClass(
                 card.omen
               )}`}
             >
-              {card.omen}
+              {loc.omen}
             </span>
           )}
 
           {reversed ? (
             <span className="px-1.5 py-0.2 rounded text-[8.5px] font-serif font-bold bg-rose-950/95 text-rose-200 border border-rose-600/80 shadow">
-              Chiều Ngược
+              {t("Chiều Ngược", "Reversed")}
             </span>
           ) : (
             <span className="px-1.5 py-0.2 rounded text-[8.5px] font-serif font-bold bg-[#1C160F] text-[#D6B97A] border border-[#523E25]">
-              Chiều Xuôi
+              {t("Chiều Xuôi", "Upright")}
             </span>
           )}
 
           {deckNumber && deckNumber > 1 && (
             <span className="px-1 py-0.2 rounded text-[8.5px] font-mono text-[#C9A55A] bg-[#1A120B] border border-[#422F1B]">
-              Bộ #{deckNumber}
+              {t(`Bộ #${deckNumber}`, `Deck #${deckNumber}`)}
             </span>
           )}
         </div>
@@ -145,34 +149,34 @@ export const CardInfoSummary: React.FC<CardInfoSummaryProps> = ({
       {/* Dòng 1: Số quẻ, Biểu tượng quẻ, Tên Quẻ, Chữ Hán */}
       <div className="flex items-center justify-center gap-2 flex-wrap pt-0.5">
         <span className="font-mono text-xs sm:text-sm font-bold text-[#C9A55A] bg-[#2A1D11] px-2 py-0.5 rounded border border-[#5A3F23] shadow-xs">
-          Quẻ #{card.number.toString().padStart(2, "0")}
+          {t("Quẻ", "Hex")} #{loc.number.toString().padStart(2, "0")}
         </span>
-        {card.symbol && (
+        {loc.symbol && (
           <span className="text-base sm:text-lg text-[#E6C98A] opacity-90">
-            {card.symbol}
+            {loc.symbol}
           </span>
         )}
         <h4 className="font-serif font-bold text-sm sm:text-base md:text-lg text-[#F5EAD4] tracking-wide card-title-text">
-          {card.name}
+          {loc.name}
         </h4>
         <span className="font-serif text-xs sm:text-sm text-[#C9A55A] font-semibold">
-          ({card.hanzi})
+          ({loc.hanzi})
         </span>
       </div>
 
       {/* Dòng 2: Âm Hán Việt • Cấu trúc Thượng Quái / Hạ Quái • Ngũ Hành */}
       <div className="text-[11px] sm:text-xs text-[#C5B49E] font-serif flex items-center justify-center gap-1.5 flex-wrap">
-        <span className="font-medium text-[#EAD8B1]">{card.vietnameseName}</span>
+        <span className="font-medium text-[#EAD8B1]">{loc.vietnameseName}</span>
         <span className="text-[#6E5738]">•</span>
         <span>
-          Thượng: <strong className="text-[#F3E6C8]">{card.upperTrigram}</strong> • Hạ:{" "}
-          <strong className="text-[#F3E6C8]">{card.lowerTrigram}</strong>
+          {t("Thượng", "Upper")}: <strong className="text-[#F3E6C8]">{loc.upperTrigram}</strong> • {t("Hạ", "Lower")}:{" "}
+          <strong className="text-[#F3E6C8]">{loc.lowerTrigram}</strong>
         </span>
-        {card.element && (
+        {loc.element && (
           <>
             <span className="text-[#6E5738]">•</span>
             <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold border ${getElementColorClass(card.element)}`}>
-              Hành {card.element}
+              {t(`Hành ${loc.element}`, `${loc.element} Element`)}
             </span>
           </>
         )}
@@ -180,53 +184,53 @@ export const CardInfoSummary: React.FC<CardInfoSummaryProps> = ({
 
       {/* Dòng 3: Badges Điềm Báo, Chiều Lá Bài, Số Bộ */}
       <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap pt-1">
-        {card.omen && (
+        {loc.omen && (
           <span
             className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-serif font-bold border ${getOmenBadgeClass(
               card.omen
             )}`}
           >
-            Điềm: {card.omen}
+            {t("Điềm", "Omen")}: {loc.omen}
           </span>
         )}
 
         {reversed ? (
           <span className="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-serif font-bold bg-rose-950/95 text-rose-200 border border-rose-600/80 shadow">
-            Chiều Ngược (Trở Ngại / Cần Cẩn Trọng)
+            {t("Chiều Ngược (Trở Ngại / Cần Cẩn Trọng)", "Reversed (Obstacle / Exercise Caution)")}
           </span>
         ) : (
           <span className="px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-serif font-bold bg-[#1C160F] text-[#D6B97A] border border-[#523E25]">
-            Chiều Xuôi (Thuận Khí Đắc Thời)
+            {t("Chiều Xuôi (Thuận Khí Đắc Thời)", "Upright (Harmonious Flow)")}
           </span>
         )}
 
         {deckNumber && deckNumber > 1 && (
           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-[#C9A55A] bg-[#1A120B] border border-[#422F1B]">
-            Bộ Bài #{deckNumber}
+            {t(`Bộ Bài #${deckNumber}`, `Deck #${deckNumber}`)}
           </span>
         )}
       </div>
 
       {/* Dòng 4: Thoán từ kinh văn / Ý nghĩa cốt tủy (Hiển thị trọn vẹn, không line-clamp) */}
-      {showJudgment && card.judgment && (
+      {showJudgment && loc.judgment && (
         <div className="mt-2 pt-2 border-t border-[#3B2B1B] text-left sm:text-center">
           <p className="text-[11px] sm:text-xs text-[#D8C7B0] italic font-serif leading-relaxed card-info-text">
             <span className="text-[#C9A55A] font-bold not-italic font-mono mr-1">
-              [Thoán Từ]:
+              {t("[Thoán Từ]:", "[Judgment]:")}
             </span>
-            "{card.judgment}"
+            "{loc.judgment}"
           </p>
         </div>
       )}
 
       {/* Dòng 5: Lời khuyên Đạo Dịch (nếu yêu cầu) */}
-      {showAdvice && card.advice && (
+      {showAdvice && loc.advice && (
         <div className="pt-1.5 text-left sm:text-center">
           <p className="text-[10.5px] sm:text-[11.5px] text-[#B8A78F] font-serif leading-relaxed">
             <span className="text-[#C9A55A] font-bold font-mono mr-1">
-              [Lời Khuyên]:
+              {t("[Lời Khuyên]:", "[Counsel]:")}
             </span>
-            {card.advice}
+            {loc.advice}
           </p>
         </div>
       )}

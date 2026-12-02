@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { X, Bookmark, Check } from "lucide-react";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface SaveSpreadDialogProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
   onConfirmSave,
   onGeneratePrediction,
 }) => {
+  const { t } = useLanguage();
   const [questionText, setQuestionText] = useState(question);
   const [predictionText, setPredictionText] = useState(prediction);
   const [answerText, setAnswerText] = useState(initialAnswer);
@@ -63,10 +65,10 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
             </div>
             <div>
               <h3 className="font-serif font-bold text-sm sm:text-base text-amber-200">
-                Lưu Quẻ &amp; Đáp Án Chiêm Nghiệm
+                {t("Lưu Quẻ & Đáp Án Chiêm Nghiệm", "Save Reading & Reflection")}
               </h3>
               <p className="text-[11px] text-stone-400">
-                {spreadTitle} • {cardsCount} lá bài
+                {spreadTitle} • {cardsCount} {t("lá bài", cardsCount === 1 ? "card" : "cards")}
               </p>
             </div>
           </div>
@@ -80,27 +82,27 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {/* 1. Câu hỏi đã gửi AI */}
+          {/* 1. Câu hỏi */}
           <div className="space-y-1">
             <label className="text-xs font-serif font-bold text-amber-300 flex items-center gap-1.5">
               <span>🕊️</span>
-              <span>1. Nội dung tâm niệm / Câu hỏi:</span>
+              <span>{t("1. Nội dung tâm niệm / Câu hỏi:", "1. Your Question / Intention:")}</span>
             </label>
             <textarea
               rows={2}
               value={questionText}
               onChange={(e) => setQuestionText(e.target.value)}
-              placeholder="Câu hỏi hoặc việc đang trăn trở khi bốc quẻ này..."
+              placeholder={t("Câu hỏi hoặc việc đang trăn trở khi bốc quẻ này...", "The question or situation on your mind for this reading...")}
               className="w-full p-2.5 rounded-xl bg-[#0D0A08] border border-[#3E2F1F] text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400 leading-relaxed shadow-inner"
             />
           </div>
 
-          {/* 2. Dự đoán của quẻ ở giữa (Tự điền) */}
+          {/* 2. Dự đoán */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <label className="text-xs font-serif font-bold text-amber-400 flex items-center gap-1.5">
                 <span>🔮</span>
-                <span>2. Dự đoán / Điềm báo của quẻ (Tự điền):</span>
+                <span>{t("2. Dự đoán / Điềm báo của quẻ (Tự điền):", "2. Initial Insight / Omen (Optional):")}</span>
               </label>
               {onGeneratePrediction && (
                 <button
@@ -110,9 +112,9 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
                     setPredictionText(newPred);
                   }}
                   className="text-[10px] sm:text-[11px] text-amber-400 hover:text-amber-200 font-medium transition cursor-pointer flex items-center gap-1"
-                  title="Gợi ý từ quẻ dựa theo câu hỏi/tâm niệm ở trên"
+                  title={t("Gợi ý từ quẻ dựa theo câu hỏi/tâm niệm ở trên", "Auto-summarize from the drawn cards")}
                 >
-                  <span>✨ Gợi ý từ quẻ</span>
+                  <span>{t("✨ Gợi ý từ quẻ", "✨ Suggest from Cards")}</span>
                 </button>
               )}
             </div>
@@ -120,7 +122,7 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
               rows={2}
               value={predictionText}
               onChange={(e) => setPredictionText(e.target.value)}
-              placeholder="Nhập dự đoán, cảm nhận hoặc điềm báo của quẻ theo nhận định của bạn..."
+              placeholder={t("Nhập dự đoán, cảm nhận hoặc điềm báo của quẻ theo nhận định của bạn...", "Enter your interpretation or first impressions from this spread...")}
               className="w-full p-2.5 rounded-xl bg-[#0D0A08] border border-amber-600/40 text-xs text-amber-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400 leading-relaxed shadow-inner"
             />
           </div>
@@ -129,17 +131,20 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
           <div className="space-y-1">
             <label className="text-xs font-serif font-bold text-emerald-400 flex items-center gap-1.5">
               <span>✍️</span>
-              <span>3. Đáp án tự điền / Chiêm nghiệm thực tế:</span>
+              <span>{t("3. Đáp án tự điền / Chiêm nghiệm thực tế:", "3. Outcome / Real-World Reflection:")}</span>
             </label>
             <textarea
               rows={2}
               value={answerText}
               onChange={(e) => setAnswerText(e.target.value)}
-              placeholder="Nhập đáp án, lời giải của bạn hoặc kết quả thực tế ứng nghiệm sau này..."
+              placeholder={t("Nhập đáp án, lời giải của bạn hoặc kết quả thực tế ứng nghiệm sau này...", "Record your notes or what unfolded in real life...")}
               className="w-full p-2.5 rounded-xl bg-[#0D0A08] border border-emerald-600/40 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-emerald-400 leading-relaxed shadow-inner"
             />
             <span className="text-[10px] text-stone-400 block italic">
-              💡 Bạn có thể để trống và cập nhật đáp án này bất cứ lúc nào trong mục &apos;Mở Quẻ&apos;.
+              {t(
+                "💡 Bạn có thể để trống và cập nhật đáp án này bất cứ lúc nào trong mục 'Mở Quẻ'.",
+                "💡 You can leave this blank and update it anytime inside 'Saved'."
+              )}
             </span>
           </div>
 
@@ -149,14 +154,14 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
               onClick={onClose}
               className="px-3.5 py-2 rounded-xl bg-[#251E17] text-stone-300 hover:text-white text-xs font-semibold cursor-pointer"
             >
-              Hủy
+              {t("Hủy", "Cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-bold text-xs flex items-center gap-1.5 shadow-md cursor-pointer transition active:scale-95"
             >
               <Check className="w-4 h-4" />
-              <span>Xác Nhận Lưu Quẻ</span>
+              <span>{t("Xác Nhận Lưu Quẻ", "Save Reading")}</span>
             </button>
           </div>
         </form>

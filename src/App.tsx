@@ -41,6 +41,9 @@ import type { WorkspaceTab, DivinationReadingData } from "./components/GoogleWor
 import { AuthModal } from "./components/AuthModal";
 import { DonateModal } from "./components/DonateModal";
 import { AuthService, AppUser } from "./services/authService";
+import { useLanguage } from "./i18n/LanguageContext";
+import { CATEGORIES_EN, QUESTION_SUGGESTIONS_EN } from "./i18n/translations";
+import { localizeHexagram } from "./data/hexagramsEn";
 
 const CardDraw = React.lazy(() => import("./components/CardDraw").then((m) => ({ default: m.CardDraw })));
 const ThapLaDivination = React.lazy(() => import("./components/ThapLaDivination").then((m) => ({ default: m.ThapLaDivination })));
@@ -208,7 +211,69 @@ const DIVINATION_METHODS: {
   },
 ];
 
+const DIVINATION_METHODS_EN: Record<
+  DivinationMethodId,
+  { title: string; desc: string; toast: string; badge?: string }
+> = {
+  cards: {
+    title: "I Ching Tarot Card Draw",
+    desc: "Complete suite of spreads from 1 to 12 cards (Seven Stars, Nine Palaces, Ten Stars...)",
+    toast: "Selected method: I Ching Tarot Card Draw (All 12 Spreads)",
+  },
+  thapla: {
+    title: "I Ching Tarot · Moving Lines",
+    desc: "Draw Primary Hexagram • Automatic 0–6 Moving Lines • Establish Transformed Hexagram & Line Texts",
+    toast: "Selected method: I Ching Tarot Moving Lines (Primary • Moving Lines • Transformed)",
+    badge: "New",
+  },
+  khongminh: {
+    title: "Zhuge Liang Oracle",
+    desc: "Draw 3 Cards of the Three Powers (Heaven – Earth – Humanity) to determine moving lines & 384 sacred verses",
+    toast: "Selected method: Zhuge Liang Sacred Oracle (Three Powers 3-Card Spread)",
+  },
+  nguche: {
+    title: "Imperial Essence of Changes",
+    desc: "Draw 3 Heaven–Earth–Humanity cards (3rd card as Primary), roll 12-sided Earthly Branch die & inspect classical verse",
+    toast: "Selected method: Imperial Essence of Changes (12-Sided Branch Die)",
+    badge: "Imperial",
+  },
+  yarrow: {
+    title: "50 Yarrow Stalks Ritual",
+    desc: "Authentic 50-stalk Great Expansion ritual with 18 transformations to build all 6 lines",
+    toast: "Selected method: 50 Yarrow Stalks Ritual (Great Expansion)",
+  },
+  coins: {
+    title: "Three Ancient Coins",
+    desc: "Cast three Qianlong bronze coins six times to determine changing lines & Six-Line divination",
+    toast: "Selected method: Three Ancient Coins (Six-Line Cast)",
+  },
+  maihoa: {
+    title: "Plum Blossom Numerology",
+    desc: "Shao Yong's Mei Hua Yi Shu • Cast by time, numbers, or characters & Five Elements Body/Application",
+    toast: "Selected method: Plum Blossom Numerology (Mei Hua Yi Shu)",
+  },
+  lucnham: {
+    title: "Da Liu Ren (Six Ren)",
+    desc: "Heavenly Plate, Four Lessons, Three Transmissions, 12 Celestial Generals & Dynamic Hour analysis",
+    toast: "Selected method: Da Liu Ren (Three Classics)",
+    badge: "Three Classics",
+  },
+  kymon: {
+    title: "Qi Men Dun Jia",
+    desc: "Eight Formations • Nine Palaces Luo Shu, Nine Stars, Eight Doors, Eight Deities & I Ching synthesis",
+    toast: "Selected method: Qi Men Dun Jia (Three Classics)",
+    badge: "Three Classics",
+  },
+  thaiat: {
+    title: "Tai Yi Shen Shu",
+    desc: "Heavenly Timing & Grand Cycles • Nine Palaces Tai Yi, Host/Guest Calculus & I Ching synthesis",
+    toast: "Selected method: Tai Yi Shen Shu (Three Classics)",
+    badge: "Three Classics",
+  },
+};
+
 export default function App() {
+  const { lang, isEn, t } = useLanguage();
   const [currentTab, setCurrentTab] = useState<NavTab>(() => {
     if (typeof window !== "undefined") {
       const p = window.location.pathname.toLowerCase();
@@ -242,9 +307,20 @@ export default function App() {
   const [divinationMethod, setDivinationMethod] = useState<DivinationMethodId | null>(() =>
     TEMPORARILY_HIDE_OTHER_SPREADS ? "khongminh" : null
   );
-  const visibleDivinationMethods = TEMPORARILY_HIDE_OTHER_SPREADS
+  const visibleDivinationMethods = (TEMPORARILY_HIDE_OTHER_SPREADS
     ? DIVINATION_METHODS.filter((m) => m.id === "khongminh")
-    : DIVINATION_METHODS;
+    : DIVINATION_METHODS
+  ).map((m) =>
+    isEn && DIVINATION_METHODS_EN[m.id]
+      ? {
+          ...m,
+          title: DIVINATION_METHODS_EN[m.id].title,
+          desc: DIVINATION_METHODS_EN[m.id].desc,
+          toast: DIVINATION_METHODS_EN[m.id].toast,
+          badge: DIVINATION_METHODS_EN[m.id].badge ?? m.badge,
+        }
+      : m
+  );
   const [suggestedDrawMode, setSuggestedDrawMode] = useState<
     "single" | "double" | "three" | "seven" | "nine" | "ten" | "twelve" | "custom"
   >("single");
@@ -1148,21 +1224,30 @@ export default function App() {
       const res = await fetch("/api/iching/ai-refine-question", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: question || "Xem thời vận tổng quan", category }),
+        body: JSON.stringify({
+          question: question || t("Xem thời vận tổng quan", "General life and timing outlook"),
+          category,
+          lang,
+        }),
       });
       if (res.ok) {
         const json = await res.json();
         const refined = json.data?.refinedQuestion || json.data?.originalQuestion;
         if (refined) {
           setQuestion(refined);
-          showToast(`✨ Tiểu Long Cửu Nhị đã tinh chỉnh câu hỏi: "${refined}"`);
+          showToast(
+            t(
+              `✨ Tiểu Long Cửu Nhị đã tinh chỉnh câu hỏi: "${refined}"`,
+              `✨ Little Dragon Cuu Nhi refined your question: "${refined}"`
+            )
+          );
         }
         if (json.data?.recommendedSpread?.drawMode) {
           setSuggestedDrawMode(json.data.recommendedSpread.drawMode);
         }
       }
     } catch {
-      showToast("Lỗi khi kết nối AI tinh chỉnh câu hỏi.");
+      showToast(t("Lỗi khi kết nối Tiểu Long tinh chỉnh câu hỏi.", "Unable to reach Little Dragon to refine the question."));
     } finally {
       setIsRefiningQuestion(false);
     }
@@ -1451,11 +1536,13 @@ export default function App() {
             </div>
 
             <div className="relative z-10 max-w-2xl mx-auto text-center">
-              <div className="royal-eyebrow">Thành tâm tất ứng · Tâm động quẻ sinh</div>
+              <div className="royal-eyebrow">
+                {t("Thành tâm tất ứng · Tâm động quẻ sinh", "Sincere Intent · Still Mind Awakens the Oracle")}
+              </div>
 
               <h2 className="royal-title mt-4 text-3xl sm:text-5xl">
-                Tâm niệm bốc bài
-                <span className="block italic text-gold-300">Kinh Dịch</span>
+                {t("Tâm niệm bốc bài", "Mindful I Ching")}
+                <span className="block italic text-gold-300">{t("Kinh Dịch", "Divination")}</span>
               </h2>
 
               <div className="mt-5 flex items-center justify-center gap-4">
@@ -1465,7 +1552,15 @@ export default function App() {
               </div>
 
               <p className="mt-5 text-sm sm:text-[15px] leading-relaxed text-ivory-300 font-serif">
-                Trước khi thỉnh quẻ, cổ nhân luôn nghiêm cẩn thực hành <strong className="text-gold-300 font-medium">Trai Giới Mộc Dục (齋戒沐浴)</strong>: Tắm gội rửa sạch đôi bàn tay (Mộc Dục) và thanh tịnh tâm thức, loại bỏ mọi tạp niệm lo toan (Trai Giới). Thân tâm trong sạch thì quẻ gieo mới linh ứng giao hòa cùng Thiên Địa.
+                {isEn ? (
+                  <>
+                    Before consulting the oracle, ancient sages practiced <strong className="text-gold-300 font-medium">Purification &amp; Stillness (齋戒沐浴)</strong>: cleansing the hands and quieting the mind of restless distractions. When body and mind are clear, the hexagram resonates naturally with Heaven and Earth.
+                  </>
+                ) : (
+                  <>
+                    Trước khi thỉnh quẻ, cổ nhân luôn nghiêm cẩn thực hành <strong className="text-gold-300 font-medium">Trai Giới Mộc Dục (齋戒沐浴)</strong>: Tắm gội rửa sạch đôi bàn tay (Mộc Dục) và thanh tịnh tâm thức, loại bỏ mọi tạp niệm lo toan (Trai Giới). Thân tâm trong sạch thì quẻ gieo mới linh ứng giao hòa cùng Thiên Địa.
+                  </>
+                )}
               </p>
 
               {/* Trai Giới Mộc Dục Explanatory Accordion Button */}
@@ -1475,7 +1570,12 @@ export default function App() {
                 className="royal-link mt-5 cursor-pointer text-left"
               >
                 <ScrollText className="w-3.5 h-3.5 text-gold-500 shrink-0" />
-                <span>Vì sao cần Trai Giới Mộc Dục trước khi gieo quẻ?</span>
+                <span>
+                  {t(
+                    "Vì sao cần Trai Giới Mộc Dục trước khi gieo quẻ?",
+                    "Why observe Purification & Stillness before consulting the I Ching?"
+                  )}
+                </span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gold-500 shrink-0 transition-transform ${showPurificationGuide ? "rotate-180" : ""}`} />
               </button>
             </div>
@@ -1570,35 +1670,38 @@ export default function App() {
                   <span className="royal-seal w-8 h-8 text-xs shrink-0">印</span>
                   <div>
                     <div className="text-[10.5px] font-sans font-bold uppercase tracking-[0.22em] text-[#8A6A2F]">
-                      Hương Án Khởi Niệm · Thành Tâm Thỉnh Vấn
+                      {t("Hương Án Khởi Niệm · Thành Tâm Thỉnh Vấn", "Incense Altar of Intent · Sincere Inquiry")}
                     </div>
                     <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1C1813]">
-                      Nội Dung Câu Hỏi &amp; Lĩnh Vực Chiêm Bốc
+                      {t("Nội Dung Câu Hỏi & Lĩnh Vực Chiêm Bốc", "Your Question & Area of Inquiry")}
                     </h3>
                   </div>
                 </div>
                 <span className="rounded-full border border-[#C4963E]/45 bg-[#FAF4E4] px-3 py-1 font-serif text-[11px] font-semibold text-[#6E521F]">
-                  Nhất Niệm Khởi · Thiên Địa Thông
+                  {t("Nhất Niệm Khởi · Thiên Địa Thông", "One Pure Thought · Heaven & Earth Resonate")}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#7A5D28] mb-2">
-                    Nội dung tâm niệm / Câu hỏi cần thỉnh vấn
+                    {t("Nội dung tâm niệm / Câu hỏi cần thỉnh vấn", "Your intention / Question for the Oracle")}
                   </label>
                   <input
                     type="text"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="VD: Định hướng công việc và tài vận trong năm nay..."
+                    placeholder={t(
+                      "VD: Định hướng công việc và tài vận trong năm nay...",
+                      "e.g., How should I navigate my career & finances over the next 3 months?"
+                    )}
                     className="w-full bg-[#FDFBF7] border border-[#C4963E]/55 focus:border-[#9E2A2B] rounded-lg px-4 py-3 text-sm font-serif text-[#1C1813] placeholder:text-[#786B59]/75 outline-none transition-colors shadow-[inset_0_1px_2px_rgba(24,18,10,0.05)]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#7A5D28] mb-2">
-                    Lĩnh vực thỉnh vấn
+                    {t("Lĩnh vực thỉnh vấn", "Inquiry Category")}
                   </label>
                   <select
                     value={category}
@@ -1607,7 +1710,7 @@ export default function App() {
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat} className="bg-[#FDFBF7] text-[#1C1813]">
-                        {cat}
+                        {isEn ? CATEGORIES_EN[cat] || cat : cat}
                       </option>
                     ))}
                   </select>
@@ -1618,7 +1721,7 @@ export default function App() {
               <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#6E5D47] flex items-center gap-1.5">
-                    <HelpCircle className="w-3.5 h-3.5 text-[#9E2A2B]" /> Gợi ý câu hỏi chuẩn cổ pháp
+                    <HelpCircle className="w-3.5 h-3.5 text-[#9E2A2B]" /> {t("Gợi ý câu hỏi chuẩn cổ pháp", "Classical Question Prompts")}
                   </span>
 
                   <button
@@ -1626,18 +1729,25 @@ export default function App() {
                     onClick={handleAiRefineQuestion}
                     disabled={isRefiningQuestion}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-600/15 via-amber-700/25 to-amber-600/15 hover:from-amber-600/30 hover:to-amber-700/40 border border-amber-600/50 text-[#7A5D28] hover:text-[#523B15] font-serif font-bold text-[11px] transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
-                    title="Dùng Trí Tuệ Tiểu Long Cửu Nhị phân tích câu hỏi và gợi ý trận pháp chuẩn Albert"
+                    title={t(
+                      "Dùng Trí Tuệ Tiểu Long Cửu Nhị phân tích câu hỏi và gợi ý trận pháp phù hợp",
+                      "Let Little Dragon Cuu Nhi refine your question and suggest the best spread"
+                    )}
                   >
                     {isRefiningQuestion ? (
                       <Loader2 className="w-3 h-3 animate-spin text-amber-700" />
                     ) : (
                       <Sparkles className="w-3 h-3 text-amber-700 animate-pulse" />
                     )}
-                    <span>{isRefiningQuestion ? "Đang tinh chỉnh câu hỏi..." : "✨ Tinh chỉnh câu hỏi cùng Tiểu Long Cửu Nhị"}</span>
+                    <span>
+                      {isRefiningQuestion
+                        ? t("Đang tinh chỉnh câu hỏi...", "Refining your question...")
+                        : t("✨ Tinh chỉnh câu hỏi cùng Tiểu Long Cửu Nhị", "✨ Refine Question with Little Dragon Cuu Nhi")}
+                    </span>
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {QUESTION_SUGGESTIONS.map((sug, i) => (
+                  {(isEn ? QUESTION_SUGGESTIONS_EN : QUESTION_SUGGESTIONS).map((sug, i) => (
                     <button
                       key={i}
                       type="button"
@@ -1656,14 +1766,22 @@ export default function App() {
           <section className="space-y-6 pt-4">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
               <div className="text-center lg:text-left">
-                <div className="royal-eyebrow lg:before:hidden">Phương thức thỉnh quẻ</div>
+                <div className="royal-eyebrow lg:before:hidden">{t("Phương thức thỉnh quẻ", "Divination Methods")}</div>
                 <h2 className="royal-title mt-3 text-3xl sm:text-4xl">
-                  {TEMPORARILY_HIDE_OTHER_SPREADS ? "Quẻ Khổng Minh Thần Toán" : "Mười đại pháp khởi quẻ"}
+                  {TEMPORARILY_HIDE_OTHER_SPREADS
+                    ? t("Quẻ Khổng Minh Thần Toán", "Zhuge Liang Sacred Oracle")
+                    : t("Mười đại pháp khởi quẻ", "Ten Classical Divination Arts")}
                 </h2>
                 <p className="mt-2 text-[13px] text-ivory-500 font-serif">
                   {TEMPORARILY_HIDE_OTHER_SPREADS
-                    ? "Tĩnh tâm thỉnh quẻ Tam Tài 3 Lá theo tinh hoa Thần Cơ Diệu Toán."
-                    : "Chọn một phương thức chiêm đoán để bắt đầu. Bấm lần nữa để bỏ chọn."}
+                    ? t(
+                        "Tĩnh tâm thỉnh quẻ Tam Tài 3 Lá theo tinh hoa Thần Cơ Diệu Toán.",
+                        "Quiet your mind and draw the 3-Card Three Powers Oracle of Zhuge Liang."
+                      )
+                    : t(
+                        "Chọn một phương thức chiêm đoán để bắt đầu. Bấm lần nữa để bỏ chọn.",
+                        "Select a classical divination method to begin. Click again to deselect."
+                      )}
                 </p>
               </div>
 
@@ -1677,12 +1795,18 @@ export default function App() {
                   }`}
                   title={
                     defaultCardFaceOpen
-                      ? "Khi hiện quẻ: Đang ở trạng thái Mở Luôn (Mặt trước). Bấm để chuyển sang Úp Bài."
-                      : "Khi hiện quẻ: Đang ở trạng thái Úp Bài (Mặt Bát Quái). Bấm để chuyển sang Mở Luôn."
+                      ? t(
+                          "Khi hiện quẻ: Đang ở trạng thái Mở Luôn (Mặt trước). Bấm để chuyển sang Úp Bài.",
+                          "Reveal state: Face Up. Click to switch to Face Down."
+                        )
+                      : t(
+                          "Khi hiện quẻ: Đang ở trạng thái Úp Bài (Mặt Bát Quái). Bấm để chuyển sang Mở Luôn.",
+                          "Reveal state: Face Down. Click to switch to Face Up."
+                        )
                   }
                 >
                   {defaultCardFaceOpen ? <BookOpen className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
-                  <span>{defaultCardFaceOpen ? "Mở Luôn" : "Úp Bài"}</span>
+                  <span>{defaultCardFaceOpen ? t("Mở Luôn", "Face Up") : t("Úp Bài", "Face Down")}</span>
                 </button>
 
                 <button
@@ -1691,10 +1815,10 @@ export default function App() {
                   className={`royal-btn-ghost !px-4 !py-2 !text-[11px] ${
                     allowReversedCards ? "!border-gold-400 !text-gold-200 !bg-gold-500/10" : "!text-ivory-500"
                   }`}
-                  title={allowReversedCards ? "Xem Thuận Nghịch" : "Chỉ Xem Thuận"}
+                  title={allowReversedCards ? t("Xem Thuận Nghịch", "Upright & Reversed") : t("Chỉ Xem Thuận", "Upright Only")}
                 >
                   <RotateCw className={`w-3.5 h-3.5 transition-transform duration-300 ${allowReversedCards ? "rotate-180" : ""}`} />
-                  <span>{allowReversedCards ? "Xem Thuận Nghịch" : "Chỉ Xem Thuận"}</span>
+                  <span>{allowReversedCards ? t("Xem Thuận Nghịch", "Upright & Reversed") : t("Chỉ Xem Thuận", "Upright Only")}</span>
                 </button>
               </div>
             </div>
@@ -2800,16 +2924,19 @@ export default function App() {
                   <Compass className="w-6 h-6" />
                 </div>
                 <h4 className="font-serif text-[#EDE0C9] text-base font-bold mb-1">
-                  Chưa có lá bài nào được bốc
+                  {t("Chưa có lá bài nào được bốc", "No Hexagram Drawn Yet")}
                 </h4>
                 <p className="text-xs mb-5">
-                  Hãy trở về mục "Bốc Quẻ" để chọn rút lá bài hoặc chọn một quẻ từ Lịch Sử Bói.
+                  {t(
+                    "Hãy trở về mục \"Bốc Quẻ\" để chọn rút lá bài hoặc chọn một quẻ từ Lịch Sử Bói.",
+                    "Return to the Divination tab to draw cards or select a previous reading from your History."
+                  )}
                 </p>
                 <button
                   onClick={() => setCurrentTab("divination")}
                   className="px-5 py-2.5 bg-gradient-to-r from-[#C89B3C] to-[#E2C37A] hover:brightness-110 text-[#14120F] font-bold text-xs rounded-xl shadow cursor-pointer"
                 >
-                  Đến Trang Bốc Quẻ
+                  {t("Đến Trang Bốc Quẻ", "Go to Divination")}
                 </button>
               </div>
             )}
@@ -2851,7 +2978,10 @@ export default function App() {
             <BrandLockup markSize={42} />
           </div>
           <p className="font-display italic text-base sm:text-lg text-[#EAE2D2] max-w-xl mx-auto leading-relaxed">
-            "Thiên hành kiện, quân tử dĩ tự cường bất tức. Địa thế khôn, quân tử dĩ hậu đức tải vật."
+            {t(
+              "\"Thiên hành kiện, quân tử dĩ tự cường bất tức. Địa thế khôn, quân tử dĩ hậu đức tải vật.\"",
+              "\"Heaven moves with ceaseless vigor; thus the sage strengthens themselves without pause. Earth is receptive and vast; thus the sage bears all things with generous virtue.\""
+            )}
           </p>
           <div className="flex items-center justify-center gap-6 flex-wrap text-xs text-stone-300">
             <button
@@ -2859,44 +2989,44 @@ export default function App() {
               onClick={() => handleSelectTabWithVipCheck("home")}
               className="hover:text-[#F3E5AB] transition cursor-pointer font-serif"
             >
-              🏠 Trang Chủ
+              🏠 {t("Trang Chủ", "Home")}
             </button>
             <button
               type="button"
               onClick={() => handleSelectTabWithVipCheck("divination")}
               className="hover:text-[#F3E5AB] transition cursor-pointer font-serif"
             >
-              ☯ Bốc Quẻ
+              ☯ {t("Bốc Quẻ", "Divination")}
             </button>
             <a
-              href="/vi/hexagram"
+              href={isEn ? "/en/hexagram" : "/vi/hexagram"}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#D4AF37] hover:underline font-semibold cursor-pointer font-serif"
             >
-              📖 Bách Khoa 64 Quẻ Kinh Dịch ↗
+              📖 {t("Bách Khoa 64 Quẻ Kinh Dịch ↗", "64 Hexagrams Encyclopedia ↗")}
             </a>
             <a
-              href="/vi/blog/"
+              href={isEn ? "/en/blog/" : "/vi/blog/"}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#D4AF37] hover:underline font-semibold cursor-pointer font-serif"
             >
-              📝 Blog Dịch Học ↗
+              📝 {t("Blog Dịch Học ↗", "I Ching Journal ↗")}
             </a>
             <button
               type="button"
               onClick={() => handleSelectTabWithVipCheck("yilore")}
               className="hover:text-[#F3E5AB] transition cursor-pointer font-serif"
             >
-              📓 Sổ Tay Yilore (/en/app)
+              📓 {t("Sổ Tay Cửu Nhị (/en/app)", "Cuu Nhi Journal (/en/app)")}
             </button>
             <button
               type="button"
               onClick={() => handleSelectTabWithVipCheck("pricing")}
               className="hover:text-[#F3E5AB] transition cursor-pointer font-serif"
             >
-              👑 Báo Giá VIP
+              👑 {t("Báo Giá VIP", "VIP Services")}
             </button>
             <a
               href="https://zalo.me/g/vwzsqvnh3gdbzst2psyh"
@@ -2904,11 +3034,11 @@ export default function App() {
               rel="noopener noreferrer"
               className="text-[#D4AF37] hover:underline font-semibold font-serif"
             >
-              💬 Nhóm Zalo Cửu Nhị ↗
+              💬 {t("Nhóm Zalo Cửu Nhị ↗", "Cuu Nhi Community ↗")}
             </a>
           </div>
           <p className="text-[11px] uppercase tracking-[0.24em] text-stone-500 m-0">
-            Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm
+            {t("Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm", "Cuu Nhi I Ching Tarot · 周易塔羅 · 5,000 Years of Classical Wisdom")}
           </p>
         </div>
       </footer>

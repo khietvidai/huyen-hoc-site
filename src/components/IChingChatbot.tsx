@@ -15,6 +15,8 @@ import {
 import Markdown from "react-markdown";
 import { Hexagram, SpreadType, DoubleCardMode, ThreeCardMode, CustomCardPosition } from "../types";
 import { BOOK_HEXAGRAMS } from "../data/bookHexagrams";
+import { useLanguage } from "../i18n/LanguageContext";
+import { getHexagramEn } from "../data/hexagramsEn";
 
 export interface ChatMessage {
   id: string;
@@ -58,8 +60,24 @@ export const IChingChatbot: React.FC<IChingChatbotProps> = ({
   customPositions,
   initialInterpretation,
 }) => {
-  // Generate a tailored welcome message based on Sách Thuyết Minh
+  const { lang, isEn, t } = useLanguage();
+  // Generate a tailored welcome message based on The 64-Hexagram Companion Guidebook
   const getInitialWelcome = (): string => {
+    if (isEn) {
+      const hexEn = getHexagramEn(primaryHexagram.number);
+      const hexLabel = `Hexagram #${primaryHexagram.number} ${hexEn?.name || primaryHexagram.name} (${primaryHexagram.hanzi})`;
+      const transEn = transformedHexagram ? getHexagramEn(transformedHexagram.number) : undefined;
+      const spreadDesc = transformedHexagram
+        ? `Primary ${hexLabel} transforming into #${transformedHexagram.number} ${transEn?.name || transformedHexagram.name}`
+        : hexLabel;
+      return `Greetings! I am **Little Dragon Cuu Nhi**.
+
+Together we will reflect on your spread through the **64-Hexagram Companion Guidebook** — remembering that the I Ching never imposes rigid fate; rather, it mirrors the current tide so you may meet change with clarity, poise, and right timing.
+
+Your inquiry **"${question || "General Life Guidance"}"** connects to **${spreadDesc}**.
+
+Which aspect would you like to explore deeper — the Judgment, Great Image, career, relationships, or optimal next steps?`;
+    }
     const hexName = `Quẻ #${primaryHexagram.number} ${primaryHexagram.name} (${primaryHexagram.vietnameseName})`;
     let spreadDesc = "";
     if (drawnCards && drawnCards.length === 10) {
@@ -111,6 +129,14 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
 
   // Dynamic suggestion chips based on divination context and Sách Thuyết Minh
   const getSuggestions = (): string[] => {
+    if (isEn) {
+      return [
+        "What is the core message of the Judgment and Great Image for my question?",
+        "How does this reading apply to my career and upcoming decisions?",
+        "Is this a moment to advance boldly or cultivate strength patiently?",
+        "What hidden caution or blind spot should I watch out for?",
+      ];
+    }
     const list: string[] = [];
 
     if (drawnCards && drawnCards.length === 7) {
@@ -193,11 +219,13 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          lang,
           messages: newMessages.map((m) => ({
             role: m.role,
             text: m.text,
           })),
           context: {
+            lang,
             question,
             category,
             primaryHexagram,
@@ -215,7 +243,7 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
       });
 
       if (!response.ok) {
-        throw new Error(`Lỗi máy chủ (${response.status})`);
+        throw new Error(`Status ${response.status}`);
       }
 
       const data = await response.json();
@@ -228,20 +256,31 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
         };
         setMessages((prev) => [...prev, botMessage]);
       } else {
-        throw new Error(data.error || "Không nhận được phản hồi từ Tiểu Long Cửu Nhị.");
+        throw new Error(data.error || t("Không nhận được phản hồi từ Tiểu Long Cửu Nhị.", "No response from Little Dragon Cuu Nhi."));
       }
     } catch (err: any) {
-      console.warn("Chat API unavailable, using local Sách Thuyết Minh engine:", err);
+      console.warn("Chat fallback to local Guidebook engine:", err);
       const cardsToAnalyze =
         Array.isArray(drawnCards) && drawnCards.length > 0 ? drawnCards : [primaryHexagram];
-      const bookSummary = cardsToAnalyze
-        .map((c, idx) => {
-          const b = BOOK_HEXAGRAMS.find((item) => item.number === c.number);
-          if (!b) return `**Quẻ #${c.number} ${c.name}**`;
-          return `### Lá ${idx + 1}: Quẻ #${b.number} ${b.name} (${b.hanzi})\n- **Châm ngôn chữ đỏ:** *"${b.redHeadline}"*\n- **Cấu trúc quái:** ${b.structure}\n- **Đại tượng:** ${b.bigImage}\n- **Vận thế:** ${b.destiny}\n- **Tình cảm:** ${b.love}`;
-        })
-        .join("\n\n");
-      const fallbackReply = `**Luận Giải Trực Tiếp Theo Sách Thuyết Minh Đi Kèm Bộ Bài**\n\nĐối chiếu câu hỏi của quý bạn (*"${text}"*) với các lá bài đã bốc:\n\n${bookSummary}\n\n> **Lời bàn cốt tủy:** Theo tôn chỉ Sách Thuyết Minh, Dịch không định đoạt cát hung cố định mà phản chiếu thời thế hiện tại. Quý bạn hãy lấy dòng chữ đỏ trên lá bài làm kim chỉ nam, lấy tĩnh chế động, lấy nhu thắng cương, tiến thoái hợp thời.`;
+      const fallbackReply = isEn
+        ? `**Direct Counsel from the 64-Hexagram Companion Guidebook**\n\nReflecting on your question (*"${text}"*):\n\n` +
+          cardsToAnalyze
+            .map((c, idx) => {
+              const en = getHexagramEn(c.number);
+              if (!en) return `**Hexagram #${c.number} ${c.name}**`;
+              return `### Card ${idx + 1}: Hexagram #${en.number} ${en.name} (${en.hanzi})\n- **Judgment:** *"${en.judgment}"*\n- **Great Image:** ${en.image}\n- **Overview:** ${en.overview}\n- **Advice:** ${en.advice}`;
+            })
+            .join("\n\n") +
+          `\n\n> **Core Wisdom:** Meet the present tide with stillness and uprightness; prepare steadily and act in harmony with timing.`
+        : `**Luận Giải Trực Tiếp Theo Sách Thuyết Minh Đi Kèm Bộ Bài**\n\nĐối chiếu câu hỏi của quý bạn (*"${text}"*) với các lá bài đã bốc:\n\n` +
+          cardsToAnalyze
+            .map((c, idx) => {
+              const b = BOOK_HEXAGRAMS.find((item) => item.number === c.number);
+              if (!b) return `**Quẻ #${c.number} ${c.name}**`;
+              return `### Lá ${idx + 1}: Quẻ #${b.number} ${b.name} (${b.hanzi})\n- **Châm ngôn chữ đỏ:** *"${b.redHeadline}"*\n- **Cấu trúc quái:** ${b.structure}\n- **Đại tượng:** ${b.bigImage}\n- **Vận thế:** ${b.destiny}\n- **Tình cảm:** ${b.love}`;
+            })
+            .join("\n\n") +
+          `\n\n> **Lời bàn cốt tủy:** Theo tôn chỉ Sách Thuyết Minh, Dịch không định đoạt cát hung cố định mà phản chiếu thời thế hiện tại. Quý bạn hãy lấy dòng chữ đỏ trên lá bài làm kim chỉ nam, lấy tĩnh chế động, lấy nhu thắng cương, tiến thoái hợp thời.`;
       const botMessage: ChatMessage = {
         id: `msg_bot_${Date.now()}`,
         role: "model",
@@ -296,14 +335,17 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-serif font-bold text-[#F5EAD4] tracking-wide">
-                Tiểu Long Cửu Nhị
+                {t("Tiểu Long Cửu Nhị", "Little Dragon Cuu Nhi")}
               </h3>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#2B2115] text-[#C9A55A] border border-[#483721]">
-                Cửu Nhị Dịch Học
+                {t("Cửu Nhị Dịch Học", "Cuu Nhi I Ching Wisdom")}
               </span>
             </div>
             <p className="text-[11px] text-[#A69780]">
-              Luận giải theo Sách Thuyết Minh đi kèm bộ bài (bỏ kiến thức truyền thống)
+              {t(
+                "Luận giải theo Sách Thuyết Minh đi kèm bộ bài",
+                "Guided by the 64-Hexagram Companion Guidebook"
+              )}
             </p>
           </div>
         </div>
@@ -313,10 +355,10 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
             type="button"
             onClick={handleResetChat}
             className="flex items-center gap-1 text-[11px] text-[#A69780] hover:text-[#EAE0D0] px-2.5 py-1.5 rounded-lg bg-[#201912] hover:bg-[#2B2218] border border-[#3A2E1F] transition-colors cursor-pointer"
-            title="Làm mới cuộc trò chuyện"
+            title={t("Làm mới cuộc trò chuyện", "Start a new conversation")}
           >
             <RotateCcw className="w-3 h-3" />
-            <span className="hidden sm:inline">Hội Thoại Mới</span>
+            <span className="hidden sm:inline">{t("Hội Thoại Mới", "New Chat")}</span>
           </button>
         </div>
       </div>
@@ -394,7 +436,10 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
             <div className="bg-[#1C1712] border border-[#3E3120] rounded-2xl rounded-tl-sm px-4 py-3 text-xs text-[#C8B89E] flex items-center gap-2.5 shadow">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C9A55A]" />
               <span className="font-serif italic animate-pulse">
-                Tiểu Long Cửu Nhị đang chiêm nghiệm tượng quẻ và hào từ...
+                {t(
+                  "Tiểu Long Cửu Nhị đang chiêm nghiệm tượng quẻ và hào từ...",
+                  "Little Dragon Cuu Nhi is reflecting upon the hexagram and moving lines..."
+                )}
               </span>
             </div>
           </div>
@@ -423,7 +468,7 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
           <div className="flex items-center gap-1.5 flex-nowrap text-[11px]">
             <span className="text-[#8C7B67] shrink-0 font-serif flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[#C9A55A]" />
-              Gợi ý hỏi:
+              {t("Gợi ý hỏi:", "Suggested:")}
             </span>
             {suggestions.map((sug, idx) => (
               <button
@@ -458,7 +503,10 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isLoading}
-              placeholder="Thỉnh giáo Tiểu Long Cửu Nhị về từng lá bài, sự nghiệp, tài lộc, thời cơ, cách hóa giải... (Nhấn Enter để gửi)"
+              placeholder={t(
+                "Thỉnh giáo Tiểu Long Cửu Nhị về từng lá bài, sự nghiệp, tài lộc, thời cơ, cách hóa giải... (Nhấn Enter để gửi)",
+                "Ask Little Dragon Cuu Nhi about your cards, career, timing, or next steps... (Press Enter to send)"
+              )}
               className="w-full bg-[#110E0B] border border-[#3A2E1E] focus:border-[#C9A55A] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#F0E4D2] placeholder-[#7E6F5C] outline-none resize-none transition-colors"
             />
           </div>
@@ -476,7 +524,7 @@ Bạn muốn thỉnh giáo sâu hơn về dòng chữ đỏ trên lá bài, tư�
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <>
-                <span>Hỏi</span>
+                <span>{t("Hỏi", "Ask")}</span>
                 <Send className="w-3.5 h-3.5" />
               </>
             )}

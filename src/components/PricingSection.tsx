@@ -31,6 +31,7 @@ import {
 import { NavTab } from "./Header";
 import { BrandMark, LuopanRing } from "./BrandMark";
 import { AppUser } from "../services/authService";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export interface PricingSectionProps {
   onNavigateTab: (tab: NavTab) => void;
@@ -286,6 +287,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   currentUser = null,
   onOpenAuthModal,
 }) => {
+  const { isEn, t } = useLanguage();
   const isMember = Boolean(currentUser?.isMember);
 
   // Services filtering & consultation booking modal state
@@ -400,15 +402,19 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
           </div>
 
           <div className="royal-reveal mt-5" style={{ animationDelay: "60ms" }}>
-            <div className="royal-eyebrow">Bảng giá chính thức · 收費服務 · Biểu phí minh bạch</div>
+            <div className="royal-eyebrow">
+              {t("Bảng giá chính thức · 收費服務 · Biểu phí minh bạch", "Official Schedule · 收費服務 · Transparent Fees")}
+            </div>
           </div>
 
           <h1
             className="royal-reveal royal-title mt-4 [text-wrap:balance] text-[2.2rem] sm:text-5xl md:text-[3.8rem] !leading-[1.1]"
             style={{ animationDelay: "120ms" }}
           >
-            Báo giá dịch vụ
-            <span className="block italic royal-gold-text">Phong Thủy &amp; Mệnh Lý</span>
+            {t("Báo giá dịch vụ", "Consultation Services")}
+            <span className="block italic royal-gold-text">
+              {t("Phong Thủy & Mệnh Lý", "Feng Shui & Metaphysics")}
+            </span>
           </h1>
 
           <div className="royal-reveal mt-6 flex items-center justify-center gap-4" style={{ animationDelay: "180ms" }}>
@@ -421,7 +427,10 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
             className="royal-reveal mt-6 text-[14px] sm:text-[16px] leading-[1.8] text-ivory-300 font-serif max-w-2xl mx-auto"
             style={{ animationDelay: "240ms" }}
           >
-            Biểu phí niêm yết minh bạch các dịch vụ khảo sát thực địa Dương Trạch, đặt tên cát tường, luận giải Tứ Trụ Bát Tự, trạch nhật và chiêm bốc Lục Nhâm theo nguyên bản kinh điển cổ thư phương Đông.
+            {t(
+              "Biểu phí niêm yết minh bạch các dịch vụ khảo sát thực địa Dương Trạch, đặt tên cát tường, luận giải Tứ Trụ Bát Tự, trạch nhật và chiêm bốc Lục Nhâm theo nguyên bản kinh điển cổ thư phương Đông.",
+              "Transparent fee schedule for on-site Residential Feng Shui, Auspicious Naming, Four Pillars (BaZi) analysis, Date Selection, and Da Liu Ren consultations grounded in Eastern classics."
+            )}
           </p>
 
           <div
@@ -430,7 +439,8 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
           >
             <a href={ZALO_LINK} target="_blank" rel="noopener noreferrer" className="royal-link">
               <MessageSquare className="w-3.5 h-3.5 text-gold-500" />
-              Hotline / Zalo tư vấn: <span className="tabular-nums font-semibold">{ZALO_PHONE}</span>
+              {t("Hotline / Zalo tư vấn:", "Consultation Hotline / Zalo:")}{" "}
+              <span className="tabular-nums font-semibold">{ZALO_PHONE}</span>
             </a>
             <a
               href="https://zalo.me/g/vwzsqvnh3gdbzst2psyh"
@@ -438,7 +448,7 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
               rel="noopener noreferrer"
               className="royal-link"
             >
-              <span>Tham gia nhóm Zalo Cửu Nhị</span>
+              <span>{t("Tham gia nhóm Zalo Cửu Nhị", "Join Cuu Nhi Community")}</span>
               <span className="text-gold-500">→</span>
             </a>
             <button
@@ -446,7 +456,7 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
               onClick={() => onNavigateTab("home")}
               className="royal-link cursor-pointer"
             >
-              <span>Về Trang Chủ (Phương pháp bốc bài)</span>
+              <span>{t("Về Trang Chủ (Phương pháp bốc bài)", "Back to Home (Divination Studio)")}</span>
               <span className="text-gold-500">→</span>
             </button>
           </div>
@@ -458,10 +468,10 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
           style={{ animationDelay: "360ms" }}
         >
           {[
-            { value: "7", label: "Dịch vụ chuyên sâu", chinese: "七項服務" },
-            { value: "-20%", label: "Ưu đãi Hội Viên", chinese: "會員特惠" },
-            { value: "6 Lần", label: "Quà tặng bốc quẻ VIP", chinese: "六次占問" },
-            { value: "100%", label: "Bảo mật thông tin", chinese: "絕對隱私" },
+            { value: "7", label: t("Dịch vụ chuyên sâu", "Core Consultations"), chinese: "七項服務" },
+            { value: "-20%", label: t("Ưu đãi Hội Viên", "VIP Member Savings"), chinese: "會員特惠" },
+            { value: t("6 Lần", "6x"), label: t("Quà tặng bốc quẻ VIP", "Complimentary VIP Readings"), chinese: "六次占問" },
+            { value: "100%", label: t("Bảo mật thông tin", "Strict Confidentiality"), chinese: "絕對隱私" },
           ].map((stat, index) => (
             <div
               key={stat.label}
@@ -485,12 +495,12 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
         {/* Category Filter Pills */}
         <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pb-3 border-b border-gold-800/80">
           {[
-            { id: "all", label: "Tất Cả Dịch Vụ (7)" },
-            { id: "fengshui", label: "Phong Thủy Dương Trạch" },
-            { id: "naming", label: "Đặt Tên Cát Tường" },
-            { id: "bazi", label: "Bát Tự & Vận Hạn" },
-            { id: "calendar", label: "Trạch Nhật Chọn Ngày" },
-            { id: "divination", label: "Chiêm Bốc & Lục Nhâm" },
+            { id: "all", label: t("Tất Cả Dịch Vụ (7)", "All Services (7)") },
+            { id: "fengshui", label: t("Phong Thủy Dương Trạch", "Residential Feng Shui") },
+            { id: "naming", label: t("Đặt Tên Cát Tường", "Auspicious Naming") },
+            { id: "bazi", label: t("Bát Tự & Vận Hạn", "BaZi & Annual Luck") },
+            { id: "calendar", label: t("Trạch Nhật Chọn Ngày", "Date Selection") },
+            { id: "divination", label: t("Chiêm Bốc & Lục Nhâm", "I Ching & Da Liu Ren") },
           ].map((tab) => (
             <button
               key={tab.id}

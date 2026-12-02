@@ -24,6 +24,8 @@ import {
 import { getDailyHexagramData, DailyHexagramResult } from "../utils/dailyHexagram";
 import { getThongThuDayDetails, ThongThuDayResult } from "../utils/thongThuDungSu";
 import { Hexagram } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
+import { localizeHexagram, getCardImageUrls } from "../data/hexagramsEn";
 
 export interface DailyHexagramModalProps {
   isOpen: boolean;
@@ -44,6 +46,7 @@ export const DailyHexagramModal: React.FC<DailyHexagramModalProps> = ({
   onNavigateToCalendar,
   onOpenWorkspace,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   // Ngày dương lịch đang chọn (mặc định hôm nay)
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   // Phân tab hiển thị: "all" (Xem Song Song Cả Hai), "hexagram" (Chỉ Quẻ Kinh Dịch), "calendar" (Chỉ Lịch Dụng Sự)
@@ -97,7 +100,9 @@ export const DailyHexagramModal: React.FC<DailyHexagramModalProps> = ({
     isCustomRandom,
   } = dailyData;
 
-  const cardImage = cardImages[hexNumber];
+  const locHex = localizeHexagram(hexagram, lang);
+  const enCardUrl = getCardImageUrls(hexNumber, null, "en").front;
+  const cardImage = isEn && !cardImages[hexNumber]?.startsWith("data:") ? enCardUrl : cardImages[hexNumber];
 
   // Chuyển ngày trước / ngày sau
   const handleShiftDay = (offset: number) => {
@@ -230,13 +235,17 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
             <span className="royal-seal w-11 h-11 text-lg shrink-0 mt-0.5">卦</span>
             <div>
               <div className="text-[10.5px] font-medium uppercase tracking-[0.22em] text-gold-500">
-                {isCustomRandom ? "Quẻ rút cá nhân" : "Tương hợp lịch dương"} · 今日一卦
+                {isCustomRandom ? t("Quẻ rút cá nhân", "Personal Draw") : t("Tương hợp lịch dương", "Solar Calendar Alignment")} · 今日一卦
               </div>
               <h2 className="royal-title mt-1.5 text-2xl sm:text-3xl">
-                Quẻ ngày Kinh Dịch <span className="italic text-gold-300">&amp; Lịch dụng sự</span>
+                {t("Quẻ ngày Kinh Dịch", "Daily I Ching Hexagram")}{" "}
+                <span className="italic text-gold-300">{t("& Lịch dụng sự", "& Almanac")}</span>
               </h2>
               <p className="mt-1 text-[12.5px] text-ivory-500 font-serif">
-                Hợp nhất Minh triết 64 Quẻ Chu Dịch &amp; Thông Thư Hiệp Kỷ Dụng Sự hàng ngày
+                {t(
+                  "Hợp nhất Minh triết 64 Quẻ Chu Dịch & Thông Thư Hiệp Kỷ Dụng Sự hàng ngày",
+                  "Uniting the 64-Hexagram Book of Changes wisdom with the daily traditional Almanac"
+                )}
               </p>
             </div>
           </div>
@@ -245,7 +254,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-sm text-ivory-500 hover:text-gold-200 border border-gold-800 hover:border-gold-500 transition-colors cursor-pointer shrink-0"
-            title="Đóng cửa sổ"
+            title={t("Đóng cửa sổ", "Close")}
           >
             <X className="w-5 h-5" />
           </button>
@@ -259,7 +268,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
               type="button"
               onClick={() => handleShiftDay(-1)}
               className="p-1 rounded-sm bg-lacquer-800 hover:bg-lacquer-700 text-ivory-300 border border-gold-800 cursor-pointer transition-colors"
-              title="Xem ngày hôm trước"
+              title={t("Xem ngày hôm trước", "Previous day")}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -273,14 +282,14 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   : "bg-lacquer-800 hover:bg-lacquer-700 text-ivory-300 border-gold-800"
               }`}
             >
-              Hôm Nay
+              {t("Hôm Nay", "Today")}
             </button>
 
             <button
               type="button"
               onClick={() => handleShiftDay(1)}
               className="p-1 rounded-sm bg-lacquer-800 hover:bg-lacquer-700 text-ivory-300 border border-gold-800 cursor-pointer transition-colors"
-              title="Xem ngày hôm sau"
+              title={t("Xem ngày hôm sau", "Next day")}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -293,7 +302,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                 value={dateInputVal}
                 onChange={handleDateInputChange}
                 className="bg-transparent text-ivory-100 text-xs font-mono focus:outline-none cursor-pointer"
-                title="Bấm chọn ngày dương lịch bất kỳ để xem Quẻ Ngày & Lịch Dụng Sự"
+                title={t("Bấm chọn ngày dương lịch bất kỳ để xem Quẻ Ngày & Lịch Dụng Sự", "Select any date to inspect its Daily Hexagram & Almanac")}
               />
             </div>
           </div>
@@ -309,7 +318,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   : "text-ivory-300 hover:text-gold-200"
               }`}
             >
-              Song Song Cả Hai
+              {t("Song Song Cả Hai", "Side by Side")}
             </button>
             <button
               type="button"
@@ -320,7 +329,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   : "text-ivory-300 hover:text-gold-200"
               }`}
             >
-              Quẻ Dịch
+              {t("Quẻ Dịch", "Hexagram")}
             </button>
             <button
               type="button"
@@ -331,7 +340,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   : "text-ivory-300 hover:text-gold-200"
               }`}
             >
-              Lịch Dụng Sự
+              {t("Lịch Dụng Sự", "Almanac")}
             </button>
           </div>
 
@@ -343,7 +352,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                 onClick={handleResetToday}
                 className="text-[11px] text-ivory-500 hover:text-amber-300 underline cursor-pointer"
               >
-                Trở về Quẻ Lịch Dương
+                {t("Trở về Quẻ Lịch Dương", "Back to Daily Hexagram")}
               </button>
             )}
             <button
@@ -351,10 +360,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
               onClick={handleRollPersonalRandom}
               disabled={isRolling}
               className="royal-btn-ghost !px-3 !py-1.5 !text-[11px] disabled:opacity-50"
-              title="Bốc ngẫu nhiên một quẻ Kinh Dịch cho riêng bạn trong ngày hôm nay"
+              title={t("Bốc ngẫu nhiên một quẻ Kinh Dịch cho riêng bạn trong ngày hôm nay", "Draw a personal I Ching hexagram for today")}
             >
               <Dices className={`w-3.5 h-3.5 ${isRolling ? "animate-spin" : ""}`} />
-              <span>{isRolling ? "Đang Gieo..." : "Gieo Quẻ Riêng Hôm Nay"}</span>
+              <span>{isRolling ? t("Đang Gieo...", "Drawing...") : t("Gieo Quẻ Riêng Hôm Nay", "Draw Personal Card")}</span>
             </button>
           </div>
         </div>
@@ -422,10 +431,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
             <div className="space-y-3 pt-1">
               <div className="flex items-center justify-between pb-1 border-b border-gold-800">
                 <span className="font-serif font-black text-sm sm:text-base text-gold-300 flex items-center gap-1.5 uppercase tracking-wide">
-                  <span>☯️ MINH TRIẾT CHU DỊCH: QUẺ #{hexNumber} {hexagram.name}</span>
+                  <span>☯️ {t("MINH TRIẾT CHU DỊCH: QUẺ", "I CHING WISDOM: HEXAGRAM")} #{hexNumber} {locHex.name}</span>
                 </span>
                 <span className="text-xs text-ivory-500 font-serif italic">
-                  {hexagram.vietnameseName} ({hexagram.hanzi})
+                  {locHex.vietnameseName} ({locHex.hanzi})
                 </span>
               </div>
 
@@ -436,7 +445,7 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                     <div className="relative group w-36 sm:w-44 aspect-[2/3] rounded-sm overflow-hidden border border-gold-500">
                       <img
                         src={cardImage}
-                        alt={hexagram.name}
+                        alt={locHex.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                       <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 backdrop-blur-xs text-gold-300 font-mono font-bold text-xs border border-amber-600/70">
@@ -444,16 +453,16 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                       </div>
                       <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/80 to-transparent p-2 text-center">
                         <div className="font-serif font-bold text-xs text-ivory-100 truncate">
-                          {hexagram.name}
+                          {locHex.name}
                         </div>
-                        <div className="text-[10px] text-amber-200/80 font-mono">{hexagram.hanzi}</div>
+                        <div className="text-[10px] text-amber-200/80 font-mono">{locHex.hanzi}</div>
                       </div>
                     </div>
                   ) : (
                     <div className="w-36 sm:w-44 aspect-[2/3] rounded-sm bg-gradient-to-b from-lacquer-700 via-lacquer-800 to-lacquer-900 border-2 border-gold-500 p-3 flex flex-col items-center justify-between shadow-xl">
                       <div className="w-full flex items-center justify-between text-[11px] font-mono text-gold-500">
                         <span>#{hexNumber}</span>
-                        <span>{hexagram.element}</span>
+                        <span>{locHex.element}</span>
                       </div>
 
                       {/* 6 Hào Chu Dịch */}
@@ -826,10 +835,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
               type="button"
               onClick={handleCopyAdvice}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-lacquer-800 hover:bg-lacquer-700 text-ivory-300 hover:text-gold-200 border border-gold-800 text-xs font-semibold cursor-pointer transition-all active:scale-95"
-              title="Sao chép toàn bộ lời bình Quẻ Ngày & Lịch Dụng Sự vào bộ nhớ tạm"
+              title={t("Sao chép toàn bộ lời bình Quẻ Ngày & Lịch Dụng Sự vào bộ nhớ tạm", "Copy Daily Hexagram & Almanac summary to clipboard")}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-amber-400" />}
-              <span>{copied ? "Đã Sao Chép Đầy Đủ!" : "Sao Chép Quẻ & Lịch"}</span>
+              <span>{copied ? t("Đã Sao Chép Đầy Đủ!", "Copied!") : t("Sao Chép Quẻ & Lịch", "Copy Reading")}</span>
             </button>
 
             {/* Lưu vào Google Workspace nếu có */}
@@ -838,10 +847,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                 type="button"
                 onClick={() => onOpenWorkspace("docs")}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-lacquer-800 hover:bg-lacquer-700 text-ivory-300 hover:text-gold-200 border border-gold-800 text-xs font-semibold cursor-pointer transition-all active:scale-95"
-                title="Lưu hoặc chia sẻ lời bình qua Google Workspace (Docs/Sheets)"
+                title={t("Lưu hoặc chia sẻ lời bình qua Google Workspace (Docs/Sheets)", "Save to Google Workspace (Docs/Sheets)")}
               >
                 <FileText className="w-3.5 h-3.5 text-sky-400" />
-                <span>Lưu Vào Docs</span>
+                <span>{t("Lưu Vào Docs", "Save to Docs")}</span>
               </button>
             )}
           </div>
@@ -856,10 +865,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   onClose();
                 }}
                 className="royal-btn-ghost !px-4 !py-2 !text-[11px]"
-                title="Mở toàn bộ Bảng Lịch Dụng Sự và 12 Giờ Tâm Ấn Phú"
+                title={t("Mở toàn bộ Bảng Lịch Dụng Sự và 12 Giờ Tâm Ấn Phú", "Open full Almanac & 12 Auspicious Hours")}
               >
                 <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                <span>Xem Bảng Lịch Dụng Sự</span>
+                <span>{t("Xem Bảng Lịch Dụng Sự", "Open Almanac")}</span>
               </button>
             )}
 
@@ -872,10 +881,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   onClose();
                 }}
                 className="royal-btn-ghost !px-4 !py-2 !text-[11px]"
-                title="Mở Thuyết Minh 64 Quẻ để đọc sâu toàn văn"
+                title={t("Mở Thuyết Minh 64 Quẻ để đọc sâu toàn văn", "Open in the 64-Hexagram Companion Guidebook")}
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Thuyết Minh Quẻ #{hexNumber}</span>
+                <span>{t(`Thuyết Minh Quẻ #${hexNumber}`, `Guidebook #${hexNumber}`)}</span>
               </button>
             )}
 
@@ -888,9 +897,9 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
                   onClose();
                 }}
                 className="royal-btn !px-4 !py-2 !text-[11px]"
-                title="Mở sang trang Giải Nghĩa Quẻ đầy đủ"
+                title={t("Mở sang trang Giải Nghĩa Quẻ đầy đủ", "Open full Hexagram Interpretation")}
               >
-                <span>Xem Giải Nghĩa</span>
+                <span>{t("Xem Giải Nghĩa", "Full Reading")}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-lacquer-900" />
               </button>
             )}

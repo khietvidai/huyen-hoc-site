@@ -38,6 +38,18 @@
           document.documentElement.style.fontSize = map[saved] || '16px';
         } catch (e) {}
 
+        try {
+          var qp = new URLSearchParams(window.location.search);
+          var qLang = (qp.get('lang') || '').toLowerCase();
+          var pathLow = window.location.pathname.toLowerCase();
+          var isEnBoot = qLang === 'en' || qLang.indexOf('en-') === 0 || pathLow === '/en' || pathLow === '/en/' || pathLow.indexOf('/en/') === 0 || (qLang !== 'vi' && localStorage.getItem('cuunhi_app_lang') === 'en');
+          if (isEnBoot) {
+            document.documentElement.lang = 'en';
+            document.title = 'Cuu Nhi · I Ching Tarot, Divination & Eastern Wisdom';
+            window.__CUUNHI_BOOT_EN__ = true;
+          }
+        } catch (e) {}
+
         // Tự động phục hồi gói kịch bản từ bản sao dự phòng nếu mạng hoặc CDN gặp sự cố tải gói chính
         var retriedMap = {};
         window.addEventListener('error', function(ev) {
@@ -64,8 +76,16 @@
     <div id="root">
       <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0B0A08;color:#E5C158;font-family:'Noto Serif',Georgia,serif;padding:24px;text-align:center;">
         <div style="width:52px;height:52px;border-radius:9999px;border:2px solid rgba(212,175,55,0.35);border-top-color:#E5C158;animation:cuunhiSpin 1s linear infinite;margin-bottom:16px;"></div>
-        <div style="font-size:18px;font-weight:700;letter-spacing:0.08em;color:#F3E5AB;">CỬU NHỊ · KINH DỊCH CHIÊM BỐC</div>
-        <div style="font-size:12px;color:#A89B84;margin-top:6px;">Đang khai mở không gian Dịch Học...</div>
+        <div id="cuunhi-boot-title" style="font-size:18px;font-weight:700;letter-spacing:0.08em;color:#F3E5AB;">CỬU NHỊ · KINH DỊCH CHIÊM BỐC</div>
+        <div id="cuunhi-boot-sub" style="font-size:12px;color:#A89B84;margin-top:6px;">Đang khai mở không gian Dịch Học...</div>
+        <script>
+          if (window.__CUUNHI_BOOT_EN__) {
+            var bt = document.getElementById('cuunhi-boot-title');
+            var bs = document.getElementById('cuunhi-boot-sub');
+            if (bt) bt.textContent = 'CUU NHI · I CHING TAROT';
+            if (bs) bs.textContent = 'Opening the I Ching Sanctuary...';
+          }
+        </script>
         <style>@keyframes cuunhiSpin{to{transform:rotate(360deg)}}</style>
       </div>
     </div>

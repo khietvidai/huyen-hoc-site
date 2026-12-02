@@ -3,6 +3,7 @@ export interface VoiceTuningProfile {
   label: string;
   voice: string;
   edgeVoice: string;
+  xmlLang?: string;
   pitch: string;
   rate: string;
   volume: string;
@@ -181,6 +182,80 @@ export function convertNumbersToVietnameseWords(raw: string): string {
     .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * Cleans English text for Neural TTS synthesis (strips CJK/Hanzi, hexagram symbols,
+ * and markdown punctuation while preserving natural English words and numerals).
+ */
+export function cleanTextForEnglishTts(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(
+      /[\u2E80-\u2EFF\u3000-\u303F\u3400-\u4DBF\u4DC0-\u4DFF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]+/g,
+      " "
+    )
+    .replace(/\(\s*[-·•,;:]*\s*\)/g, " ")
+    .replace(/\[\s*[-·•,;:]*\s*\]/g, " ")
+    .replace(/【\s*[-·•,;:]*\s*】/g, " ")
+    .replace(/[䷀-䷿⚊⚏☰☱☲☳☴☵☶☷➔→•·|#*~_`✦☯🐉📜🍵🌅🧹🔍💡✨]/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Resolves the tuning profile for English voices via Microsoft Edge Neural TTS.
+ */
+export function resolveEnglishVoiceProfile(voiceParam?: string | null): VoiceTuningProfile {
+  const v = (voiceParam || "en_male_warm").trim().toLowerCase();
+
+  if (
+    v === "female" ||
+    v === "nu" ||
+    v === "nu_thanh_thoat" ||
+    v.includes("hoaimy") ||
+    v.includes("ava") ||
+    v.includes("jenny")
+  ) {
+    return {
+      id: "en-US-AvaMultilingualNeural",
+      label: "Ava Warm English Narrator (Female)",
+      voice: "en-US-AvaMultilingualNeural",
+      edgeVoice: "en-US-AvaMultilingualNeural",
+      xmlLang: "en-US",
+      pitch: "-1Hz",
+      rate: "-4%",
+      volume: "+4%",
+      useVoxCpm: false,
+    };
+  }
+
+  if (v === "namminh_elder" || v === "dich_su_truong_lao" || v === "elder" || v.includes("brian")) {
+    return {
+      id: "en-US-BrianNeural",
+      label: "Sage Narrator (Deep Philosophical Male)",
+      voice: "en-US-BrianNeural",
+      edgeVoice: "en-US-BrianNeural",
+      xmlLang: "en-US",
+      pitch: "-5Hz",
+      rate: "-8%",
+      volume: "+8%",
+      useVoxCpm: false,
+    };
+  }
+
+  return {
+    id: "en-US-AndrewMultilingualNeural",
+    label: "Andrew Warm Narrator (English I Ching Master)",
+    voice: "en-US-AndrewMultilingualNeural",
+    edgeVoice: "en-US-AndrewMultilingualNeural",
+    xmlLang: "en-US",
+    pitch: "-3Hz",
+    rate: "-5%",
+    volume: "+6%",
+    useVoxCpm: false,
+  };
 }
 
 /**
@@ -503,13 +578,17 @@ export async function synthesizeEdgeNeuralChunk(
   profileOrVoice?: VoiceTuningProfile | string | null,
   customWsFactory?: (url: string, headers: Record<string, string>) => any
 ): Promise<Uint8Array | null> {
-  const spokenViText = convertNumbersToVietnameseWords(text);
-  if (!spokenViText) return null;
-
   const baseProfile =
     typeof profileOrVoice === "object" && profileOrVoice !== null
       ? profileOrVoice
       : resolveVietnameseVoiceProfile(profileOrVoice);
+
+  const xmlLang = baseProfile.xmlLang || "vi-VN";
+  const isEnProfile = xmlLang.toLowerCase().startsWith("en");
+  const spokenText = isEnProfile
+    ? cleanTextForEnglishTts(text)
+    : convertNumbersToVietnameseWords(text);
+  if (!spokenText) return null;
 
   const voice = baseProfile.edgeVoice || baseProfile.voice;
   const pitch = baseProfile.pitch;
@@ -615,10 +694,10 @@ export async function synthesizeEdgeNeuralChunk(
         ws.send(configHeader);
 
         const ssml =
-          `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='vi-VN'>` +
+          `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${xmlLang}'>` +
           `<voice name='${voice}'>` +
           `<prosody pitch='${pitch}' rate='${rate}' volume='${volume}'>` +
-          `${escapeXml(spokenViText)}` +
+          `${escapeXml(spokenText)}` +
           `</prosody>` +
           `</voice>` +
           `</speak>`;

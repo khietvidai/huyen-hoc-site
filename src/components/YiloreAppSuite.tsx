@@ -3,6 +3,7 @@ import { X, Trash2 } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { HEXAGRAMS } from "../data/hexagrams";
 import { BOOK_HEXAGRAMS } from "../data/bookHexagrams";
+import { useLanguage } from "../i18n/LanguageContext";
 import {
   YiloreUserProfile,
   YiloreDailyGuidanceRecord,
@@ -107,10 +108,25 @@ export const YiloreAppSuite: React.FC<YiloreAppSuiteProps> = ({
   onExitToMainApp,
   onShowToast,
 }) => {
+  const { lang: appLang, setLang: setAppLang } = useLanguage();
   const [activeRoute, setActiveRoute] = useState<YiloreRouteId>("ledger");
-  const [lang, setLang] = useState<YiloreLang>(() => {
+  const [lang, setLangState] = useState<YiloreLang>(() => {
+    if (appLang === "en") return "en";
     return (localStorage.getItem("yilore_clone_lang_v4") as YiloreLang) || "vi";
   });
+
+  useEffect(() => {
+    if ((appLang === "en" || appLang === "vi") && lang !== appLang) {
+      setLangState(appLang);
+    }
+  }, [appLang]);
+
+  const setLang = (next: YiloreLang) => {
+    setLangState(next);
+    if (next === "en" || next === "vi") {
+      setAppLang(next);
+    }
+  };
 
   // Persistent state (v4 with Cửu Nhị branding & /assets/oss/ Vietnamese cards)
   const [profile, setProfile] = useState<YiloreUserProfile>(() => {

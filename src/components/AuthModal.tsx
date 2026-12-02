@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AuthService, AppUser } from "../services/authService";
 import { TEMPORARILY_HIDE_OTHER_SPREADS } from "./LandingPage";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const ZALO_GROUP_LINK = "https://zalo.me/g/vwzsqvnh3gdbzst2psyh";
 
@@ -37,6 +38,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   onShowToast,
 }) => {
+  const { t } = useLanguage();
   const [mode, setMode] = useState<"login" | "register" | "upgrade">(defaultMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -162,34 +164,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {mode === "upgrade" ? <Crown className="w-5 h-5" /> : regStep === "otp" && mode === "register" ? <KeyRound className="w-5 h-5" /> : <span className="[writing-mode:vertical-rl] leading-none">玖貳</span>}
           </span>
 
-          <div className="royal-eyebrow mt-5">Cửu Nhị · Phong Thủy Mệnh Lý</div>
+          <div className="royal-eyebrow mt-5">{t("Cửu Nhị · Phong Thủy Mệnh Lý", "Cuu Nhi · I Ching Sanctuary")}</div>
 
           <h3 className="royal-title mt-3 text-2xl sm:text-[1.75rem] tracking-[0.04em]">
             {mode === "login"
-              ? "ĐĂNG NHẬP CỬU NHỊ"
+              ? t("ĐĂNG NHẬP CỬU NHỊ", "SIGN IN TO CUU NHI")
               : mode === "register"
               ? regStep === "otp"
-                ? "XÁC THỰC MÃ 6 SỐ EMAIL"
-                : "ĐĂNG KÝ THÀNH VIÊN"
-              : "NÂNG CẤP HỘI VIÊN THƯỜNG NIÊN"}
+                ? t("XÁC THỰC MÃ 6 SỐ EMAIL", "VERIFY 6-DIGIT EMAIL CODE")
+                : t("ĐĂNG KÝ THÀNH VIÊN", "CREATE MEMBER ACCOUNT")
+              : t("NÂNG CẤP HỘI VIÊN THƯỜNG NIÊN", "UPGRADE TO ANNUAL MEMBERSHIP")}
           </h3>
 
           <p className="mt-2 text-[13px] text-ivory-500 font-serif leading-relaxed">
             {mode === "login"
               ? TEMPORARILY_HIDE_OTHER_SPREADS
-                ? "Đăng nhập tài khoản thành viên để đọc Thuyết Minh 64 Quẻ & lưu trữ lịch sử thỉnh quẻ Cửu Nhị"
-                : "Đăng nhập tài khoản thành viên để mở khóa sử dụng trọn bộ tất cả Quẻ Trận & tính năng Cửu Nhị"
+                ? t(
+                    "Đăng nhập tài khoản thành viên để đọc Thuyết Minh 64 Quẻ & lưu trữ lịch sử thỉnh quẻ Cửu Nhị",
+                    "Sign in to access the 64-Hexagram Companion Guidebook and save your divination history"
+                  )
+                : t(
+                    "Đăng nhập tài khoản thành viên để mở khóa sử dụng trọn bộ tất cả Quẻ Trận & tính năng Cửu Nhị",
+                    "Sign in to unlock all 12 sacred spreads and full Cuu Nhi features"
+                  )
               : mode === "register"
               ? regStep === "otp"
-                ? TEMPORARILY_HIDE_OTHER_SPREADS
-                  ? `Mã 6 số đã gửi tới mail: ${email}. Nhập mã để chính thức đăng nhập tài khoản thành viên.`
-                  : `Mã 6 số đã gửi tới mail: ${email}. Nhập mã để chính thức đăng nhập & mở khóa Full Quẻ Trận.`
-                : TEMPORARILY_HIDE_OTHER_SPREADS
-                ? "Đăng ký thành viên để đọc Thuyết Minh 64 Quẻ, lưu trữ lịch sử thỉnh quẻ & luận giải chuyên sâu"
-                : "Đăng ký thành viên để mở khóa sử dụng Full Quẻ Trận (12 Trận Pháp), đọc Thuyết Minh & lưu trữ quẻ gieo"
-              : TEMPORARILY_HIDE_OTHER_SPREADS
-              ? "Nhận trọn vẹn đặc quyền đọc thuyết minh toàn thư & lưu trữ lịch sử thỉnh quẻ"
-              : "Nhận trọn vẹn đặc quyền sử dụng Full Quẻ Trận, đọc thuyết minh & lưu trữ quẻ gieo"}
+                ? t(
+                    `Mã 6 số đã gửi tới mail: ${email}. Nhập mã để chính thức đăng nhập tài khoản thành viên.`,
+                    `A 6-digit verification code was sent to ${email}. Enter it below to complete sign-in.`
+                  )
+                : t(
+                    "Đăng ký thành viên để đọc Thuyết Minh 64 Quẻ, lưu trữ lịch sử thỉnh quẻ & luận giải chuyên sâu",
+                    "Join to read the full 64-Hexagram Guidebook, save your journal, and unlock deep readings"
+                  )
+              : t(
+                  "Nhận trọn vẹn đặc quyền đọc thuyết minh toàn thư & lưu trữ lịch sử thỉnh quẻ",
+                  "Unlock full guidebook access and unlimited reading history"
+                )}
           </p>
         </div>
 
@@ -205,7 +216,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : "border-transparent text-ivory-500 hover:text-gold-300"
               }`}
             >
-              Đăng Nhập
+              {t("Đăng Nhập", "Sign In")}
             </button>
             <button
               type="button"
@@ -216,7 +227,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : "border-transparent text-ivory-500 hover:text-gold-300"
               }`}
             >
-              Đăng Ký Thành Viên
+              {t("Đăng Ký Thành Viên", "Create Account")}
             </button>
           </div>
         )}
@@ -226,33 +237,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="border border-gold-800 bg-lacquer-950/50 p-4 mb-5 text-xs font-serif space-y-2.5">
             <div className="text-[10.5px] font-sans font-medium text-gold-400 uppercase tracking-[0.2em] flex items-center gap-1.5">
               <Crown className="w-3.5 h-3.5 text-gold-500" />
-              <span>ĐẶC QUYỀN THÀNH VIÊN CỬU NHỊ:</span>
+              <span>{t("ĐẶC QUYỀN THÀNH VIÊN CỬU NHỊ:", "CUU NHI MEMBER BENEFITS:")}</span>
             </div>
             <div className="space-y-1.5 text-ivory-300">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-gold-500 shrink-0" />
                 <span>
-                  <strong>Đọc toàn văn Thuyết Minh:</strong> 64 Quẻ Dịch & Tiên Triết Đạo Học Chu Dịch.
+                  <strong>{t("Đọc toàn văn Thuyết Minh:", "Full 64-Hexagram Guidebook:")}</strong>{" "}
+                  {t("64 Quẻ Dịch & Tiên Triết Đạo Học Chu Dịch.", "All 64 Hexagrams & 384 Moving Lines.")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-gold-500 shrink-0" />
                 <span>
-                  <strong>Lưu trữ & tra cứu vô hạn:</strong> Toàn bộ lịch sử thỉnh quẻ chiêm đoán.
+                  <strong>{t("Lưu trữ & tra cứu vô hạn:", "Unlimited Reading Journal:")}</strong>{" "}
+                  {t("Toàn bộ lịch sử thỉnh quẻ chiêm đoán.", "Save and revisit every cast with personal reflections.")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-gold-500 shrink-0" />
                 <span>
-                  {TEMPORARILY_HIDE_OTHER_SPREADS ? (
-                    <>
-                      <strong>Trải nghiệm chuyên sâu:</strong> Thỉnh Quẻ Khổng Minh &amp; Luận Giải Tiểu Long Cửu Nhị.
-                    </>
-                  ) : (
-                    <>
-                      <strong>Đầy đủ 8 phương thức:</strong> Bốc Bài (12 Trận), Mai Hoa, Lục Hào, Cỏ Thi, Xăm Khổng Minh, Lục Nhâm, Kỳ Môn, Thái Ất.
-                    </>
-                  )}
+                  <strong>{t("Trải nghiệm chuyên sâu:", "Guided Wisdom:")}</strong>{" "}
+                  {t("Thỉnh Quẻ Khổng Minh & Luận Giải Tiểu Long Cửu Nhị.", "Zhuge Liang Oracles & Little Dragon Cuu Nhi interpretations.")}
                 </span>
               </div>
             </div>
@@ -373,7 +379,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {mode === "register" && (
               <div>
                 <label className="block text-[10.5px] uppercase tracking-[0.18em] text-gold-500 mb-1.5">
-                  Họ và tên / Pháp danh:
+                  {t("Họ và tên / Pháp danh:", "Full Name / Display Name:")}
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gold-700" />
@@ -382,7 +388,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="VD: Nguyễn Văn An"
+                    placeholder={t("VD: Nguyễn Văn An", "e.g., Alex Chen")}
                     className="w-full bg-lacquer-950 border border-gold-800 focus:border-gold-500 rounded-sm pl-9 pr-3 py-2.5 text-sm text-ivory-100 placeholder:text-ivory-500/60 outline-none font-serif transition-colors"
                   />
                 </div>
@@ -392,7 +398,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-[10.5px] uppercase tracking-[0.18em] text-gold-500">
-                  {mode === "login" ? "Email hoặc Tên đăng nhập:" : "Địa chỉ Email tiếp nhận mã 6 số:"}
+                  {mode === "login"
+                    ? t("Email hoặc Tên đăng nhập:", "Email or Username:")
+                    : t("Địa chỉ Email tiếp nhận mã 6 số:", "Email address for 6-digit code:")}
                 </label>
               </div>
               <div className="relative">
@@ -402,7 +410,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={mode === "login" ? "name@example.com hoặc cuunhi" : "name@example.com"}
+                  placeholder={mode === "login" ? t("name@example.com hoặc cuunhi", "name@example.com") : "name@example.com"}
                   className="w-full bg-lacquer-950 border border-gold-800 focus:border-gold-500 rounded-sm pl-9 pr-3 py-2.5 text-sm text-ivory-100 placeholder:text-ivory-500/60 outline-none font-serif transition-colors"
                 />
               </div>
@@ -410,7 +418,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <div>
               <label className="block text-[10.5px] uppercase tracking-[0.18em] text-gold-500 mb-1.5">
-                Mật khẩu:
+                {t("Mật khẩu:", "Password:")}
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gold-700" />
@@ -419,7 +427,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mật khẩu của bạn (tối thiểu 6 ký tự)"
+                  placeholder={t("Mật khẩu của bạn (tối thiểu 6 ký tự)", "Your password (min. 6 characters)")}
                   className="w-full bg-lacquer-950 border border-gold-800 focus:border-gold-500 rounded-sm pl-9 pr-3 py-2.5 text-sm text-ivory-100 placeholder:text-ivory-500/60 outline-none font-serif transition-colors"
                 />
               </div>
@@ -429,7 +437,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="submit"
               className="royal-btn w-full !mt-5"
             >
-              <span>{mode === "login" ? "ĐĂNG NHẬP NGAY" : "TIẾP TỤC ➔ NHẬN MÃ 6 SỐ QUA EMAIL"}</span>
+              <span>
+                {mode === "login"
+                  ? t("ĐĂNG NHẬP NGAY", "SIGN IN NOW")
+                  : t("TIẾP TỤC ➔ NHẬN MÃ 6 SỐ QUA EMAIL", "CONTINUE ➔ SEND 6-DIGIT EMAIL CODE")}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

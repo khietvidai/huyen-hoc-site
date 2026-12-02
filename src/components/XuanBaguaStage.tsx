@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Hexagram } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
+import { localizeHexagram, getCardImageUrls } from "../data/hexagramsEn";
 
 export interface XuanBaguaStageProps {
   id?: string;
@@ -305,34 +307,56 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
   onViewFullDetail,
   onOpenFullDetail,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   const [modalCardView, setModalCardView] = useState<"both" | "front" | "back">("both");
   const [copiedSingle, setCopiedSingle] = useState(false);
 
-  const hexagram = propHexagram || propCard || null;
-  if (!isOpen || !hexagram) return null;
+  const rawHexagram = propHexagram || propCard || null;
+  if (!isOpen || !rawHexagram) return null;
 
+  const hexagram = localizeHexagram(rawHexagram, lang);
   const effectivePositionLabel = positionLabel || positionTitle;
   const effectiveOpenDetail = onViewFullDetail || onOpenFullDetail;
-  const frontImg = frontImageUrl || `/assets/oss/${hexagram.number}/${hexagram.number}a.webp`;
-  const backImg = `/assets/oss/${hexagram.number}/${hexagram.number}b.webp`;
+  const enCardUrls = getCardImageUrls(hexagram.number, null, "en");
+  const isCustomFront = frontImageUrl?.startsWith("data:") || frontImageUrl?.startsWith("blob:");
+  const frontImg = isEn && !isCustomFront
+    ? enCardUrls.front
+    : frontImageUrl || `/assets/oss/${hexagram.number}/${hexagram.number}a.webp`;
+  const backImg = isEn
+    ? enCardUrls.back
+    : `/assets/oss/${hexagram.number}/${hexagram.number}b.webp`;
 
   const handleCopyCardForAI = () => {
     const linesText = changingLines.length
-      ? `Hào động: Hào ${changingLines.join(", ")}`
-      : "Quẻ Tĩnh (Không có hào động)";
-    const prompt = [
-      `【LÁ BÀI CHU DỊCH ĐỊNH MỆNH】`,
-      effectivePositionLabel ? `• Vị trí trong trận pháp: ${effectivePositionLabel}` : "",
-      positionMeaning ? `• Ý nghĩa cung vị: ${positionMeaning}` : "",
-      `• Quẻ số ${hexagram.number}: ${hexagram.name} (${hexagram.hanzi || hexagram.name})`,
-      `• Thượng Quái: ${hexagram.upperTrigram} | Hạ Quái: ${hexagram.lowerTrigram} • Ngũ hành: ${hexagram.element}`,
-      `• Trạng thái hào: ${linesText}${isReversed ? " • Thế bài: Chiều Ngược (Trở Ngại/Nội Ẩn)" : ""}`,
-      `• Thoán Từ (Lời Quẻ): ${hexagram.judgment}`,
-      `• Đại Tượng Truyện: ${hexagram.image}`,
-      `Hãy luận giải sâu sắc lá bài này theo đúng vị trí trong trận pháp và đưa ra lời khuyên hành động cụ thể.`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+      ? t(`Hào động: Hào ${changingLines.join(", ")}`, `Moving Lines: Line ${changingLines.join(", ")}`)
+      : t("Quẻ Tĩnh (Không có hào động)", "Static Hexagram (No moving lines)");
+    const prompt = isEn
+      ? [
+          `【DESTINY I CHING CARD · CUU NHI】`,
+          effectivePositionLabel ? `• Spread Position: ${effectivePositionLabel}` : "",
+          positionMeaning ? `• Position Meaning: ${positionMeaning}` : "",
+          `• Hexagram #${hexagram.number}: ${hexagram.name} (${hexagram.hanzi || hexagram.name})`,
+          `• Upper Trigram: ${hexagram.upperTrigram} | Lower Trigram: ${hexagram.lowerTrigram} • Element: ${hexagram.element}`,
+          `• Line Status: ${linesText}${isReversed ? " • Orientation: Reversed (Obstacle / Hidden Factor)" : ""}`,
+          `• Judgment: ${hexagram.judgment}`,
+          `• Great Image: ${hexagram.image}`,
+          `Please provide an insightful interpretation of this hexagram in its spread position along with practical, balanced counsel.`,
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : [
+          `【LÁ BÀI CHU DỊCH ĐỊNH MỆNH】`,
+          effectivePositionLabel ? `• Vị trí trong trận pháp: ${effectivePositionLabel}` : "",
+          positionMeaning ? `• Ý nghĩa cung vị: ${positionMeaning}` : "",
+          `• Quẻ số ${hexagram.number}: ${hexagram.name} (${hexagram.hanzi || hexagram.name})`,
+          `• Thượng Quái: ${hexagram.upperTrigram} | Hạ Quái: ${hexagram.lowerTrigram} • Ngũ hành: ${hexagram.element}`,
+          `• Trạng thái hào: ${linesText}${isReversed ? " • Thế bài: Chiều Ngược (Trở Ngại/Nội Ẩn)" : ""}`,
+          `• Thoán Từ (Lời Quẻ): ${hexagram.judgment}`,
+          `• Đại Tượng Truyện: ${hexagram.image}`,
+          `Hãy luận giải sâu sắc lá bài này theo đúng vị trí trong trận pháp và đưa ra lời khuyên hành động cụ thể.`,
+        ]
+          .filter(Boolean)
+          .join("\n");
 
     navigator.clipboard.writeText(prompt);
     setCopiedSingle(true);
@@ -361,7 +385,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
           type="button"
           onClick={onClose}
           className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-[#C4963E]/30 border border-[#C4963E]/35 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer z-10"
-          title="Đóng bảng chi tiết"
+          title={t("Đóng bảng chi tiết", "Close card inspector")}
         >
           ✕
         </button>
@@ -377,7 +401,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
                 : "text-[#D8C8A8] hover:text-white"
             }`}
           >
-            ✦ Cả 2 Mặt
+            ✦ {t("Cả 2 Mặt", "Both Sides")}
           </button>
           <button
             type="button"
@@ -388,7 +412,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
                 : "text-[#D8C8A8] hover:text-white"
             }`}
           >
-            Mặt Trước (Quẻ Tượng)
+            {t("Mặt Trước (Quẻ Tượng)", "Front (Hexagram)")}
           </button>
           <button
             type="button"
@@ -399,7 +423,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
                 : "text-[#D8C8A8] hover:text-white"
             }`}
           >
-            Mặt Sau (Thoán Từ)
+            {t("Mặt Sau (Thoán Từ)", "Back (Oracle Text)")}
           </button>
         </div>
 
@@ -409,7 +433,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
             {/* Mặt Trước */}
             <div className="flex flex-col items-center">
               <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
-                <span className="text-[#D4AF37]">✦</span> Mặt Trước (Quẻ Tượng)
+                <span className="text-[#D4AF37]">✦</span> {t("Mặt Trước (Quẻ Tượng)", "Front (Hexagram)")}
               </span>
               <div
                 className={`relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition-transform duration-500 ${
@@ -419,7 +443,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
               >
                 <img
                   src={frontImg}
-                  alt={`${hexagram.name} - Mặt trước`}
+                  alt={`${hexagram.name} - ${t("Mặt trước", "Front")}`}
                   className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
@@ -428,7 +452,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
             {/* Mặt Sau */}
             <div className="flex flex-col items-center">
               <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
-                <span className="text-[#D4AF37]">✦</span> Mặt Sau (Thoán Từ)
+                <span className="text-[#D4AF37]">✦</span> {t("Mặt Sau (Thoán Từ)", "Back (Oracle Text)")}
               </span>
               <div
                 className="relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition"
@@ -436,7 +460,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
               >
                 <img
                   src={backImg}
-                  alt={`${hexagram.name} - Mặt sau`}
+                  alt={`${hexagram.name} - ${t("Mặt sau", "Back")}`}
                   className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
@@ -446,7 +470,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
           <div className="relative z-10 mx-auto flex flex-col items-center justify-center mb-4">
             <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
               <span className="text-[#D4AF37]">✦</span>{" "}
-              {modalCardView === "front" ? "Mặt Trước (Quẻ Tượng)" : "Mặt Sau (Thoán Từ)"}
+              {modalCardView === "front" ? t("Mặt Trước (Quẻ Tượng)", "Front (Hexagram)") : t("Mặt Sau (Thoán Từ)", "Back (Oracle Text)")}
             </span>
             <div
               className={`relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition-transform duration-500 ${
@@ -466,37 +490,37 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
         {effectivePositionLabel && (
           <div className="relative z-10 mb-2 flex flex-wrap items-center justify-center gap-2">
             <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold font-serif bg-[#C4963E]/20 text-[#F3E5AB] border border-[#C4963E]/55 tracking-wider">
-              Vị trí: {effectivePositionLabel}
+              {t("Vị trí:", "Position:")} {effectivePositionLabel}
             </span>
             {changingLines.length > 0 && (
               <span className="inline-block px-3 py-1 rounded-full text-xs font-bold font-serif bg-red-950/80 text-red-200 border border-red-500/60">
-                ⚡ Hào động: {changingLines.join(", ")}
+                ⚡ {t("Hào động:", "Moving Lines:")} {changingLines.join(", ")}
               </span>
             )}
           </div>
         )}
 
         <h3 className="relative z-10 text-xl font-serif font-bold text-[#FAF0D7] mb-1">
-          Quẻ số {hexagram.number}: {hexagram.name} ({hexagram.hanzi || hexagram.name})
+          {t("Quẻ số", "Hexagram")} #{hexagram.number}: {hexagram.name} ({hexagram.hanzi || hexagram.name})
         </h3>
         <p className="relative z-10 text-xs text-[#C9A55A] mb-3 font-serif">
-          Thượng {hexagram.upperTrigram} • Hạ {hexagram.lowerTrigram} • Ngũ hành: {hexagram.element}
+          {t("Thượng", "Upper")} {hexagram.upperTrigram} • {t("Hạ", "Lower")} {hexagram.lowerTrigram} • {t("Ngũ hành:", "Element:")} {hexagram.element}
         </p>
 
         {/* Lời Quẻ & Đại Tượng */}
         <div className="relative z-10 text-left space-y-2.5 bg-[#0B0907]/90 border border-[#C4963E]/30 rounded-2xl p-3.5 font-serif">
           {positionMeaning && (
             <div className="text-xs text-[#E8D5A7] border-b border-[#C4963E]/20 pb-2">
-              <span className="font-bold text-[#D4AF37]">✦ Ý nghĩa cung vị: </span>
+              <span className="font-bold text-[#D4AF37]">✦ {t("Ý nghĩa cung vị:", "Position Meaning:")} </span>
               {positionMeaning}
             </div>
           )}
           <div className="text-xs leading-relaxed text-[#E6D7B8]">
-            <span className="font-bold text-[#D4AF37]">✦ Thoán Từ (Lời Quẻ): </span>
+            <span className="font-bold text-[#D4AF37]">✦ {t("Thoán Từ (Lời Quẻ):", "Judgment:")} </span>
             {hexagram.judgment}
           </div>
           <div className="text-xs leading-relaxed text-[#CFC0A2]">
-            <span className="font-bold text-[#C9A55A]">✦ Đại Tượng Truyện: </span>
+            <span className="font-bold text-[#C9A55A]">✦ {t("Đại Tượng Truyện:", "Great Image:")} </span>
             {hexagram.image}
           </div>
         </div>
@@ -512,7 +536,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
             }`}
           >
             <span>{copiedSingle ? "✓" : "✦"}</span>
-            <span>{copiedSingle ? "Đã chép cho AI!" : "Chép lá này cho AI"}</span>
+            <span>{copiedSingle ? t("Đã chép!", "Copied!") : t("Chép lá này cho Tiểu Long", "Copy Card Prompt")}</span>
           </button>
 
           {effectiveOpenDetail && (
@@ -525,7 +549,7 @@ export const CardTwoSidedModal: React.FC<CardTwoSidedModalProps> = ({
               className="px-5 py-2.5 rounded-2xl text-xs font-bold font-serif bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-[#1A130A] border border-[#FFF3C4]/50 shadow-lg hover:brightness-105 transition cursor-pointer flex items-center justify-center gap-1.5"
             >
               <span>📖</span>
-              <span>Vào Xem Luận Giải Toàn Quẻ & 6 Hào</span>
+              <span>{t("Vào Xem Luận Giải Toàn Quẻ & 6 Hào", "Open Full Hexagram & 6 Lines Reading")}</span>
             </button>
           )}
         </div>

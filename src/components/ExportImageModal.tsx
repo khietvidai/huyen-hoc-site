@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { downloadDataUrlAsPng, dataUrlToBlob } from "../utils/captureHelper";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface ExportImageModalProps {
   isOpen: boolean;
@@ -27,9 +28,11 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
   isOpen,
   onClose,
   imageUrl,
-  title = "Ảnh Trận Pháp Đã Xuất",
-  filename = "tran-phap-dich-hoc.png",
+  title,
+  filename = "iching-tarot-spread.png",
 }) => {
+  const { t } = useLanguage();
+  const displayTitle = title || t("Ảnh Trận Pháp Đã Xuất", "Exported I Ching Spread");
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -231,10 +234,10 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-[#C9A55A] shadow-[0_0_6px_#C9A55A]" />
             <h3 className="font-serif font-bold text-sm sm:text-base text-[#F5EBD6] truncate">
-              {title}
+              {displayTitle}
             </h3>
             <span className="hidden sm:inline-block text-[11px] font-mono text-[#A89882] bg-[#271F17] px-2 py-0.5 rounded border border-[#3C2F21]">
-              Độ nét cao
+              {t("Độ nét cao", "High Resolution")}
             </span>
           </div>
 
@@ -245,17 +248,17 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
               onClick={handleZoomOut}
               disabled={scale <= 0.3}
               className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#251E17] hover:bg-[#34291E] disabled:opacity-40 text-[#DCD0BC] border border-[#3E3122] flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors"
-              title="Thu nhỏ hình ảnh (-)"
+              title={t("Thu nhỏ hình ảnh (-)", "Zoom out (-)")}
             >
               <ZoomOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Thu nhỏ</span>
+              <span className="hidden sm:inline">{t("Thu nhỏ", "Zoom Out")}</span>
             </button>
 
             {/* Current Scale Display & Quick Reset */}
             <button
               onClick={handleReset}
               className="px-2.5 py-1.5 rounded-lg bg-[#2B2219] hover:bg-[#392D20] text-[#C9A55A] border border-[#4E3D28] text-xs font-mono font-bold cursor-pointer transition-colors min-w-[55px] text-center"
-              title="Nhấp để đặt lại tỷ lệ 100%"
+              title={t("Nhấp để đặt lại tỷ lệ 100%", "Reset zoom to 100%")}
             >
               {Math.round(scale * 100)}%
             </button>
@@ -265,17 +268,17 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
               onClick={handleZoomIn}
               disabled={scale >= 4}
               className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#251E17] hover:bg-[#34291E] disabled:opacity-40 text-[#DCD0BC] border border-[#3E3122] flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors"
-              title="Phóng to hình ảnh (+)"
+              title={t("Phóng to hình ảnh (+)", "Zoom in (+)")}
             >
               <ZoomIn className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Phóng to</span>
+              <span className="hidden sm:inline">{t("Phóng to", "Zoom In")}</span>
             </button>
 
             {/* Reset View Button */}
             <button
               onClick={handleReset}
               className="p-1.5 sm:p-2 rounded-lg bg-[#251E17] hover:bg-[#34291E] text-[#B8A892] hover:text-[#FFF] border border-[#3E3122] cursor-pointer transition-colors"
-              title="Đặt lại vị trí ban đầu"
+              title={t("Đặt lại vị trí ban đầu", "Reset view")}
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -284,17 +287,17 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
             <button
               onClick={handleCopyImage}
               className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#251E17] hover:bg-[#34291E] text-[#DCD0BC] hover:text-white border border-[#3E3122] flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors"
-              title="Sao chép hình ảnh vào bộ nhớ tạm"
+              title={t("Sao chép hình ảnh vào bộ nhớ tạm", "Copy image to clipboard")}
             >
               {isCopied ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="hidden sm:inline text-emerald-400 font-semibold">Đã chép!</span>
+                  <span className="hidden sm:inline text-emerald-400 font-semibold">{t("Đã chép!", "Copied!")}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden sm:inline">Sao chép</span>
+                  <span className="hidden sm:inline">{t("Sao chép", "Copy")}</span>
                 </>
               )}
             </button>
@@ -303,10 +306,10 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
             <button
               onClick={handleOpenNewTab}
               className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#251E17] hover:bg-[#34291E] text-[#DCD0BC] hover:text-white border border-[#3E3122] flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors"
-              title="Mở ảnh trong tab mới"
+              title={t("Mở ảnh trong tab mới", "Open in new tab")}
             >
               <ExternalLink className="w-3.5 h-3.5 text-amber-300" />
-              <span className="hidden sm:inline">Mở Tab</span>
+              <span className="hidden sm:inline">{t("Mở Tab", "New Tab")}</span>
             </button>
 
             {/* Download Button */}
@@ -318,18 +321,18 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
                 handleDownload();
               }}
               className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#C89B3C] to-[#E2C37A] hover:brightness-110 text-[#14120F] font-bold text-xs flex items-center gap-1.5 shadow cursor-pointer transition-all active:scale-95 no-underline"
-              title="Tải ảnh về máy tính"
+              title={t("Tải ảnh về máy tính", "Download PNG image")}
             >
               {isDownloaded ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-950 font-bold" />
-                  <span>Đã tải về!</span>
+                  <span>{t("Đã tải về!", "Saved!")}</span>
                 </>
               ) : (
                 <>
                   <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Tải Về Máy</span>
-                  <span className="sm:hidden">Lưu</span>
+                  <span className="hidden sm:inline">{t("Tải Về Máy", "Download")}</span>
+                  <span className="sm:hidden">{t("Lưu", "Save")}</span>
                 </>
               )}
             </a>
@@ -424,12 +427,12 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
               {isDownloaded ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-950" />
-                  <span>Đã tải về máy!</span>
+                  <span>{t("Đã tải về máy!", "Downloaded!")}</span>
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4 text-stone-950" />
-                  <span>Tải Hình Về Máy (PNG)</span>
+                  <span>{t("Tải Hình Về Máy (PNG)", "Download Image (PNG)")}</span>
                 </>
               )}
             </a>
@@ -438,23 +441,23 @@ export const ExportImageModal: React.FC<ExportImageModalProps> = ({
               type="button"
               onClick={handleCopyImage}
               className="px-3 py-1.5 rounded-xl bg-[#282017] hover:bg-[#382C20] text-amber-200 border border-[#4F3C28] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-              title="Sao chép ảnh vào bộ nhớ tạm để dán vào Zalo/Messenger/Word"
+              title={t("Sao chép ảnh vào bộ nhớ tạm để dán vào Zalo/Messenger/Word", "Copy image to clipboard")}
             >
               {isCopied ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400">Đã chép!</span>
+                  <span className="text-emerald-400">{t("Đã chép!", "Copied!")}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Sao chép</span>
+                  <span>{t("Sao chép", "Copy")}</span>
                 </>
               )}
             </button>
 
             <span className="text-[11px] text-[#A69780] hidden lg:inline">
-              • Bạn cũng có thể nhấp chuột phải chọn "Lưu hình ảnh thành..."
+              {t('• Bạn cũng có thể nhấp chuột phải chọn "Lưu hình ảnh thành..."', '• Tip: You can also right-click and choose "Save Image As..."')}
             </span>
           </div>
         </div>

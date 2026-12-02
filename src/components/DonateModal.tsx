@@ -10,6 +10,7 @@ import {
   Phone,
   ShieldCheck,
 } from "lucide-react";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export interface DonateModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export interface DonateModalProps {
 }
 
 export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useLanguage();
   const [copiedPhone, setCopiedPhone] = useState(false);
 
   // Close on Escape key
@@ -82,13 +84,16 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
             <div>
               <div className="text-[10.5px] font-medium uppercase tracking-[0.24em] text-gold-500 flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30" />
-                <span>Tùy Hỷ Công Đức · 隨喜功德</span>
+                <span>{t("Tùy Hỷ Công Đức · 隨喜功德", "Gratitude Offering · 隨喜功德")}</span>
               </div>
               <h2 className="royal-title mt-1 text-2xl sm:text-3xl text-gold-200">
-                Donate Ủng Hộ Dự Án
+                {t("Donate Ủng Hộ Dự Án", "Support the Project")}
               </h2>
               <p className="mt-1 text-[12px] text-ivory-400 font-serif leading-snug">
-                Chung tay duy trì máy chủ &amp; phát triển nền tảng Chu Dịch I Ching Tarot
+                {t(
+                  "Chung tay duy trì và phát triển nền tảng Chu Dịch I Ching Tarot",
+                  "Help sustain and grow the Cuu Nhi · I Ching Tarot Sanctuary"
+                )}
               </p>
             </div>
           </div>
@@ -133,14 +138,14 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
 
             <div className="mt-3 flex items-center gap-2 text-xs font-serif text-gold-400">
               <QrCode className="w-4 h-4 text-gold-400" />
-              <span>Quét mã qua mọi ứng dụng Ngân hàng (VietQR) / MoMo</span>
+              <span>{t("Quét mã qua mọi ứng dụng Ngân hàng (VietQR) / MoMo", "Scan with any VietQR Banking App / MoMo")}</span>
             </div>
           </div>
 
           {/* Account Details Box */}
           <div className="p-4 rounded-xl bg-[#140E08]/90 border border-gold-800/80 space-y-2.5 font-serif text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-gold-900/80">
-              <span className="text-ivory-400">Chủ tài khoản:</span>
+              <span className="text-ivory-400">{t("Chủ tài khoản:", "Account Holder:")}</span>
               <span className="font-sans font-bold text-gold-300 tracking-wider text-sm">
                 {ACCOUNT_HOLDER}
               </span>
@@ -149,7 +154,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-ivory-400">
                 <Phone className="w-3.5 h-3.5 text-gold-500" />
-                <span>Số Booking / Hotline:</span>
+                <span>{t("Số Booking / Hotline:", "Booking / Hotline:")}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-mono font-bold text-amber-300 text-sm">
@@ -163,17 +168,17 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
                       ? "bg-emerald-950 text-emerald-300 border border-emerald-600/50"
                       : "bg-gold-950/70 hover:bg-gold-900 text-gold-300 border border-gold-700/60"
                   }`}
-                  title="Sao chép số điện thoại"
+                  title={t("Sao chép số điện thoại", "Copy phone number")}
                 >
                   {copiedPhone ? (
                     <>
                       <Check className="w-3 h-3 text-emerald-400" />
-                      <span>Đã chép</span>
+                      <span>{t("Đã chép", "Copied")}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3 h-3 text-gold-400" />
-                      <span>Chép số</span>
+                      <span>{t("Chép số", "Copy")}</span>
                     </>
                   )}
                 </button>
@@ -185,7 +190,10 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
           <div className="p-3.5 rounded-xl bg-gold-950/25 border border-gold-700/40 text-[12px] font-serif text-ivory-300 leading-relaxed flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 text-gold-400 shrink-0 mt-0.5" />
             <p>
-              Mọi sự phát tâm ủng hộ của quý đạo hữu là trợ duyên quý báu giúp dự án duy trì hạ tầng máy chủ, không ngừng nghiên cứu và hoàn thiện thêm các tính năng Dịch học phụng sự cộng đồng. Kính chúc quý bạn thân tâm an lạc, vạn sự hanh thông!
+              {t(
+                "Mọi sự phát tâm ủng hộ của quý đạo hữu là trợ duyên quý báu giúp dự án duy trì, không ngừng nghiên cứu và hoàn thiện thêm các tính năng Dịch học phụng sự cộng đồng. Kính chúc quý bạn thân tâm an lạc, vạn sự hanh thông!",
+                "Every generous contribution helps sustain this sanctuary and expand authentic I Ching research and features for the community. Wishing you peace of mind, clarity, and good fortune!"
+              )}
             </p>
           </div>
         </div>
@@ -194,7 +202,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
         <div className="px-5 py-4 sm:px-7 border-t border-gold-800 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-[11px] font-serif text-ivory-500">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Thanh toán an toàn • Trực tiếp chính chủ</span>
+            <span>{t("Thanh toán an toàn • Trực tiếp chính chủ", "Direct & Verified Support")}</span>
           </div>
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -204,7 +212,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
               className="royal-btn-ghost flex-1 sm:flex-initial !py-2 !px-4 !text-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-gold-400" />
-              <span>Tải mã QR</span>
+              <span>{t("Tải mã QR", "Save QR")}</span>
             </button>
 
             <button
@@ -212,7 +220,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
               onClick={onClose}
               className="royal-btn flex-1 sm:flex-initial !py-2 !px-6 !text-xs cursor-pointer"
             >
-              <span>Đóng</span>
+              <span>{t("Đóng", "Close")}</span>
             </button>
           </div>
         </div>

@@ -61,6 +61,7 @@ import { TwelveSidedDice } from "./TwelveSidedDice";
 import { zenAudio } from "../utils/zenAudio";
 import { PRESET_DECK_NAMES, DEFAULT_DECK_ID, INITIAL_PRESET_DECKS, cardImageStore, DeckInfo } from "../services/cardImageStore";
 import { TEMPORARILY_HIDE_OTHER_SPREADS } from "./LandingPage";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface CardDrawProps {
   cardImages?: Record<number, string>;
@@ -148,6 +149,7 @@ export const CardDraw: React.FC<CardDrawProps> = ({
   activeDeckId,
   onActiveDeckChanged,
 }) => {
+  const { t } = useLanguage();
   const isRegisteredUser = Boolean(currentUser);
   const isVip = Boolean(currentUser);
   const [availableDecks, setAvailableDecks] = useState<DeckInfo[]>(INITIAL_PRESET_DECKS);
@@ -1426,12 +1428,21 @@ export const CardDraw: React.FC<CardDrawProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base sm:text-lg font-serif font-bold text-[#1C1813]">
-                RÚT THẺ BÀI KINH DỊCH ({deckCount >= 2 ? `${deckCount} BỘ • ${deckCount * 64} LÁ` : "ĐỦ 64 LÁ CHU DỊCH"})
+                {t(
+                  `RÚT THẺ BÀI KINH DỊCH (${deckCount >= 2 ? `${deckCount} BỘ • ${deckCount * 64} LÁ` : "ĐỦ 64 LÁ CHU DỊCH"})`,
+                  `DRAW I CHING TAROT CARDS (${deckCount >= 2 ? `${deckCount} DECKS • ${deckCount * 64} CARDS` : "FULL 64-HEXAGRAM DECK"})`
+                )}
               </h3>
               <p className="text-xs text-[#5C4D3B] font-serif mt-0.5">
                 {deckCount >= 2
-                  ? `Đang kết hợp ${deckCount} bộ bài (${deckCount * 64} lá) theo hình thức ${multiDeckMode === "separate" ? "bốc từng bộ riêng lẻ" : "trộn chung nhiều bộ vào nhau"}. Chọn lá bài cảm ứng để thỉnh quẻ.`
-                  : "Tĩnh tâm hướng về điều bạn muốn thấu tỏ, chọn trận pháp bên dưới rồi rút trực tiếp trên Sân Khấu Bát Quái."}
+                  ? t(
+                      `Đang kết hợp ${deckCount} bộ bài (${deckCount * 64} lá) theo hình thức ${multiDeckMode === "separate" ? "bốc từng bộ riêng lẻ" : "trộn chung nhiều bộ vào nhau"}. Chọn lá bài cảm ứng để thỉnh quẻ.`,
+                      `Combining ${deckCount} decks (${deckCount * 64} cards) in ${multiDeckMode === "separate" ? "separate-deck" : "shuffled-together"} mode. Select cards guided by intuition.`
+                    )
+                  : t(
+                      "Tĩnh tâm hướng về điều bạn muốn thấu tỏ, chọn trận pháp bên dưới rồi rút trực tiếp trên Sân Khấu Bát Quái.",
+                      "Focus quietly on your question, select a spread below, and draw directly on the Bagua Stage."
+                    )}
               </p>
             </div>
 
@@ -1443,10 +1454,10 @@ export const CardDraw: React.FC<CardDrawProps> = ({
               >
                 <span>⛩️</span>
                 <span className="font-semibold underline decoration-dotted">
-                  Nghi thức Trai Giới Mộc Dục
+                  {t("Nghi thức Trai Giới Mộc Dục", "Purification & Stillness Ritual")}
                 </span>
                 <span className="text-[10px] font-mono text-[#8A7960]">
-                  {showCardDrawPurification ? "▲ Ẩn" : "▼ Xem"}
+                  {showCardDrawPurification ? t("▲ Ẩn", "▲ Hide") : t("▼ Xem", "▼ View")}
                 </span>
               </button>
 
@@ -1454,10 +1465,10 @@ export const CardDraw: React.FC<CardDrawProps> = ({
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("open-donate-modal"))}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-serif font-bold text-amber-300 bg-amber-950/40 hover:bg-amber-900/60 border border-amber-600/50 hover:border-amber-400 transition-all cursor-pointer shadow-2xs active:scale-95"
-                title="Quét mã QR donate ủng hộ dự án"
+                title={t("Quét mã QR donate ủng hộ dự án", "Support this project via QR donation")}
               >
                 <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/20" />
-                <span>Donate ủng hộ</span>
+                <span>{t("Donate ủng hộ", "Support Us")}</span>
                 <QrCode className="w-3 h-3 text-amber-400" />
               </button>
             </div>
@@ -1508,7 +1519,10 @@ export const CardDraw: React.FC<CardDrawProps> = ({
               <Scroll className="w-4 h-4 text-[#C9A55A] shrink-0" />
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-serif font-black text-[#E6D3A3] tracking-wide">
-                  XĂM KHỔNG MINH · TAM TÀI 3 LÁ (THIÊN - ĐỊA - NHÂN)
+                  {t(
+                    "XĂM KHỔNG MINH · TAM TÀI 3 LÁ (THIÊN - ĐỊA - NHÂN)",
+                    "ZHUGE LIANG ORACLE · 3-CARD THREE POWERS (HEAVEN – EARTH – HUMANITY)"
+                  )}
                 </span>
               </div>
             </div>
@@ -1517,7 +1531,10 @@ export const CardDraw: React.FC<CardDrawProps> = ({
               <Crown className="w-4 h-4 text-[#F3D787] shrink-0" />
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-serif font-black text-[#FCE6B4] tracking-wide">
-                  NGỰ CHẾ ĐOÁN DỊCH TINH TÚY · TAM TÀI 3 LÁ (LẤY LÁ CUỐI LÀM QUẺ CHỦ)
+                  {t(
+                    "NGỰ CHẾ ĐOÁN DỊCH TINH TÚY · TAM TÀI 3 LÁ (LẤY LÁ CUỐI LÀM QUẺ CHỦ)",
+                    "IMPERIAL ESSENCE OF CHANGES · 3-CARD THREE POWERS (3RD CARD AS PRIMARY)"
+                  )}
                 </span>
               </div>
             </div>

@@ -18,6 +18,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { AppUser, AuthService } from "../services/authService";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface MemberProfileModalProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
   onOpenAuthModal,
   onLogout,
 }) => {
+  const { isEn, t } = useLanguage();
   // Password change states
   const [showPasswordSection, setShowPasswordSection] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -68,19 +70,19 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
     setPassSuccess(null);
 
     if (!currentPassword) {
-      setPassError("Vui lòng nhập mật khẩu hiện tại!");
+      setPassError(t("Vui lòng nhập mật khẩu hiện tại!", "Please enter your current password."));
       return;
     }
     if (newPassword.length < 6) {
-      setPassError("Mật khẩu mới phải có tối thiểu 6 ký tự!");
+      setPassError(t("Mật khẩu mới phải có tối thiểu 6 ký tự!", "New password must be at least 6 characters."));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPassError("Xác nhận mật khẩu mới không trùng khớp!");
+      setPassError(t("Xác nhận mật khẩu mới không trùng khớp!", "New password confirmation does not match."));
       return;
     }
     if (newPassword === currentPassword) {
-      setPassError("Mật khẩu mới không được trùng với mật khẩu hiện tại!");
+      setPassError(t("Mật khẩu mới không được trùng với mật khẩu hiện tại!", "New password must differ from current password."));
       return;
     }
 
@@ -93,16 +95,16 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
       );
 
       if (res.success) {
-        setPassSuccess("Đổi mật khẩu thành công! Mật khẩu mới đã được cập nhật.");
+        setPassSuccess(t("Đổi mật khẩu thành công! Mật khẩu mới đã được cập nhật.", "Password updated successfully!"));
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
-        if (onShowToast) onShowToast("Đổi mật khẩu tài khoản thành công!");
+        if (onShowToast) onShowToast(t("Đổi mật khẩu tài khoản thành công!", "Account password changed successfully!"));
       } else {
         setPassError(res.message);
       }
     } catch {
-      setPassError("Không thể kết nối đến máy chủ. Vui lòng thử lại sau!");
+      setPassError(t("Không thể kết nối đến hệ thống. Vui lòng thử lại sau!", "Unable to connect right now. Please try again later."));
     } finally {
       setIsChangingPass(false);
     }
@@ -160,7 +162,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
           <div className="p-4 rounded-2xl bg-[#1B120A] border border-[#46311D] space-y-2 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-[#A6957F] uppercase tracking-wider font-sans">
-                Cấp Bậc & Quyền Hạn
+                {t("Cấp Bậc & Quyền Hạn", "Tier & Privileges")}
               </span>
               {currentUser.isAdmin ? (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-red-950/80 text-red-300 border border-red-600/70">
@@ -181,19 +183,28 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
             <div className="flex items-baseline gap-2">
               <span className="text-lg font-bold text-[#F5EAD4]">
                 {currentUser.isAdmin
-                  ? "Quản Trị Viên Tối Cao Cửu Nhị"
+                  ? t("Quản Trị Viên Tối Cao Cửu Nhị", "Cuu Nhi Chief Administrator")
                   : isVip
-                  ? "Hội Viên VIP Hoàng Gia"
-                  : "Thành Viên Tiêu Chuẩn"}
+                  ? t("Hội Viên VIP Hoàng Gia", "Imperial VIP Member")
+                  : t("Thành Viên Tiêu Chuẩn", "Standard Member")}
               </span>
             </div>
 
             <p className="text-xs text-[#B5A48F] leading-relaxed">
               {currentUser.isAdmin
-                ? "Toàn quyền quản trị danh sách người dùng, điều phối phân cấp hội viên và cấu hình máy chủ hệ thống."
+                ? t(
+                    "Toàn quyền quản trị danh sách người dùng, điều phối phân cấp hội viên và cấu hình hệ thống.",
+                    "Full administrative access to member directory, membership tiers, and sanctuary configuration."
+                  )
                 : isVip
-                ? "Mở khóa trọn bộ 64 Quẻ Sách Thuyết Minh Kinh Dịch, giải mã Bát Tự Lục Nhâm chuyên sâu, bốc quẻ không giới hạn."
-                : "Tài khoản tiêu chuẩn với các chức năng chiêm nghiệm cơ bản."}
+                ? t(
+                    "Mở khóa trọn bộ 64 Quẻ Sách Thuyết Minh Kinh Dịch, giải mã Bát Tự Lục Nhâm chuyên sâu, bốc quẻ không giới hạn.",
+                    "Unlocks the complete 64-Hexagram Companion Guidebook, BaZi & classical divination systems, and unlimited readings."
+                  )
+                : t(
+                    "Tài khoản tiêu chuẩn với các chức năng chiêm nghiệm cơ bản.",
+                    "Standard account with core divination and reflection features."
+                  )}
             </p>
 
             {/* Nếu là tài khoản thường, gợi ý nâng cấp VIP */}
@@ -208,7 +219,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
                   className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#C9A55A] via-[#E6D3A3] to-[#B38728] text-black font-bold text-xs flex items-center justify-center gap-2 shadow-md hover:brightness-110 active:scale-98 transition-all cursor-pointer"
                 >
                   <Crown className="w-4 h-4 text-black" />
-                  <span>Nâng Cấp Lên Hội Viên VIP (Mở Toàn Bộ Sách Thuyết Minh)</span>
+                  <span>{t("Nâng Cấp Lên Hội Viên VIP (Mở Toàn Bộ Sách Thuyết Minh)", "Upgrade to VIP Member (Unlock Full Guidebook)")}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-black" />
                 </button>
               </div>
@@ -220,31 +231,31 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
             {/* Thẻ 1: Thời hạn VIP */}
             <div className="p-3.5 rounded-2xl bg-[#1B120A] border border-[#46311D] space-y-1.5 shadow-sm">
               <div className="text-[11px] text-[#A6957F] flex items-center justify-between">
-                <span>Thời Hạn Thành Viên</span>
+                <span>{t("Thời Hạn Thành Viên", "Membership Duration")}</span>
                 <Clock className="w-3.5 h-3.5 text-amber-400" />
               </div>
               <div className="text-base font-bold text-[#E6D3A3] flex items-center gap-1.5">
                 {isPermanent ? (
                   <span className="text-amber-300 flex items-center gap-1">
-                    <span>♾️ Vĩnh Viễn</span>
-                    <span className="text-[10px] text-[#998772] font-normal">(Trọn đời)</span>
+                    <span>♾️ {t("Vĩnh Viễn", "Lifetime")}</span>
+                    <span className="text-[10px] text-[#998772] font-normal">({t("Trọn đời", "Permanent")})</span>
                   </span>
                 ) : daysRemaining !== null ? (
                   <span className="text-amber-300">
-                    Còn {daysRemaining} ngày
+                    {t(`Còn ${daysRemaining} ngày`, `${daysRemaining} days left`)}
                   </span>
                 ) : (
-                  <span className="text-[#8C7A65]">Chưa kích hoạt VIP</span>
+                  <span className="text-[#8C7A65]">{t("Chưa kích hoạt VIP", "VIP not active")}</span>
                 )}
               </div>
               <div className="text-[11px] text-[#8C7A65] flex items-center gap-1 font-mono">
                 <Calendar className="w-3 h-3 text-[#6E5D4B]" />
                 <span>
                   {isPermanent
-                    ? "Hiệu lực đến: 31/12/2099"
+                    ? t("Hiệu lực đến: 31/12/2099", "Valid until: 2099-12-31")
                     : expiryDate
-                    ? `Hết hạn: ${new Date(expiryDate).toLocaleDateString("vi-VN")}`
-                    : "Không thời hạn VIP"}
+                    ? `${t("Hết hạn", "Expires")}: ${new Date(expiryDate).toLocaleDateString(isEn ? "en-US" : "vi-VN")}`
+                    : t("Không thời hạn VIP", "No active VIP term")}
                 </span>
               </div>
             </div>
@@ -252,14 +263,14 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
             {/* Thẻ 2: Kho nhang tích lũy */}
             <div className="p-3.5 rounded-2xl bg-[#1B120A] border border-[#46311D] space-y-1.5 shadow-sm">
               <div className="text-[11px] text-[#A6957F] flex items-center justify-between">
-                <span>Kho Nhang Dâng Lễ</span>
+                <span>{t("Kho Nhang Dâng Lễ", "Ceremonial Incense")}</span>
                 <Flame className="w-3.5 h-3.5 text-orange-400" />
               </div>
               <div className="text-base font-bold text-orange-300 flex items-center gap-1.5">
-                <span>{currentUser.incenseSticks ?? 0} nén nhang</span>
+                <span>{currentUser.incenseSticks ?? 0} {t("nén nhang", "incense sticks")}</span>
               </div>
               <div className="text-[11px] text-[#8C7A65] leading-tight">
-                Dùng gieo quẻ & bái lễ Thánh Hiền
+                {t("Dùng gieo quẻ & bái lễ Thánh Hiền", "Used for divination offerings & rituals")}
               </div>
             </div>
           </div>
@@ -269,7 +280,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold text-[#E6D3A3]">
                 <KeyRound className="w-4 h-4 text-amber-400" />
-                <span>BẢO MẬT & ĐỔI MẬT KHẨU</span>
+                <span>{t("BẢO MẬT & ĐỔI MẬT KHẨU", "SECURITY & CHANGE PASSWORD")}</span>
               </div>
               <button
                 type="button"
@@ -280,7 +291,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
                 }}
                 className="text-xs text-[#C9A55A] hover:text-[#F5EAD4] underline cursor-pointer transition-colors"
               >
-                {showPasswordSection ? "Thu gọn ✕" : "Đổi mật khẩu"}
+                {showPasswordSection ? t("Thu gọn ✕", "Collapse ✕") : t("Đổi mật khẩu", "Change password")}
               </button>
             </div>
 
@@ -302,14 +313,14 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
 
                 {/* Mật khẩu hiện tại */}
                 <div>
-                  <label className="block text-[#A6957F] mb-1">Mật khẩu hiện tại:</label>
+                  <label className="block text-[#A6957F] mb-1">{t("Mật khẩu hiện tại:", "Current password:")}</label>
                   <div className="relative">
                     <input
                       type={showCurrentPass ? "text" : "password"}
                       required
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu đang dùng"
+                      placeholder={t("Nhập mật khẩu đang dùng", "Enter current password")}
                       className="w-full bg-[#100B07] border border-[#3A2818] focus:border-[#C9A55A] rounded-xl px-3 py-2 text-xs text-[#F2E5D2] outline-none pr-9 font-sans"
                     />
                     <button
@@ -324,14 +335,14 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
 
                 {/* Mật khẩu mới */}
                 <div>
-                  <label className="block text-[#A6957F] mb-1">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+                  <label className="block text-[#A6957F] mb-1">{t("Mật khẩu mới (tối thiểu 6 ký tự):", "New password (min. 6 characters):")}</label>
                   <div className="relative">
                     <input
                       type={showNewPass ? "text" : "password"}
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu mới"
+                      placeholder={t("Nhập mật khẩu mới", "Enter new password")}
                       className="w-full bg-[#100B07] border border-[#3A2818] focus:border-[#C9A55A] rounded-xl px-3 py-2 text-xs text-[#F2E5D2] outline-none pr-9 font-sans"
                     />
                     <button
@@ -346,13 +357,13 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
 
                 {/* Xác nhận mật khẩu mới */}
                 <div>
-                  <label className="block text-[#A6957F] mb-1">Xác nhận mật khẩu mới:</label>
+                  <label className="block text-[#A6957F] mb-1">{t("Xác nhận mật khẩu mới:", "Confirm new password:")}</label>
                   <input
                     type="password"
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Nhập lại mật khẩu mới"
+                    placeholder={t("Nhập lại mật khẩu mới", "Re-enter new password")}
                     className="w-full bg-[#100B07] border border-[#3A2818] focus:border-[#C9A55A] rounded-xl px-3 py-2 text-xs text-[#F2E5D2] outline-none font-sans"
                   />
                 </div>
@@ -368,14 +379,14 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-xl bg-[#22170D] hover:bg-[#2C1E12] text-[#A6957F] text-xs cursor-pointer"
                   >
-                    Hủy
+                    {t("Hủy", "Cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={isChangingPass}
                     className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-[#C9A55A] to-[#B38728] hover:from-[#E6D3A3] hover:to-[#C9A55A] text-black font-bold text-xs cursor-pointer shadow flex items-center gap-1.5 transition-all"
                   >
-                    {isChangingPass ? "Đang cập nhật..." : "Cập Nhật Mật Khẩu"}
+                    {isChangingPass ? t("Đang cập nhật...", "Updating...") : t("Cập Nhật Mật Khẩu", "Update Password")}
                   </button>
                 </div>
               </form>
@@ -396,7 +407,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
                 className="px-3 py-1.5 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-600/70 text-red-200 text-xs font-serif cursor-pointer transition-colors flex items-center gap-1.5"
               >
                 <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
-                <span>Bảng Quản Trị Hệ Thống</span>
+                <span>{t("Bảng Quản Trị Hệ Thống", "Admin Dashboard")}</span>
               </button>
             )}
             {onLogout && (
@@ -409,7 +420,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
                 className="px-3 py-1.5 rounded-xl bg-[#22170D] hover:bg-rose-950 border border-[#3E2B18] hover:border-rose-700 text-[#A6957F] hover:text-rose-300 text-xs font-serif cursor-pointer transition-colors flex items-center gap-1.5"
               >
                 <LogOut className="w-3.5 h-3.5 text-[#8C7A65]" />
-                <span>Đăng Xuất</span>
+                <span>{t("Đăng Xuất", "Sign Out")}</span>
               </button>
             )}
           </div>
@@ -419,7 +430,7 @@ export const MemberProfileModal: React.FC<MemberProfileModalProps> = ({
             onClick={onClose}
             className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#C9A55A] to-[#B38728] text-black font-bold text-xs cursor-pointer shadow hover:brightness-110 active:scale-95 transition-all"
           >
-            Đóng
+            {t("Đóng", "Close")}
           </button>
         </div>
       </div>

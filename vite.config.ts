@@ -23,6 +23,7 @@ export default defineConfig(() => {
             if (norm.includes('src/data/khongMinhBridgeData')) return 'data-khongminh';
             if (norm.includes('src/data/canonical/canonicalPart1') || norm.includes('src/data/canonical/canonicalPart2')) return 'data-canonical-1';
             if (norm.includes('src/data/canonical/canonicalPart3') || norm.includes('src/data/canonical/canonicalPart4')) return 'data-canonical-2';
+            if (norm.includes('src/data/hexagramsEn')) return 'data-hexagrams-en';
             if (norm.includes('src/data/hexagrams')) return 'data-hexagrams';
             if (norm.includes('src/data/bookHexagrams')) return 'data-book-hexagrams';
             if (norm.includes('src/data/hanNhietData') || norm.includes('src/data/hanNhietEngine')) return 'data-hannhiet';

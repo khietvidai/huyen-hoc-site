@@ -35,6 +35,7 @@ import { ZenAudioPlayer } from "./ZenAudioPlayer";
 import { BrandLockup } from "./BrandMark";
 import { AppUser } from "../services/authService";
 import { MemberProfileModal } from "./MemberProfileModal";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export type NavTab =
   | "home"
@@ -112,6 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
   onShowToast,
   onOpenDonateModal,
 }) => {
+  const { lang, setLang, isEn, t } = useLanguage();
   const [isNavMenuOpen, setIsNavMenuOpen] = useState(false);
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   const [isFontSizeMenuOpen, setIsFontSizeMenuOpen] = useState(false);
@@ -199,77 +201,77 @@ export const Header: React.FC<HeaderProps> = ({
   const tabs: TabConfig[] = [
     {
       id: "home",
-      label: "Trang Chủ",
+      label: t("Trang Chủ", "Home"),
       chinese: "首頁",
-      desc: "Phương pháp bốc bài I Ching Tarot & thông tin liên lạc Cửu Nhị",
+      desc: t("Phương pháp bốc bài I Ching Tarot & thông tin liên lạc Cửu Nhị", "I Ching Tarot spreads, Zhuge Liang Oracle & Sanctuary Home"),
       icon: Home,
     },
     {
       id: "yilore",
-      label: "Ứng Dụng Yilore",
+      label: t("Ứng Dụng Yilore", "Destiny Workspace"),
       chinese: "易羅系統",
-      desc: "Hệ thống Sổ Tay Mệnh Lý, Chỉ Dẫn Hàng Ngày, Trò Chuyện, Lịch Sử Quẻ, Bộ Nhớ, Hồ Sơ & Quan Hệ",
+      desc: t("Hệ thống Sổ Tay Mệnh Lý, Chỉ Dẫn Hàng Ngày, Trò Chuyện, Lịch Sử Quẻ, Bộ Nhớ, Hồ Sơ & Quan Hệ", "Daily Guidance, Almanac, Readings Journal, Memory, Profile & Relationships"),
       icon: Sun,
     },
     {
       id: "pricing",
-      label: "Báo Giá",
+      label: t("Báo Giá", "Pricing"),
       chinese: "報價",
-      desc: "Bảng giá dịch vụ phong thủy, mệnh lý & đặc quyền hội viên",
+      desc: t("Bảng giá dịch vụ phong thủy, mệnh lý & đặc quyền hội viên", "Consultation services & membership benefits"),
       icon: Receipt,
     },
     {
       id: "divination",
-      label: "Bốc Quẻ",
+      label: t("Bốc Quẻ", "Divination"),
       chinese: "起卦",
-      desc: "Bói bài Kinh Dịch, Khổng Minh, Cỏ Thi, Mai Hoa, Tam Thức",
+      desc: t("Bói bài Kinh Dịch, Khổng Minh, Cỏ Thi, Mai Hoa, Tam Thức", "I Ching Tarot, Zhuge Liang Oracle, Yarrow Stalks, Three Coins & More"),
       icon: Layers,
     },
     {
       id: "manual",
-      label: "Thuyết Minh",
+      label: t("Thuyết Minh", "Guidebook"),
       chinese: "說卦",
-      desc: "Sách thuyết minh 64 quẻ dịch & thư viện bộ hình",
+      desc: t("Sách thuyết minh 64 quẻ dịch & thư viện bộ hình", "64 Hexagrams Companion Guidebook & Card Decks"),
       icon: BookOpen,
       vipOnly: false,
     },
     {
       id: "jiazi",
-      label: "Hoa Giáp (60)",
+      label: t("Hoa Giáp (60)", "60 Jiazi"),
       chinese: "六十花甲",
-      desc: "Lục Thập Hoa Giáp, nạp ảnh & Bát Tự Lục Nhâm",
+      desc: t("Lục Thập Hoa Giáp, nạp ảnh & Bát Tự Lục Nhâm", "60 Sexagenary Pillars, BaZi Chart & Classical Correspondences"),
       icon: Compass,
       vipOnly: false,
     },
     {
       id: "calendar",
-      label: "Lịch Dụng Sự",
+      label: t("Lịch Dụng Sự", "Almanac"),
       chinese: "用事曆",
-      desc: "Can Chi, Trực Nhật Tinh & 12 Giờ Tâm Ấn Phú",
+      desc: t("Can Chi, Trực Nhật Tinh & 12 Giờ Tâm Ấn Phú", "Stem-Branch Calendar, Auspicious Days & 12-Hour Guide"),
       icon: CalendarDays,
       vipOnly: false,
     },
     {
       id: "hannhiet",
-      label: "Hàn Nhiệt Mệnh",
+      label: t("Hàn Nhiệt Mệnh", "Thermal BaZi"),
       chinese: "寒熱命",
-      desc: "Bát Tự Hàn Nhiệt Tô Dân Phong, Cửu Cung Phi Tinh & Vận Trình 2027",
+      desc: t("Bát Tự Hàn Nhiệt Tô Dân Phong, Cửu Cung Phi Tinh & Vận Trình 2027", "Hot/Cold Constitution BaZi, Flying Stars & Annual Forecast"),
       icon: Flame,
       vipOnly: false,
     },
     {
       id: "detail",
-      label: "Quẻ Đã Bốc",
+      label: t("Quẻ Đã Bốc", "Active Reading"),
       chinese: "當前卦",
-      desc: "Luận giải chi tiết quẻ dịch bạn vừa thỉnh",
+      desc: t("Luận giải chi tiết quẻ dịch bạn vừa thỉnh", "Detailed interpretation of your current cast"),
       icon: Scroll,
       showOnlyIf: hasActiveReading,
     },
     {
       id: "history",
-      label: "Lịch Sử Bói",
+      label: t("Lịch Sử Bói", "History"),
       chinese: "占卜記錄",
-      desc: "Nhật ký và hồ sơ các lần gieo quẻ đã lưu",
+      desc: t("Nhật ký và hồ sơ các lần gieo quẻ đã lưu", "Your saved divination journal and past readings"),
       icon: History,
     },
   ];
@@ -313,18 +315,18 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Thanh điều hướng nhanh trên màn hình lớn (Đồng bộ toàn trang) */}
         <nav
-          aria-label="Điều hướng phân hệ nhanh"
+          aria-label={t("Điều hướng phân hệ nhanh", "Primary")}
           className="hidden xl:flex items-center gap-1 rounded-full border border-[#C4963E]/30 bg-[#14110D]/90 px-2 py-1 shadow-inner"
         >
           {[
-            { id: "home" as NavTab, label: "Trang Chủ" },
-            { id: "divination" as NavTab, label: "☯ Bốc Quẻ" },
-            { id: "manual" as NavTab, label: "Thuyết Minh" },
-            { id: "jiazi" as NavTab, label: "Hoa Giáp" },
-            { id: "calendar" as NavTab, label: "Lịch Dụng Sự" },
-            { id: "hannhiet" as NavTab, label: "Hàn Nhiệt" },
-            { id: "yilore" as NavTab, label: "Sổ Tay" },
-            { id: "pricing" as NavTab, label: "Báo Giá" },
+            { id: "home" as NavTab, label: t("Trang Chủ", "Home") },
+            { id: "divination" as NavTab, label: t("☯ Bốc Quẻ", "☯ Divination") },
+            { id: "manual" as NavTab, label: t("Thuyết Minh", "Guidebook") },
+            { id: "jiazi" as NavTab, label: t("Hoa Giáp", "60 Jiazi") },
+            { id: "calendar" as NavTab, label: t("Lịch Dụng Sự", "Almanac") },
+            { id: "hannhiet" as NavTab, label: t("Hàn Nhiệt", "BaZi") },
+            { id: "yilore" as NavTab, label: t("Sổ Tay", "Workspace") },
+            { id: "pricing" as NavTab, label: t("Báo Giá", "Pricing") },
           ].map((navItem) => {
             const isActive = currentTab === navItem.id;
             return (
@@ -346,6 +348,41 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Hành động bên phải */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 justify-end">
+          {/* Nút chuyển ngôn ngữ VI / EN đồng bộ toàn hệ thống */}
+          <div
+            role="group"
+            aria-label={t("Chọn ngôn ngữ", "Select language")}
+            className="flex items-center h-8 sm:h-9 rounded-[2px] border border-gold-700/60 bg-lacquer-900/90 p-0.5 shadow-inner"
+          >
+            <button
+              type="button"
+              id="btn-header-lang-vi"
+              onClick={() => setLang("vi")}
+              aria-pressed={lang === "vi"}
+              className={`min-w-[28px] h-full px-1.5 text-[11px] font-serif font-bold rounded-[2px] transition cursor-pointer ${
+                lang === "vi"
+                  ? "bg-gold-500/25 text-gold-200 border border-gold-500/50"
+                  : "text-ivory-400 hover:text-gold-200"
+              }`}
+              title="Tiếng Việt"
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              id="btn-header-lang-en"
+              onClick={() => setLang("en")}
+              aria-pressed={lang === "en"}
+              className={`min-w-[28px] h-full px-1.5 text-[11px] font-serif font-bold rounded-[2px] transition cursor-pointer ${
+                lang === "en"
+                  ? "bg-gold-500/25 text-gold-200 border border-gold-500/50"
+                  : "text-ivory-400 hover:text-gold-200"
+              }`}
+              title="English"
+            >
+              EN
+            </button>
+          </div>
           {/* Bộ điều khiển cỡ chữ: Lớn / Nhỏ */}
           <div className="relative" ref={fontSizeMenuRef}>
             <div
@@ -561,20 +598,20 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => onOpenAuthModal && onOpenAuthModal("login")}
                 className="px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-sans uppercase tracking-[0.08em] sm:tracking-[0.14em] whitespace-nowrap text-ivory-300 hover:text-gold-300 transition-colors cursor-pointer"
-                title="Đăng nhập tài khoản"
-                aria-label="Đăng nhập"
+                title={t("Đăng nhập tài khoản", "Sign in")}
+                aria-label={t("Đăng nhập", "Sign in")}
               >
                 <User className="w-4 h-4 sm:hidden" />
-                <span className="hidden sm:inline">Đăng nhập</span>
+                <span className="hidden sm:inline">{t("Đăng nhập", "Sign In")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuthModal && onOpenAuthModal("register")}
                 className="royal-btn whitespace-nowrap !tracking-[0.08em] sm:!tracking-[0.08em] !px-2.5 sm:!px-4 !py-2 !text-[11px] sm:!text-xs"
-                title="Đăng ký thành viên Cửu Nhị"
+                title={t("Đăng ký thành viên Cửu Nhị", "Create a Cuu Nhi account")}
               >
                 <Crown className="w-3.5 h-3.5 hidden sm:block" />
-                <span>Đăng ký</span>
+                <span>{t("Đăng ký", "Sign Up")}</span>
               </button>
             </div>
           )}
@@ -626,8 +663,8 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <div className="px-5 pt-5 pb-4 flex items-start justify-between">
                 <div>
-                  <div className="royal-eyebrow !tracking-[0.3em] before:!hidden">Hệ thống Cửu Nhị</div>
-                  <div className="font-display text-lg text-ivory-100 mt-1">玖貳學術 · Các phân hệ</div>
+                  <div className="royal-eyebrow !tracking-[0.3em] before:!hidden">{t("Hệ thống Cửu Nhị", "Cuu Nhi System")}</div>
+                  <div className="font-display text-lg text-ivory-100 mt-1">{t("玖貳學術 · Các phân hệ", "玖貳學術 · Modules")}</div>
                 </div>
                 <button
                   type="button"
@@ -794,7 +831,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="mx-5 royal-rule text-[8px]">◆</div>
               <div className="px-5 py-4 space-y-2.5">
                 <div className="text-[10px] font-sans uppercase tracking-[0.28em] text-gold-600">
-                  Tiện ích tĩnh tâm
+                  {t("Tiện ích tĩnh tâm", "Daily Mindfulness")}
                 </div>
                 {onOpenDailyHexagram && (
                   <button
@@ -804,15 +841,15 @@ export const Header: React.FC<HeaderProps> = ({
                       onOpenDailyHexagram();
                     }}
                     className="w-full flex items-center gap-3 p-2.5 border border-gold-700/40 hover:border-gold-500/70 transition-colors group cursor-pointer text-left"
-                    title="Xem Quẻ Ngày Kinh Dịch ngẫu nhiên mỗi ngày theo lịch dương kèm lời bình ngắn gọn"
+                    title={t("Xem Quẻ Ngày Kinh Dịch ngẫu nhiên mỗi ngày theo lịch dương kèm lời bình ngắn gọn", "View today's Daily I Ching Hexagram & guidance")}
                   >
                     <Sun className="w-4 h-4 text-gold-500 shrink-0 group-hover:rotate-45 transition-transform" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-display text-base text-ivory-100 leading-tight">
-                        Quẻ Ngày Kinh Dịch <span className="text-[11px] text-ivory-500 font-serif">今日一卦</span>
+                        {t("Quẻ Ngày Kinh Dịch", "Daily Hexagram")} <span className="text-[11px] text-ivory-500 font-serif">今日一卦</span>
                       </span>
                       <span className="block text-[11px] text-ivory-500 truncate">
-                        Bốc quẻ nhật khóa & lời khuyên cát hung
+                        {t("Bốc quẻ nhật khóa & lời khuyên cát hung", "Draw today's hexagram & practical counsel")}
                       </span>
                     </span>
                   </button>

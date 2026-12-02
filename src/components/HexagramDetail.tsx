@@ -66,6 +66,9 @@ import { formatKhongMinhPromptForAI } from "../utils/khongMinhKinhDichFormatter"
 import { NguCheTinhTuySection } from "./NguCheTinhTuySection";
 import { IChingChatbot } from "./IChingChatbot";
 import Markdown from "react-markdown";
+import { useLanguage } from "../i18n/LanguageContext";
+import { CATEGORIES_EN } from "../i18n/translations";
+import { localizeHexagram } from "../data/hexagramsEn";
 
 interface HexagramDetailProps {
   question: string;
@@ -152,6 +155,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
   onToggleDefaultCardFaceOpen,
   onShowToast,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   const [internalCompanionCards, setInternalCompanionCards] = useState<Record<string, Hexagram | Hexagram[]>>({});
   const companionCards = externalCompanionCards || internalCompanionCards;
 
@@ -202,6 +206,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
           choiceCLabel,
           isCard2Reversed,
           customPositions,
+          lang,
         }),
       });
       if (res.ok) {
@@ -212,7 +217,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
         onSaveToHistory(userNote, text);
       }
     } catch (err) {
-      console.error("Lỗi gọi AI luận giải:", err);
+      console.error("Error requesting interpretation:", err);
     } finally {
       setIsAiLoading(false);
     }
@@ -232,7 +237,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
     if (!cleanText) return;
     window.speechSynthesis.cancel();
     const utt = new SpeechSynthesisUtterance(cleanText);
-    utt.lang = "vi-VN";
+    utt.lang = isEn ? "en-US" : "vi-VN";
     utt.rate = 0.95;
     utt.onend = () => setIsSpeakingAi(false);
     utt.onerror = () => setIsSpeakingAi(false);
@@ -838,19 +843,35 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
         `- Lựa chọn B [${choiceBLabel || "Lựa chọn B"}]: Quẻ #${transformedHexagram.number} ${transformedHexagram.name}\n\n`;
     }
 
-    const text = `【BỐC BÀI KINH DỊCH】\n` +
-      `Câu hỏi: ${question || "Không có"}\n` +
-      `Lĩnh vực: ${category}\n` +
-      spreadInfo +
-      `Quẻ Chủ: Quẻ số ${primaryHexagram.number} - ${primaryHexagram.name} (${primaryHexagram.vietnameseName})\n` +
-      (changingLines.length > 0 && (!transformedHexagram || primaryHexagram.number !== transformedHexagram.number)
-        ? `Hào Động: ${changingLines.map(l => `Hào ${l}`).join(", ")}\n`
-        : "") +
-      (transformedHexagram ? `Quẻ Biến: Quẻ số ${transformedHexagram.number} - ${transformedHexagram.name} (${transformedHexagram.vietnameseName})\n` : "") +
-      `\nThoán từ: ${primaryHexagram.judgment}\n` +
-      `Đại tượng: ${primaryHexagram.image}\n` +
-      `\nLời khuyên: ${primaryHexagram.advice}\n` +
-      (initialAiText ? `\n【Luận giải】:\n${initialAiText}` : "");
+    const locPrim = localizeHexagram(primaryHexagram, lang);
+    const locTrans = transformedHexagram ? localizeHexagram(transformedHexagram, lang) : undefined;
+    const text = isEn
+      ? `【I CHING TAROT READING · CUU NHI】\n` +
+        `Question: ${question || "General Outlook"}\n` +
+        `Category: ${CATEGORIES_EN[category] || category}\n` +
+        spreadInfo +
+        `Primary Hexagram: #${locPrim.number} - ${locPrim.name} (${locPrim.hanzi} · ${locPrim.vietnameseName})\n` +
+        (changingLines.length > 0 && (!locTrans || locPrim.number !== locTrans.number)
+          ? `Moving Lines: ${changingLines.map((l) => `Line ${l}`).join(", ")}\n`
+          : "") +
+        (locTrans ? `Transformed Hexagram: #${locTrans.number} - ${locTrans.name} (${locTrans.hanzi} · ${locTrans.vietnameseName})\n` : "") +
+        `\nJudgment: ${locPrim.judgment}\n` +
+        `Great Image: ${locPrim.image}\n` +
+        `\nCounsel: ${locPrim.advice}\n` +
+        (initialAiText ? `\n【Little Dragon Cuu Nhi Interpretation】:\n${initialAiText}` : "")
+      : `【BỐC BÀI KINH DỊCH】\n` +
+        `Câu hỏi: ${question || "Không có"}\n` +
+        `Lĩnh vực: ${category}\n` +
+        spreadInfo +
+        `Quẻ Chủ: Quẻ số ${primaryHexagram.number} - ${primaryHexagram.name} (${primaryHexagram.vietnameseName})\n` +
+        (changingLines.length > 0 && (!transformedHexagram || primaryHexagram.number !== transformedHexagram.number)
+          ? `Hào Động: ${changingLines.map(l => `Hào ${l}`).join(", ")}\n`
+          : "") +
+        (transformedHexagram ? `Quẻ Biến: Quẻ số ${transformedHexagram.number} - ${transformedHexagram.name} (${transformedHexagram.vietnameseName})\n` : "") +
+        `\nThoán từ: ${primaryHexagram.judgment}\n` +
+        `Đại tượng: ${primaryHexagram.image}\n` +
+        `\nLời khuyên: ${primaryHexagram.advice}\n` +
+        (initialAiText ? `\n【Luận giải】:\n${initialAiText}` : "");
 
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -869,22 +890,22 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
         <div className="flex flex-col lg:flex-row items-start lg:items-end justify-between border-b border-gold-800 pb-6 mb-6 gap-5">
           <div className="min-w-0">
             <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap text-[11px] uppercase tracking-[0.22em] text-gold-500">
-              <span className="font-medium">Tâm niệm thỉnh vấn</span>
+              <span className="font-medium">{t("Tâm niệm thỉnh vấn", "Sacred Inquiry")}</span>
               <span className="h-px w-6 bg-gold-700" />
               <span className="normal-case tracking-[0.08em] font-serif text-[12.5px] text-gold-300 border border-gold-700 rounded-sm px-2 py-0.5">
-                {category}
+                {isEn ? CATEGORIES_EN[category] || category : category}
               </span>
               {deckCount && deckCount > 1 && (
                 <span className="normal-case tracking-normal font-serif text-[12px] text-ivory-300 border border-gold-800 rounded-sm px-2 py-0.5 flex items-center gap-1">
-                  <span>{deckCount} Bộ Bài</span>
+                  <span>{deckCount} {t("Bộ Bài", "Decks")}</span>
                   <span className="text-ivory-500 font-normal">
-                    ({multiDeckMode === "combined" ? `Trộn chung ${deckCount * 64} lá` : "Bốc riêng từng bộ"})
+                    ({multiDeckMode === "combined" ? t(`Trộn chung ${deckCount * 64} lá`, `Combined ${deckCount * 64} cards`) : t("Bốc riêng từng bộ", "Separate decks")})
                   </span>
                 </span>
               )}
             </div>
             <h2 className="royal-title italic mt-3 text-2xl sm:text-3xl">
-              “{question || "Xem tổng quan thời vận và định hướng hành sự"}”
+              “{question || t("Xem tổng quan thời vận và định hướng hành sự", "General outlook and guidance for action")}”
             </h2>
           </div>
 
@@ -893,7 +914,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               onClick={handleCaptureCards}
               disabled={isCapturing}
               className="royal-btn-ghost !px-3.5 !py-2 !text-[11px]"
-              title="Chụp ảnh toàn bộ các lá bài đã bốc thành tệp hình PNG"
+              title={t("Chụp ảnh toàn bộ các lá bài đã bốc thành tệp hình PNG", "Capture all drawn cards as a PNG image")}
             >
               {isCapturing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-gold-500" />
@@ -902,16 +923,20 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               ) : (
                 <Camera className="w-3.5 h-3.5 text-gold-500" />
               )}
-              {isCapturing ? "Đang chụp..." : capturedSuccess ? "Đã lưu ảnh!" : "Chụp Toàn Bộ Lá Bài"}
+              {isCapturing
+                ? t("Đang chụp...", "Capturing...")
+                : capturedSuccess
+                ? t("Đã lưu ảnh!", "Saved!")
+                : t("Chụp Toàn Bộ Lá Bài", "Capture Spread PNG")}
             </button>
             {exportedCardsUrl && (
               <button
                 onClick={() => setShowExportModal(true)}
                 className="royal-btn-ghost !px-3.5 !py-2 !text-[11px]"
-                title="Mở lại ảnh đã xuất để phóng to/thu nhỏ lá bài"
+                title={t("Mở lại ảnh đã xuất để phóng to/thu nhỏ lá bài", "Re-open exported image to zoom")}
               >
                 <ZoomIn className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Phóng to ảnh xuất</span>
+                <span className="hidden sm:inline">{t("Phóng to ảnh xuất", "Zoom Export")}</span>
               </button>
             )}
             <button
@@ -919,14 +944,14 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               className="royal-btn-ghost !px-3.5 !py-2 !text-[11px]"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? "Đã chép" : "Sao chép"}
+              {copied ? t("Đã chép", "Copied") : t("Sao chép", "Copy")}
             </button>
             <button
               onClick={handleSave}
               className="royal-btn !px-4 !py-2 !text-[11px]"
             >
               <Bookmark className="w-3.5 h-3.5" />
-              {isSaved ? "Đã Lưu!" : "Lưu Quẻ"}
+              {isSaved ? t("Đã Lưu!", "Saved!") : t("Lưu Quẻ", "Save Reading")}
             </button>
           </div>
         </div>
@@ -2569,6 +2594,8 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               : 0;
           const activeReadingHexagram: Hexagram =
             selectableCards.find((s) => s.idx === activeCardIndex)?.card || primaryHexagram;
+          const locActiveHex = localizeHexagram(activeReadingHexagram, lang);
+          const locTransformedHex = transformedHexagram ? localizeHexagram(transformedHexagram, lang) : undefined;
 
           return (
             <div id="thuyet-minh-section" className="space-y-6 pt-5 border-t border-gold-800">
@@ -2578,9 +2605,9 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rotate-45 bg-gold-500" />
                     <h3 className="font-display font-semibold text-ivory-100 text-base sm:text-lg tracking-wide flex items-center gap-2">
-                      <span>1. HƯỚNG DẪN HÀO ĐỘNG</span>
+                      <span>{t("1. HƯỚNG DẪN HÀO ĐỘNG", "1. MOVING LINES GUIDE")}</span>
                       <span className="text-[11px] font-mono text-amber-400 bg-lacquer-700 px-2 py-0.5 rounded border border-gold-800">
-                        Quy tắc Chu Hy • Thái Phát
+                        {t("Quy tắc Chu Hy • Thái Phát", "Zhu Xi Classical Rules")}
                       </span>
                     </h3>
                   </div>
@@ -2600,9 +2627,9 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rotate-45 bg-gold-500" />
                     <h3 className="font-display font-semibold text-ivory-100 text-base sm:text-lg tracking-wide flex items-center gap-2 flex-wrap">
-                      <span>PHẦN LUẬN GIẢI KINH DỊCH CHUYÊN SÂU (TOÀN QUẺ & 6 HÀO)</span>
+                      <span>{t("PHẦN LUẬN GIẢI KINH DỊCH CHUYÊN SÂU (TOÀN QUẺ & 6 HÀO)", "DEEP I CHING INTERPRETATION (HEXAGRAM & 6 LINES)")}</span>
                       <span className="text-[11px] font-mono text-gold-500 bg-lacquer-700 px-2 py-0.5 rounded border border-gold-800">
-                        Đang soi: Quẻ #{activeReadingHexagram.number} {activeReadingHexagram.name} ({activeReadingHexagram.vietnameseName})
+                        {t("Đang soi: Quẻ", "Viewing: Hexagram")} #{locActiveHex.number} {locActiveHex.name} ({locActiveHex.hanzi})
                       </span>
                     </h3>
                   </div>
@@ -2619,7 +2646,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                       }`}
                     >
                       <BookOpen className="w-3.5 h-3.5" />
-                      <span>Toàn Quẻ & 6 Hào</span>
+                      <span>{t("Toàn Quẻ & 6 Hào", "Hexagram & 6 Lines")}</span>
                     </button>
 
                     <button
@@ -2630,12 +2657,12 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                           ? "bg-amber-500/25 text-amber-200 border border-amber-400 font-bold shadow-[0_0_12px_rgba(245,158,11,0.3)]"
                           : "text-amber-400 bg-lacquer-800/90 border border-amber-900/80 hover:text-amber-200 hover:border-amber-500/60"
                       }`}
-                      title="Luận giải toàn diện trận pháp cùng Tiểu Long Cửu Nhị"
+                      title={t("Luận giải toàn diện trận pháp cùng Tiểu Long Cửu Nhị", "Comprehensive spread reading with Little Dragon Cuu Nhi")}
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                      <span>Luận Giải Tiểu Long Cửu Nhị</span>
+                      <span>{t("Luận Giải Tiểu Long Cửu Nhị", "Little Dragon Interpretation")}</span>
                       <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-700/60 font-semibold">
-                        Cửu Nhị
+                        {t("Cửu Nhị", "Cuu Nhi")}
                       </span>
                     </button>
 
@@ -2647,10 +2674,10 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                           ? "bg-gold-500/15 text-gold-200 border border-gold-500"
                           : "text-gold-300 bg-lacquer-700 border border-gold-800 hover:text-gold-200"
                       }`}
-                      title="Biểu đồ phân bố ngũ hành của các hào bằng recharts"
+                      title={t("Biểu đồ phân bố ngũ hành của các hào", "Five Elements distribution chart across the six lines")}
                     >
                       <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Đồ Thị Ngũ Hành</span>
+                      <span>{t("Đồ Thị Ngũ Hành", "Five Elements")}</span>
                     </button>
 
                     <button
@@ -2663,7 +2690,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                       }`}
                     >
                       <Compass className="w-3.5 h-3.5" />
-                      <span>Tượng Truyện</span>
+                      <span>{t("Tượng Truyện", "Image Commentary")}</span>
                     </button>
 
                     <button
@@ -2674,10 +2701,10 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                           ? "bg-gold-500/15 text-gold-200 border border-gold-500"
                           : "text-ivory-500 hover:text-gold-200 border border-transparent"
                       }`}
-                      title="Khổng Minh Thần Quẻ (384 quẻ ứng 384 hào)"
+                      title={t("Khổng Minh Thần Quẻ (384 quẻ ứng 384 hào)", "Zhuge Liang 384 Sacred Oracles")}
                     >
                       <Scroll className="w-3.5 h-3.5" />
-                      <span>Khổng Minh Thần Quẻ</span>
+                      <span>{t("Khổng Minh Thần Quẻ", "Zhuge Liang Oracle")}</span>
                     </button>
                   </div>
                 </div>
@@ -2686,10 +2713,11 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                 {selectableCards.length > 1 && (
                   <div className="p-3 rounded-xl bg-[#FAF6EE] border border-[#C4963E]/60 flex flex-wrap items-center gap-2 shadow-sm">
                     <span className="text-[11px] font-serif font-bold text-[#7A1C18] uppercase tracking-wider mr-1">
-                      ✦ Chọn lá bài để xem Toàn Quẻ & 6 Hào:
+                      ✦ {t("Chọn lá bài để xem Toàn Quẻ & 6 Hào:", "Select card to inspect Hexagram & 6 Lines:")}
                     </span>
                     {selectableCards.map((item) => {
                       const isActive = activeCardIndex === item.idx;
+                      const locItem = localizeHexagram(item.card, lang);
                       return (
                         <button
                           key={item.idx}
@@ -2701,7 +2729,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                               : "bg-[#FFFDF8] text-[#3A2E21] border-[#C4963E]/45 hover:border-[#9A1F1A]/60"
                           }`}
                         >
-                          {item.label}
+                          {isEn ? `Card ${item.idx + 1}: #${locItem.number} ${locItem.name}` : item.label}
                         </button>
                       );
                     })}
@@ -2710,19 +2738,19 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                       onClick={() =>
                         setInspectingTwoSidedCard({
                           card: activeReadingHexagram,
-                          positionTitle: `Lá ${activeCardIndex + 1} • Quẻ #${activeReadingHexagram.number}`,
+                          positionTitle: `${t("Lá", "Card")} ${activeCardIndex + 1} • ${t("Quẻ", "Hex")} #${locActiveHex.number}`,
                           isReversed: activeReadingHexagram.isReversed ?? false,
                         })
                       }
                       className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16120D] text-[#F3E5AB] border border-[#C4963E] text-xs font-serif font-bold hover:brightness-110 transition-all cursor-pointer"
                     >
                       <ZoomIn className="w-3.5 h-3.5 text-[#E2C275]" />
-                      <span>Soi 2 Mặt Lá Đang Chọn</span>
+                      <span>{t("Soi 2 Mặt Lá Đang Chọn", "Inspect Both Sides")}</span>
                     </button>
                   </div>
                 )}
 
-                {/* TAB AI: LUẬN GIẢI CHUYÊN SÂU BẰNG DEEPSEEK AI */}
+                {/* TAB LUẬN GIẢI TIỂU LONG CỬU NHỊ */}
                 {detailActiveTab === "ai" && (
                   <div className="space-y-6">
                     {/* Header Banner */}
@@ -2732,14 +2760,22 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                           <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rotate-45 bg-amber-400 animate-pulse" />
                             <h4 className="font-serif font-bold text-amber-200 text-base sm:text-lg flex items-center gap-2 flex-wrap">
-                              <span>Tiểu Long Cửu Nhị · Luận Giải Sâu Sắc Theo Sách Thuyết Minh</span>
+                              <span>
+                                {t(
+                                  "Tiểu Long Cửu Nhị · Luận Giải Sâu Sắc Theo Sách Thuyết Minh",
+                                  "Little Dragon Cuu Nhi · Deep Reading from the Companion Guidebook"
+                                )}
+                              </span>
                               <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-700/60 font-semibold">
-                                Cửu Nhị Dịch Học
+                                {t("Cửu Nhị Dịch Học", "Cuu Nhi I Ching")}
                               </span>
                             </h4>
                           </div>
                           <p className="text-xs text-ivory-300 max-w-2xl">
-                            Quán triệt 100% nghĩa ý Sách Thuyết Minh đi kèm bộ bài: Dòng chữ đỏ, Thơ tượng, Đại tượng, Vận thế và Tình cảm. Bỏ hoàn toàn cát hung mê tín và định kiến cố định.
+                            {t(
+                              "Quán triệt 100% nghĩa ý Sách Thuyết Minh đi kèm bộ bài: Dòng chữ đỏ, Thơ tượng, Đại tượng, Vận thế và Tình cảm. Bỏ hoàn toàn cát hung mê tín và định kiến cố định.",
+                              "Rooted faithfully in The 64-Hexagram Companion Guidebook: core insights, symbolic imagery, fortune timing, and relationships — free of superstition."
+                            )}
                           </p>
                         </div>
 
@@ -2754,10 +2790,10 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                                     ? "bg-amber-600 text-white border-amber-400"
                                     : "bg-lacquer-800 text-amber-300 border-amber-800 hover:border-amber-500"
                                 }`}
-                                title={isSpeakingAi ? "Dừng đọc" : "Đọc bài luận giải AI bằng giọng nói"}
+                                title={isSpeakingAi ? t("Dừng đọc", "Stop speaking") : t("Nghe bài luận giải bằng giọng nói", "Listen to the interpretation")}
                               >
                                 {isSpeakingAi ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                                <span>{isSpeakingAi ? "Dừng đọc" : "Đọc bài luận"}</span>
+                                <span>{isSpeakingAi ? t("Dừng đọc", "Stop") : t("Đọc bài luận", "Listen")}</span>
                               </button>
 
                               <button
@@ -2770,10 +2806,10 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                                   }
                                 }}
                                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-serif font-bold bg-lacquer-800 text-gold-300 border border-gold-800 hover:border-gold-500 transition-all cursor-pointer"
-                                title="Sao chép toàn bộ bài luận giải AI"
+                                title={t("Sao chép toàn bộ bài luận giải", "Copy full interpretation")}
                               >
                                 {copiedAiInterp ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                                <span>{copiedAiInterp ? "Đã chép" : "Sao chép"}</span>
+                                <span>{copiedAiInterp ? t("Đã chép", "Copied") : t("Sao chép", "Copy")}</span>
                               </button>
                             </>
                           )}
@@ -2789,37 +2825,49 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                             ) : (
                               <Sparkles className="w-3.5 h-3.5 text-lacquer-950 animate-pulse" />
                             )}
-                            <span>{isAiLoading ? "Đang luận giải..." : aiInterpretationText ? "Luận giải lại" : "Khai Mở Luận Giải AI"}</span>
+                            <span>
+                              {isAiLoading
+                                ? t("Đang luận giải...", "Interpreting...")
+                                : aiInterpretationText
+                                ? t("Luận giải lại", "Re-interpret")
+                                : t("Khai Mở Luận Giải Cùng Tiểu Long", "Open Little Dragon Reading")}
+                            </span>
                           </button>
                         </div>
                       </div>
                     </div>
 
-                    {/* AI Loading State */}
+                    {/* Loading State */}
                     {isAiLoading && (
                       <div className="bg-[#1C150F] border border-amber-500/30 rounded-sm p-8 text-center space-y-4">
                         <div className="w-12 h-12 rounded-full border-2 border-amber-400 border-t-transparent animate-spin mx-auto" />
                         <div className="space-y-1">
                           <h4 className="font-serif font-bold text-amber-300 text-sm sm:text-base">
-                            Tiểu Long Cửu Nhị đang tĩnh tâm chiêm nghiệm trận pháp...
+                            {t(
+                              "Tiểu Long Cửu Nhị đang tĩnh tâm chiêm nghiệm trận pháp...",
+                              "Little Dragon Cuu Nhi is contemplating your spread..."
+                            )}
                           </h4>
                           <p className="text-xs text-ivory-400 max-w-md mx-auto">
-                            Đang đối chiếu Dòng Chữ Đỏ, Thơ Tượng, Vận Thế và Tình Cảm theo đúng cuốn Sách Thuyết Minh cho từng lá bài trong quẻ của bạn.
+                            {t(
+                              "Đang đối chiếu Dòng Chữ Đỏ, Thơ Tượng, Vận Thế và Tình Cảm theo đúng cuốn Sách Thuyết Minh cho từng lá bài trong quẻ của bạn.",
+                              "Cross-referencing The 64-Hexagram Companion Guidebook across every card, moving line, and position in your reading."
+                            )}
                           </p>
                         </div>
                       </div>
                     )}
 
-                    {/* AI Interpretation Result */}
+                    {/* Interpretation Result */}
                     {!isAiLoading && aiInterpretationText && (
                       <div className="bg-[#18130E] border border-gold-800/80 rounded-sm p-5 sm:p-6 space-y-4 shadow-inner">
                         <div className="flex items-center justify-between border-b border-gold-800/60 pb-3">
                           <span className="text-xs font-serif font-bold text-amber-400 flex items-center gap-2">
                             <Bot className="w-4 h-4 text-emerald-400" />
-                            <span>BÀI LUẬN GIẢI TOÀN TRẬN PHÁP (TIỂU LONG CỬU NHỊ)</span>
+                            <span>{t("BÀI LUẬN GIẢI TOÀN TRẬN PHÁP (TIỂU LONG CỬU NHỊ)", "COMPLETE SPREAD INTERPRETATION (LITTLE DRAGON CUU NHI)")}</span>
                           </span>
                           <span className="text-[10px] font-mono text-ivory-500">
-                            Thần Dịch Diệu Toán · Sách Thuyết Minh
+                            {t("Thần Dịch Diệu Toán · Sách Thuyết Minh", "Classical Wisdom · Companion Guidebook")}
                           </span>
                         </div>
 
@@ -2829,15 +2877,18 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                       </div>
                     )}
 
-                    {/* If no AI text yet, show prompt banner */}
+                    {/* If no interpretation text yet, show prompt banner */}
                     {!isAiLoading && !aiInterpretationText && (
                       <div className="bg-[#19130D] border border-dashed border-amber-800/60 rounded-sm p-8 text-center space-y-3">
                         <Sparkles className="w-8 h-8 text-amber-400 mx-auto animate-bounce" />
                         <h4 className="font-serif font-bold text-amber-200 text-base">
-                          Chưa có bài luận giải AI cho trải bài này
+                          {t("Chưa có bài luận giải cho trải bài này", "No Reading Generated Yet for This Spread")}
                         </h4>
                         <p className="text-xs text-ivory-400 max-w-md mx-auto">
-                          Nhấn nút bên dưới để Tiểu Long Cửu Nhị tổng hợp ý nghĩa toàn trận pháp, liên kết các lá bài và đưa ra lời khuyên hành sự đắc sách.
+                          {t(
+                            "Nhấn nút bên dưới để Tiểu Long Cửu Nhị tổng hợp ý nghĩa toàn trận pháp, liên kết các lá bài và đưa ra lời khuyên hành sự đắc sách.",
+                            "Click below to invite Little Dragon Cuu Nhi to weave all drawn hexagrams together and offer actionable, balanced guidance."
+                          )}
                         </p>
                         <button
                           type="button"
@@ -2845,7 +2896,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-lacquer-950 font-serif font-bold text-xs border border-amber-400 shadow-lg cursor-pointer active:scale-95 transition-all"
                         >
                           <Sparkles className="w-4 h-4" />
-                          <span>Khai Mở Luận Giải Cùng Tiểu Long Cửu Nhị</span>
+                          <span>{t("Khai Mở Luận Giải Cùng Tiểu Long Cửu Nhị", "Open Reading with Little Dragon Cuu Nhi")}</span>
                         </button>
                       </div>
                     )}
@@ -2858,11 +2909,11 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                     <div className="flex items-center gap-2">
                       <Bot className="w-4 h-4 text-amber-400" />
                       <h4 className="font-serif font-bold text-amber-200 text-sm uppercase tracking-wide">
-                        🐉 Đàm Đạo & Vấn Đáp Trực Tiếp Cùng Tiểu Long Cửu Nhị
+                        🐉 {t("Đàm Đạo & Vấn Đáp Trực Tiếp Cùng Tiểu Long Cửu Nhị", "Dialogue & Q&A with Little Dragon Cuu Nhi")}
                       </h4>
                     </div>
                     <span className="text-[11px] font-serif text-amber-300/80">
-                      Hỏi đáp trực tiếp theo Sách Thuyết Minh 64 Quẻ
+                      {t("Hỏi đáp trực tiếp theo Sách Thuyết Minh 64 Quẻ", "Grounded in The 64-Hexagram Companion Guidebook")}
                     </span>
                   </div>
                   <IChingChatbot
@@ -2893,23 +2944,23 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                         onClick={() =>
                           setInspectingTwoSidedCard({
                             card: activeReadingHexagram,
-                            positionTitle: `Quẻ #${activeReadingHexagram.number} ${activeReadingHexagram.name}`,
+                            positionTitle: `${t("Quẻ", "Hexagram")} #${locActiveHex.number} ${locActiveHex.name}`,
                             isReversed: activeReadingHexagram.isReversed ?? false,
                           })
                         }
                         className="flex items-center gap-1.5 px-3 py-1 rounded-sm text-xs font-serif font-bold bg-[#9A1F1A] hover:bg-[#7A1C18] text-[#FFFDF8] border border-[#C4963E] transition-all cursor-pointer shadow active:scale-95"
                       >
                         <ZoomIn className="w-3.5 h-3.5 text-[#E2C275]" />
-                        <span>Soi 2 Mặt Lá Bài (Quẻ Tượng & Thoán Từ)</span>
+                        <span>{t("Soi 2 Mặt Lá Bài (Quẻ Tượng & Thoán Từ)", "Inspect Both Card Sides")}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onNavigateToManual?.(activeReadingHexagram.number)}
                         className="flex items-center gap-1.5 px-3 py-1 rounded-sm text-xs font-serif font-bold bg-lacquer-700 hover:bg-gold-500 text-gold-300 hover:text-lacquer-900 border border-gold-800 transition-all cursor-pointer shadow active:scale-95"
-                        title="Mở toàn văn Thuyết Minh (gồm Đại Tượng Truyện & Tiểu Tượng Truyện)"
+                        title={t("Mở toàn văn Thuyết Minh (gồm Đại Tượng Truyện & Tiểu Tượng Truyện)", "Open full commentary in the 64-Hexagram Guidebook")}
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>Xem Toàn Văn Thuyết Minh 64 Quẻ</span>
+                        <span>{t("Xem Toàn Văn Thuyết Minh 64 Quẻ", "Open Full 64-Hexagram Guidebook")}</span>
                       </button>
                     </div>
 
@@ -2918,59 +2969,59 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                       <div className="bg-lacquer-800 border border-gold-800 rounded-sm p-3.5 space-y-2">
                         <div className="flex items-center justify-between border-b border-gold-800 pb-1.5">
                           <span className="text-xs font-serif font-bold text-gold-500">
-                            QUẺ #{activeReadingHexagram.number}: {activeReadingHexagram.name} ({activeReadingHexagram.vietnameseName})
+                            {t("QUẺ", "HEXAGRAM")} #{locActiveHex.number}: {locActiveHex.name} ({locActiveHex.hanzi})
                           </span>
                           <span className="text-[10px] font-mono text-ivory-500">
-                            {activeReadingHexagram.upperTrigram} / {activeReadingHexagram.lowerTrigram} • {activeReadingHexagram.element}
+                            {locActiveHex.upperTrigram} / {locActiveHex.lowerTrigram} • {locActiveHex.element}
                           </span>
                         </div>
-                        {activeReadingHexagram.overview && (
+                        {locActiveHex.overview && (
                           <p className="text-xs text-ivory-300 leading-relaxed italic">
-                            "{activeReadingHexagram.overview}"
+                            "{locActiveHex.overview}"
                           </p>
                         )}
                         <div className="text-xs text-ivory-300 space-y-1">
                           <div>
-                            <strong className="text-gold-500">Thoán từ:</strong> {activeReadingHexagram.judgment}
+                            <strong className="text-gold-500">{t("Thoán từ:", "Judgment:")}</strong> {locActiveHex.judgment}
                           </div>
                           <div>
-                            <strong className="text-gold-500">Đại tượng:</strong> {activeReadingHexagram.image}
+                            <strong className="text-gold-500">{t("Đại tượng:", "Great Image:")}</strong> {locActiveHex.image}
                           </div>
                         </div>
-                        {activeReadingHexagram.advice && (
+                        {locActiveHex.advice && (
                           <div className="text-xs text-gold-300 bg-lacquer-700 p-2.5 rounded-sm border border-gold-800 leading-relaxed">
-                            <strong className="text-gold-500">Lời khuyên:</strong> {activeReadingHexagram.advice}
+                            <strong className="text-gold-500">{t("Lời khuyên:", "Counsel:")}</strong> {locActiveHex.advice}
                           </div>
                         )}
                       </div>
 
                       {/* Quẻ Biến (nếu có) hoặc Đạo xử thế */}
-                      {transformedHexagram && activeReadingHexagram.number === primaryHexagram.number ? (
+                      {locTransformedHex && activeReadingHexagram.number === primaryHexagram.number ? (
                         <div className="bg-lacquer-800 border border-[#4D2E1F] rounded-sm p-3.5 space-y-2">
                           <div className="flex items-center justify-between border-b border-gold-800 pb-1.5">
                             <span className="text-xs font-serif font-bold text-[#E28355]">
-                              QUẺ BIẾN #{transformedHexagram.number}: {transformedHexagram.name} ({transformedHexagram.vietnameseName})
+                              {t("QUẺ BIẾN", "TRANSFORMED HEXAGRAM")} #{locTransformedHex.number}: {locTransformedHex.name} ({locTransformedHex.hanzi})
                             </span>
                             <span className="text-[10px] font-mono text-ivory-500">
-                              {transformedHexagram.upperTrigram} / {transformedHexagram.lowerTrigram} • {transformedHexagram.element}
+                              {locTransformedHex.upperTrigram} / {locTransformedHex.lowerTrigram} • {locTransformedHex.element}
                             </span>
                           </div>
-                          {transformedHexagram.overview && (
+                          {locTransformedHex.overview && (
                             <p className="text-xs text-ivory-300 leading-relaxed italic">
-                              "{transformedHexagram.overview}"
+                              "{locTransformedHex.overview}"
                             </p>
                           )}
                           <div className="text-xs text-ivory-300 space-y-1">
                             <div>
-                              <strong className="text-[#E28355]">Thoán từ:</strong> {transformedHexagram.judgment}
+                              <strong className="text-[#E28355]">{t("Thoán từ:", "Judgment:")}</strong> {locTransformedHex.judgment}
                             </div>
                             <div>
-                              <strong className="text-[#E28355]">Đại tượng:</strong> {transformedHexagram.image}
+                              <strong className="text-[#E28355]">{t("Đại tượng:", "Great Image:")}</strong> {locTransformedHex.image}
                             </div>
                           </div>
-                          {transformedHexagram.advice && (
+                          {locTransformedHex.advice && (
                             <div className="text-xs text-gold-300 bg-[#2A1C15] p-2.5 rounded-sm border border-[#4E2F20] leading-relaxed">
-                              <strong className="text-[#E28355]">Lời khuyên:</strong> {transformedHexagram.advice}
+                              <strong className="text-[#E28355]">{t("Lời khuyên:", "Counsel:")}</strong> {locTransformedHex.advice}
                             </div>
                           )}
                         </div>
@@ -2978,10 +3029,13 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                         <div className="bg-lacquer-800 border border-gold-800 rounded-sm p-3.5 space-y-2 flex flex-col justify-between">
                           <div>
                             <div className="text-xs font-serif font-bold text-gold-500 border-b border-gold-800 pb-1.5 mb-2">
-                              ĐẠO XỬ THẾ CỦA BẬC QUÂN TỬ
+                              {t("ĐẠO XỬ THẾ CỦA BẬC QUÂN TỬ", "THE WAY OF THE NOBLE SAGE")}
                             </div>
                             <p className="text-xs text-ivory-300 leading-relaxed">
-                              Kinh Dịch lấy đức cương kiện, trung chính làm gốc. Khi gặp quẻ này, nên thuận theo thời vận, giữ tâm bình thản, tiến thoái có chừng mực để chuyển họa thành phúc, hanh thông đại cát.
+                              {t(
+                                "Kinh Dịch lấy đức cương kiện, trung chính làm gốc. Khi gặp quẻ này, nên thuận theo thời vận, giữ tâm bình thản, tiến thoái có chừng mực để chuyển họa thành phúc, hanh thông đại cát.",
+                                "The I Ching centers on integrity, timeliness, and inner balance. When encountering this hexagram, move in harmony with the season, remain composed, and discern when to advance or pause."
+                              )}
                             </p>
                           </div>
                           <button
@@ -2990,7 +3044,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                             className="w-full flex items-center justify-center gap-1.5 py-2 rounded-sm bg-lacquer-700 hover:bg-gold-800 text-gold-500 border border-gold-800 text-xs font-serif transition-colors cursor-pointer"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
-                            <span>Đọc Luận Giải Chi Tiết Cả 6 Hào Trong Thuyết Minh</span>
+                            <span>{t("Đọc Luận Giải Chi Tiết Cả 6 Hào Trong Thuyết Minh", "Read All 6 Lines in the Companion Guidebook")}</span>
                           </button>
                         </div>
                       )}
@@ -3133,10 +3187,13 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                 <span className="w-2.5 h-2.5 rounded-full bg-[#34A853]"></span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#EA4335]"></span>
               </span>
-              <span>Đồng Bộ Google Workspace Cho Quẻ Này</span>
+              <span>{t("Đồng Bộ Google Workspace Cho Quẻ Này", "Sync This Reading with Google Workspace")}</span>
             </div>
             <p className="text-[11px] text-ivory-500 mt-0.5">
-              Xuất bài luận giải sang Google Docs, thêm bản ghi vào Google Sheets hoặc gửi thư qua Gmail.
+              {t(
+                "Xuất bài luận giải sang Google Docs, thêm bản ghi vào Google Sheets hoặc gửi thư qua Gmail.",
+                "Export interpretation to Google Docs, log in Google Sheets, or email via Gmail."
+              )}
             </p>
           </div>
 
@@ -3145,7 +3202,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               type="button"
               onClick={() => onOpenWorkspace("docs")}
               className="royal-btn-ghost flex-1 sm:flex-none !px-3.5 !py-2 !text-[11px]"
-              title="Xuất sang Google Docs"
+              title={t("Xuất sang Google Docs", "Export to Google Docs")}
             >
               <FileText className="w-3.5 h-3.5 text-[#4285F4]" />
               <span>Google Docs</span>
@@ -3155,7 +3212,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               type="button"
               onClick={() => onOpenWorkspace("sheets")}
               className="royal-btn-ghost flex-1 sm:flex-none !px-3.5 !py-2 !text-[11px]"
-              title="Ghi vào Google Sheets"
+              title={t("Ghi vào Google Sheets", "Log to Google Sheets")}
             >
               <Table className="w-3.5 h-3.5 text-[#34A853]" />
               <span>Google Sheets</span>
@@ -3165,7 +3222,7 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
               type="button"
               onClick={() => onOpenWorkspace("gmail")}
               className="royal-btn-ghost flex-1 sm:flex-none !px-3.5 !py-2 !text-[11px]"
-              title="Gửi kết quả qua Gmail"
+              title={t("Gửi kết quả qua Gmail", "Send via Gmail")}
             >
               <Mail className="w-3.5 h-3.5 text-[#EA4335]" />
               <span>Gmail</span>
@@ -3177,13 +3234,16 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
       <div className="royal-card p-5 sm:p-6">
         <h4 className="text-[11px] font-medium text-gold-400 uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
           <Bookmark className="w-4 h-4 text-gold-500" />
-          Ghi Chú Cảm Ngộ & Nghiệm Quẻ (Lưu Trữ Lâu Dài)
+          {t("Ghi Chú Cảm Ngộ & Nghiệm Quẻ (Lưu Trữ Lâu Dài)", "Reflection & Verification Notes (Saved Permanently)")}
         </h4>
         <textarea
           rows={3}
           value={userNote}
           onChange={(e) => setUserNote(e.target.value)}
-          placeholder="Ghi chép lại cảm nhận của bạn lúc này hoặc cập nhật kết quả sau khi sự việc diễn ra để nghiệm lý đạo Dịch..."
+          placeholder={t(
+            "Ghi chép lại cảm nhận của bạn lúc này hoặc cập nhật kết quả sau khi sự việc diễn ra để nghiệm lý đạo Dịch...",
+            "Record your intuitive impressions now, or revisit later to reflect on how events unfolded..."
+          )}
           className="w-full bg-lacquer-950 border border-gold-800 focus:border-gold-500 rounded-sm p-3.5 text-sm font-serif text-ivory-100 placeholder:text-ivory-500/70 outline-none resize-none transition-colors"
         />
         <div className="mt-3 flex items-center justify-between">
@@ -3192,14 +3252,14 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
             className="royal-btn-ghost !px-4 !py-2 !text-[11px]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Gieo Quẻ Mới
+            {t("Gieo Quẻ Mới", "New Reading")}
           </button>
           <button
             onClick={handleSave}
             className="royal-btn !px-4 !py-2 !text-[11px]"
           >
             <Bookmark className="w-3.5 h-3.5" />
-            {isSaved ? "Đã Lưu Xong!" : "Lưu Kết Quả & Ghi Chú"}
+            {isSaved ? t("Đã Lưu Xong!", "Saved!") : t("Lưu Kết Quả & Ghi Chú", "Save Reading & Notes")}
           </button>
         </div>
       </div>
@@ -3230,8 +3290,8 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
         imageUrl={exportedCardsUrl}
-        title="Ảnh Các Lá Bài Đã Bốc"
-        filename={`la-bai-que-da-boc-${new Date().toISOString().slice(0, 10)}.png`}
+        title={t("Ảnh Các Lá Bài Đã Bốc", "Drawn Spread Snapshot")}
+        filename={`iching-spread-${new Date().toISOString().slice(0, 10)}.png`}
       />
     </div>
   );

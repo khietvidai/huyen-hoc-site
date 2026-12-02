@@ -17,6 +17,7 @@ import {
   deleteTempSpreadItem,
   clearTodayTempSpreads,
 } from "../services/savedSpreadsService";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface TempSpreadsModalProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
   onOpenSavedSpreadsModal,
   savedSpreadsCount = 0,
 }) => {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -98,13 +100,16 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="font-serif font-bold text-sm sm:text-base text-amber-200 flex items-center gap-2 truncate">
-                <span>Quẻ Tạm Thời Trong Ngày</span>
+                <span>{t("Quẻ Tạm Thời Trong Ngày", "Today's Recent Spreads")}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
-                  {tempSpreads.length} quẻ
+                  {tempSpreads.length} {t("quẻ", tempSpreads.length === 1 ? "draw" : "draws")}
                 </span>
               </h3>
               <p className="text-[11px] text-stone-400 truncate">
-                Tự động lưu trữ các quẻ mới mở hôm nay chưa nhấn lưu • Tự làm mới sau 24:00
+                {t(
+                  "Tự động lưu trữ các quẻ mới mở hôm nay chưa nhấn lưu • Tự làm mới sau 24:00",
+                  "Automatically remembers today's draws • Resets at midnight"
+                )}
               </p>
             </div>
           </div>
@@ -118,10 +123,10 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
                   onOpenSavedSpreadsModal();
                 }}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#221A13] hover:bg-[#2D2218] text-amber-300 text-xs border border-amber-600/30 transition cursor-pointer"
-                title="Chuyển sang xem danh sách quẻ đã lưu chính thức"
+                title={t("Chuyển sang xem danh sách quẻ đã lưu chính thức", "View your saved readings")}
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                <span>Xem Quẻ Đã Lưu ({savedSpreadsCount})</span>
+                <span>{t(`Xem Quẻ Đã Lưu (${savedSpreadsCount})`, `Saved (${savedSpreadsCount})`)}</span>
               </button>
             )}
 
@@ -130,17 +135,17 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
                 type="button"
                 onClick={handleClearAll}
                 className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-[#221712] hover:bg-rose-950/80 text-stone-400 hover:text-rose-200 border border-[#3E2B1E] hover:border-rose-800 text-xs flex items-center gap-1 transition cursor-pointer"
-                title="Xóa tất cả quẻ tạm thời hôm nay"
+                title={t("Xóa tất cả quẻ tạm thời hôm nay", "Clear all recent spreads from today")}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Dọn sạch</span>
+                <span className="hidden sm:inline">{t("Dọn sạch", "Clear All")}</span>
               </button>
             )}
 
             <button
               onClick={onClose}
               className="p-1.5 rounded-lg bg-[#271E17] hover:bg-rose-950/80 text-stone-400 hover:text-rose-200 border border-[#3E3120] transition cursor-pointer"
-              title="Đóng (Esc)"
+              title={t("Đóng (Esc)", "Close (Esc)")}
             >
               <X className="w-4 h-4" />
             </button>
@@ -155,7 +160,7 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm quẻ tạm theo câu hỏi, tên quẻ, dự đoán..."
+              placeholder={t("Tìm kiếm quẻ tạm theo câu hỏi, tên quẻ, dự đoán...", "Search recent spreads by question or hexagram...")}
               className="w-full pl-9 pr-3.5 py-1.5 rounded-xl bg-[#0F0C09] border border-[#3A2B1C] text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400 transition"
             />
           </div>
@@ -164,7 +169,7 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
               onClick={() => setSearchTerm("")}
               className="text-xs text-stone-400 hover:text-stone-200 px-2 py-1 cursor-pointer"
             >
-              Xóa lọc
+              {t("Xóa lọc", "Clear")}
             </button>
           )}
         </div>
