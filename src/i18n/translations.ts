@@ -110,45 +110,166 @@ export const NINE_PALACES_EN: Record<number, { label: string; direction: string;
 };
 
 export const SLOT_POSITION_LABELS_EN: Record<string, string> = {
+  // 1-card Single
+  "Tâm Điểm (Nhất Tiễn Định Tâm)": "Core Focus · Single Arrow",
   "Quẻ Chủ · Tâm Điểm": "Core Hexagram · Focal Point",
+  // 2-card Yin-Yang
+  "1. Thể: Bản Thể (Nội Tại)": "1. Essence · Inner State",
+  "2. Dụng: Ứng Dụng (Ngoại Cảnh)": "2. Application · Outer World",
   "Hiện Tại · Gốc Rễ": "Present · Root Situation",
   "Chuyển Biến · Kết Quả": "Transformation · Direction",
+  // 3-card Three Powers
+  "1. Thiên Thời (Thời Vận)": "1. Heaven's Timing",
+  "2. Địa Lợi (Môi Trường)": "2. Earth's Ground",
+  "3. Nhân Hòa (Con Người)": "3. Human Harmony",
   "Quá Khứ · Nguyên Nhân": "Past · Root Cause",
   "Hiện Tại · Thời Thế": "Present · Turning Point",
   "Tương Lai · Xu Thế": "Future · Trajectory",
+  // 3-card Zhuge Liang Oracle
   "Lá 1 · Thiên Thời": "Card 1 · Heaven's Timing",
   "Lá 2 · Địa Lợi": "Card 2 · Earth's Ground",
   "Lá 3 · Nhân Hòa (Quẻ Khổng Minh)": "Card 3 · Human Harmony (Zhuge Liang Oracle)",
+  "★ 3. Quẻ Khổng Minh": "★ 3. Zhuge Liang Oracle",
+  // 5-card Five Elements
+  "1. Kim (Quyết Đoán)": "1. Metal · Decisiveness",
+  "2. Mộc (Sinh Khí)": "2. Wood · Growth",
+  "3. Thủy (Trí Tuệ)": "3. Water · Wisdom",
+  "4. Hỏa (Nhiệt Huyết)": "4. Fire · Passion",
+  "5. Thổ (Vững Vàng)": "5. Earth · Stability",
   "Nền Tảng Quá Khứ": "Past Foundation",
   "Tình Thế Hiện Tại": "Current Situation",
   "Thử Thách & Trở Ngại": "Challenge & Obstacle",
   "Lời Khuyên & Hướng Đi": "Counsel & Strategy",
   "Kết Quả & Xu Thế": "Outcome & Trend",
+  // 7-card Seven Stars
+  "1. Quá Khứ": "1. Past",
+  "2. Bản Thân Hiện Tại": "2. Present Self",
+  "3. Diễn Biến Tiếp Theo": "3. Next Development",
+  "4. Lá Bài Gợi Ý": "4. Strategic Advice",
+  "5. Kết Quả": "5. Outcome",
+  "6. Môi Trường Bên Ngoài": "6. External Environment",
+  "7. Thiếu Sót Của Bản Thân": "7. Blind Spot",
+  // 9-card Nine Palaces Lo Shu (short badges)
+  "★ Lá 1: Trung Cung (5)": "★ Card 1: Center Palace (5)",
+  "Lá 2: Tây Bắc (Càn 6)": "Card 2: Northwest (Qian 6)",
+  "Lá 3: Chính Tây (Đoài 7)": "Card 3: West (Dui 7)",
+  "Lá 4: Đông Bắc (Cấn 8)": "Card 4: Northeast (Gen 8)",
+  "Lá 5: Chính Nam (Ly 9)": "Card 5: South (Li 9)",
+  "Lá 6: Chính Bắc (Khảm 1)": "Card 6: North (Kan 1)",
+  "Lá 7: Tây Nam (Khôn 2)": "Card 7: Southwest (Kun 2)",
+  "Lá 8: Chính Đông (Chấn 3)": "Card 8: East (Zhen 3)",
+  "Lá 9: Đông Nam (Tốn 4)": "Card 9: Southeast (Xun 4)",
+  // 9-card Nine Palaces Lo Shu (full labels)
+  "Lá 1: Cung 5 • Trung Cung (Ngũ Hoàng Thổ • Bản Thể & Trọng Tâm)": "Card 1: Palace 5 · Center (Core Self & Pivot)",
+  "Lá 2: Cung 6 • Càn Tây Bắc (Lục Bạch Kim • Quý Nhân & Quyền Uy)": "Card 2: Palace 6 · Qian NW (Mentors & Authority)",
+  "Lá 3: Cung 7 • Đoài Chính Tây (Thất Xích Kim • Giao Đạo & Khẩu Tài)": "Card 3: Palace 7 · Dui W (Dialogue & Rewards)",
+  "Lá 4: Cung 8 • Cấn Đông Bắc (Bát Bạch Thổ • Điểm Dừng & Điền Trạch)": "Card 4: Palace 8 · Gen NE (Stillness & Assets)",
+  "Lá 5: Cung 9 • Ly Chính Nam (Cửu Tử Hỏa • Danh Tiếng & Trí Tuệ)": "Card 5: Palace 9 · Li S (Visibility & Clarity)",
+  "Lá 6: Cung 1 • Khảm Chính Bắc (Nhất Bạch Thủy • Chiều Sâu & Tiềm Năng)": "Card 6: Palace 1 · Kan N (Depth & Potential)",
+  "Lá 7: Cung 2 • Khôn Tây Nam (Nhị Hắc Thổ • Hậu Phương & Nhu Thuận)": "Card 7: Palace 2 · Kun SW (Home & Support)",
+  "Lá 8: Cung 3 • Chấn Chính Đông (Tam Bích Mộc • Sức Bật & Đột Phá)": "Card 8: Palace 3 · Zhen E (Breakthrough & Momentum)",
+  "Lá 9: Cung 4 • Tốn Đông Nam (Tứ Lục Mộc • Văn Xương & Hòa Hợp)": "Card 9: Palace 4 · Xun SE (Harmony & Expansion)",
+  // 10-card Ten Stars & 11-card Extended Ten Stars
+  "1. Tình Huống Hiện Tại": "1. Present Situation",
+  "2. Xuôi: Hỗ Trợ / Ngược: Trở Ngại": "2. Upright: Support / Reversed: Obstacle",
+  "2A. Hỗ Trợ / Trở Ngại (Nhánh A)": "2A. Support / Obstacle (Branch A)",
+  "2B. Hỗ Trợ / Trở Ngại (Nhánh B)": "2B. Support / Obstacle (Branch B)",
+  "3. Yếu Tố Bên Ngoài": "3. External Factors",
+  "4. Điều Bạn Không Biết": "4. Hidden Influences",
+  "5. Tình Huống Trước Đây": "5. Past Context",
+  "6. Tương Lai Tiếp Theo": "6. Near Future",
+  "7. Vận Hạn Năm Nay": "7. Year's Cycle",
+  "8. Cách Nhìn Của Người Ngoài": "8. Others' View",
+  "9. Kết Quả Cuối Cùng": "9. Final Outcome",
+  "10. Lá Bài Khuyên Bảo": "10. Guiding Counsel",
+};
+
+const TWELVE_HOUSE_ALIASES_EN: Record<string, string> = {
+  "Bản Mệnh": "Life",
+  "Phụ Mẫu": "Parents",
+  "Phúc Đức": "Spirit",
+  "Điền Trạch": "Property",
+  "Quan Lộc": "Career",
+  "Nô Bộc": "Allies",
+  "Thiên Di": "Travel",
+  "Tật Ách": "Health",
+  "Tài Bạch": "Wealth",
+  "Tử Tức": "Legacy",
+  "Phu Thê": "Spouse",
+  "Huynh Đệ": "Peers",
+};
+
+const EARTHLY_BRANCH_NAMES_EN: Record<string, string> = {
+  "Tý": "Rat (Zi)",
+  "Sửu": "Ox (Chou)",
+  "Dần": "Tiger (Yin)",
+  "Mão": "Rabbit (Mao)",
+  "Thìn": "Dragon (Chen)",
+  "Tỵ": "Snake (Si)",
+  "Ngọ": "Horse (Wu)",
+  "Mùi": "Goat (Wei)",
+  "Thân": "Monkey (Shen)",
+  "Dậu": "Rooster (You)",
+  "Tuất": "Dog (Xu)",
+  "Hợi": "Pig (Hai)",
 };
 
 export function translatePositionLabel(viLabel: string, lang: AppLang): string {
   if (lang !== "en") return viLabel;
   if (SLOT_POSITION_LABELS_EN[viLabel]) return SLOT_POSITION_LABELS_EN[viLabel];
+
+  let out = viLabel;
   for (const [viHouse, enHouse] of Object.entries(TWELVE_HOUSES_EN)) {
-    if (viLabel.includes(viHouse)) {
-      return viLabel.replace(viHouse, enHouse.name);
+    if (out.includes(viHouse)) {
+      out = out.replace(viHouse, enHouse.name);
     }
   }
-  return viLabel
+  for (const [viAlias, enAlias] of Object.entries(TWELVE_HOUSE_ALIASES_EN)) {
+    if (out.includes(viAlias)) {
+      out = out.replace(viAlias, enAlias);
+    }
+  }
+  out = out.replace(/Địa Chi\s+/gi, "Branch ");
+  for (const [viBr, enBr] of Object.entries(EARTHLY_BRANCH_NAMES_EN)) {
+    out = out.replace(new RegExp(`(^|[\\s·•(])${viBr}(?=$|[\\s·•)])`, "g"), `$1${enBr}`);
+  }
+  return out
+    .replace(/Trung Cung/gi, "Center Palace")
+    .replace(/Chính Đông/gi, "East")
+    .replace(/Chính Tây/gi, "West")
+    .replace(/Chính Nam/gi, "South")
+    .replace(/Chính Bắc/gi, "North")
+    .replace(/Đông Bắc/gi, "Northeast")
+    .replace(/Đông Nam/gi, "Southeast")
+    .replace(/Tây Bắc/gi, "Northwest")
+    .replace(/Tây Nam/gi, "Southwest")
+    .replace(/\(Càn\s*6\)/gi, "(Qian 6)")
+    .replace(/\(Đoài\s*7\)/gi, "(Dui 7)")
+    .replace(/\(Cấn\s*8\)/gi, "(Gen 8)")
+    .replace(/\(Ly\s*9\)/gi, "(Li 9)")
+    .replace(/\(Khảm\s*1\)/gi, "(Kan 1)")
+    .replace(/\(Khôn\s*2\)/gi, "(Kun 2)")
+    .replace(/\(Chấn\s*3\)/gi, "(Zhen 3)")
+    .replace(/\(Tốn\s*4\)/gi, "(Xun 4)")
     .replace(/Lá\s*(\d+)/gi, "Card $1")
     .replace(/Hào\s*(\d+)/gi, "Line $1")
     .replace(/Cung\s*Mệnh/gi, "Life Palace")
+    .replace(/Cung\s*(\d+)/gi, "Palace $1")
+    .replace(/Bản Quái/gi, "Primary Hexagram")
+    .replace(/Biến Quái/gi, "Transformed Hexagram")
+    .replace(/Hào Động/gi, "Moving Line")
     .replace(/Quẻ\s*Chủ/gi, "Primary Hexagram")
     .replace(/Quẻ\s*Biến/gi, "Transformed Hexagram")
-    .replace(/Hỗ Trợ/gi, "Supporting Force")
-    .replace(/Trở Ngại/gi, "Challenging Force")
+    .replace(/Quẻ\s*Khổng Minh/gi, "Zhuge Liang Oracle")
+    .replace(/Hỗ Trợ/gi, "Support")
+    .replace(/Trở Ngại/gi, "Obstacle")
     .replace(/Hiện Tại/gi, "Present")
     .replace(/Quá Khứ/gi, "Past")
     .replace(/Tương Lai/gi, "Future")
     .replace(/Kết Quả/gi, "Outcome")
     .replace(/Lời Khuyên/gi, "Advice")
-    .replace(/Thiên Thời/gi, "Heaven Timing")
-    .replace(/Địa Lợi/gi, "Earth Ground")
+    .replace(/Thiên Thời/gi, "Heaven's Timing")
+    .replace(/Địa Lợi/gi, "Earth's Ground")
     .replace(/Nhân Hòa/gi, "Human Harmony");
 }
 

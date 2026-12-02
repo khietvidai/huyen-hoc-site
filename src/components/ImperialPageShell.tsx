@@ -141,7 +141,7 @@ const TAB_HERO_META_EN: Record<
     badge: "CUU NHI SANCTUARY · DIVINATION HALL",
     title: "I Ching Tarot &",
     highlight: "Ten Classical Divination Arts",
-    chinese: "周易起卦 · 十法器玄壇",
+    chinese: "BOOK OF CHANGES · DIVINATION STUDIO",
     subtitle:
       "Quiet your mind on Golden Xuan Parchment · Combining 64 I Ching Hexagrams, 12 Spreads, Yarrow Stalks, Ancient Coins, Plum Blossom & Three Classics.",
     bridgeLabel: "Cuu Nhi Sanctuary · Divination Studio",
@@ -150,7 +150,7 @@ const TAB_HERO_META_EN: Record<
     badge: "CUU NHI READING SCROLL · HEXAGRAM ANALYSIS",
     title: "Oracle Scroll &",
     highlight: "Primary · Transformed Hexagrams",
-    chinese: "周易斷卦 · 本卦變卦詳解",
+    chinese: "CLASSICAL READING · PRIMARY & TRANSFORMED",
     subtitle:
       "Examine your Primary Hexagram, Moving Lines, Nuclear Hexagram, and Transformed Hexagram alongside Little Dragon Cuu Nhi's deep counsel.",
     bridgeLabel: "Cuu Nhi Sanctuary · Reading Analysis Scroll",
@@ -159,7 +159,7 @@ const TAB_HERO_META_EN: Record<
     badge: "CLASSICAL ARCHIVE · 64-HEXAGRAM COMPANION GUIDEBOOK",
     title: "Companion Guidebook &",
     highlight: "64 Hexagrams · Eight Palaces",
-    chinese: "周易說卦 · 六十四卦全書",
+    chinese: "KING WEN SEQUENCE · 64 HEXAGRAMS",
     subtitle:
       "Study the 64 Hexagrams, Eight Palaces, Great Image Commentary, symbolic verses, and classical guidance on Xuan Parchment.",
     bridgeLabel: "Cuu Nhi Sanctuary · 64-Hexagram Guidebook",
@@ -168,7 +168,7 @@ const TAB_HERO_META_EN: Record<
     badge: "ART GALLERY · 64 I CHING TAROT DECKS",
     title: "Deck Gallery &",
     highlight: "64 Lacquer & Ink-Wash Cards",
-    chinese: "周易牌陣 · 六十四卦圖鑑",
+    chinese: "CARD GALLERY · 64 SYMBOLIC PLATES",
     subtitle:
       "Explore and switch between Noble, Inscribed, Pure Art, and custom 64-card I Ching Tarot decks.",
     bridgeLabel: "Cuu Nhi Sanctuary · 64-Card Art Gallery",
@@ -177,7 +177,7 @@ const TAB_HERO_META_EN: Record<
     badge: "CLASSICAL CYCLES · SIXTY JIAZI SEXAGENARY",
     title: "Sixty Jiazi &",
     highlight: "Nayin Five Elements · Da Liu Ren",
-    chinese: "六十花甲 · 納音大六壬",
+    chinese: "SIXTY JIAZI · NAYIN & DA LIU REN",
     subtitle:
       "Explore all 60 Stem-Branch pillars, Nayin Elements, corresponding I Ching Hexagrams, and Da Liu Ren tables.",
     bridgeLabel: "Cuu Nhi Sanctuary · Sixty Jiazi & Da Liu Ren",
@@ -186,7 +186,7 @@ const TAB_HERO_META_EN: Record<
     badge: "IMPERIAL OBSERVATORY · AUSPICIOUS ALMANAC",
     title: "Daily Almanac &",
     highlight: "Twelve Auspicious Hours",
-    chinese: "擇日用事曆 · 十二時辰心印賦",
+    chinese: "AUSPICIOUS ALMANAC · TWELVE HOURS",
     subtitle:
       "Check Stem-Branch Year/Month/Day/Hour, 28 Lunar Mansions, Governing Stars, and Auspicious Hours.",
     bridgeLabel: "Cuu Nhi Sanctuary · Auspicious Almanac",
@@ -195,7 +195,7 @@ const TAB_HERO_META_EN: Record<
     badge: "BAZI CLIMATE THEORY · COLD & WARM DESTINY",
     title: "Cold & Warm BaZi &",
     highlight: "Nine Palaces Flying Stars",
-    chinese: "寒熱命理 · 九宮飛星風水",
+    chinese: "CLIMATE BAZI · NINE PALACES FENG SHUI",
     subtitle:
       "Balance Yin-Yang seasonal climate (Cold · Warm · Neutral Destiny) to determine balancing elements and Feng Shui timing.",
     bridgeLabel: "Cuu Nhi Sanctuary · Cold & Warm BaZi",
@@ -204,7 +204,7 @@ const TAB_HERO_META_EN: Record<
     badge: "OFFICIAL SCHEDULE · CONSULTATIONS & VIP MEMBERSHIP",
     title: "Consultation Services &",
     highlight: "Cuu Nhi VIP Privileges",
-    chinese: "玖貳命理 · 皇家會員特權",
+    chinese: "CUU NHI SANCTUARY · VIP PRIVILEGES",
     subtitle:
       "Residential Feng Shui, Auspicious Naming, Multi-School BaZi, Date Selection, and Imperial VIP Membership privileges.",
     bridgeLabel: "Cuu Nhi Sanctuary · Services & VIP Membership",
@@ -213,7 +213,7 @@ const TAB_HERO_META_EN: Record<
     badge: "ARCHIVAL VAULT · DIVINATION JOURNAL",
     title: "Reading Archive &",
     highlight: "Saved Hexagram Reflections",
-    chinese: "占卜檔案 · 歷史卦象記錄",
+    chinese: "DIVINATION ARCHIVE · READING HISTORY",
     subtitle:
       "Review, filter, annotate, and reflect on your saved I Ching spreads and Little Dragon interpretations.",
     bridgeLabel: "Cuu Nhi Sanctuary · Divination History",
@@ -222,7 +222,7 @@ const TAB_HERO_META_EN: Record<
     badge: "COMPLETE ENCYCLOPEDIA · 64 I CHING HEXAGRAMS",
     title: "64 Hexagrams &",
     highlight: "384 Classical Moving Lines",
-    chinese: "周易百科 · 六十四卦三百八十四爻",
+    chinese: "I CHING ENCYCLOPEDIA · 64 HEXAGRAMS",
     subtitle:
       "Browse and search all 64 Hexagrams and 384 Moving Lines of the Book of Changes.",
     bridgeLabel: "Cuu Nhi Sanctuary · 64-Hexagram Library",
@@ -252,7 +252,7 @@ export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
         ? {
             ...rawMeta,
             highlight: "Zhuge Liang Sacred Oracle",
-            chinese: "孔明神數 · 三才玄壇",
+            chinese: "ZHUGE LIANG ORACLE · THREE POWERS HALL",
             subtitle:
               "Quiet your mind on Golden Xuan Parchment · Draw the 3-Card Three Powers Oracle of Zhuge Liang united with the 64 I Ching Hexagrams.",
             bridgeLabel: "Cuu Nhi Sanctuary · Zhuge Liang Oracle Hall",
@@ -381,7 +381,7 @@ export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
               }}
             >
               <span>🏠</span>
-              <span>Về Trang Chủ</span>
+              <span>{t("Về Trang Chủ", "Home")}</span>
             </button>
 
             <button
@@ -394,11 +394,11 @@ export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
               }}
             >
               <span className="text-[#D4AF37]">☯</span>
-              <span>Sổ Tay Yilore</span>
+              <span>{t("Sổ Tay Cửu Nhị", "Cuu Nhi Journal")}</span>
             </button>
 
             <a
-              href="/vi/hexagram"
+              href={isEn ? "/en/hexagram" : "/vi/hexagram"}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-8.5 items-center gap-1.5 rounded-full px-3.5 text-xs font-serif font-semibold text-white transition hover:bg-white/15 cursor-pointer no-underline"
@@ -409,7 +409,7 @@ export const ImperialPageShell: React.FC<ImperialPageShellProps> = ({
               }}
             >
               <span>📖</span>
-              <span>64 Quẻ ↗</span>
+              <span>{t("64 Quẻ ↗", "64 Hexagrams ↗")}</span>
             </a>
           </div>
         </div>

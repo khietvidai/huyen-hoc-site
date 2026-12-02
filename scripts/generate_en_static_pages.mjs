@@ -99,10 +99,10 @@ const EN_BLOG_ARTICLES = [
         <li><strong>Unvoiced boundaries:</strong> Holding back difficult words because you fear disrupting fragile harmony.</li>
       </ul>
 
-      <h2>2. Reading the Dream Through Hexagram 23: Splitting Apart (山地剝 · Bō)</h2>
+      <h2>2. Reading the Dream Through Hexagram 23: Splitting Apart (Mountain over Earth · Bo)</h2>
       <p>In the I Ching, the archetypal pattern of erosion and necessary shedding is <strong>Hexagram #23 — Splitting Apart (Mountain over Earth, ☶☷)</strong>. Five yin lines rise steadily from below, leaving only a single yang line resting atop the mountain crest—like autumn leaves yielding to frost or an old timber roof weathering down to its frame.</p>
       <blockquote>"Splitting Apart: It does not further one to go anywhere. The superior person strengthens those below to secure the dwelling." — Book of Changes, Hexagram 23</blockquote>
-      <p>Crucially, Hexagram 23 never treats shedding as meaningless destruction. Its Great Image teaches <em>Shùn ér zhǐ</em> (順而止): <strong>yield gracefully and come to stillness</strong>. When an outer shell begins to peel away, forcing expansion or clinging desperately to exhausted routines only accelerates fatigue. Wisdom lies in pausing, fortifying the foundations beneath your feet, and letting obsolete burdens fall cleanly away.</p>
+      <p>Crucially, Hexagram 23 never treats shedding as meaningless destruction. Its Great Image teaches <em>Shun er zhi</em>: <strong>yield gracefully and come to stillness</strong>. When an outer shell begins to peel away, forcing expansion or clinging desperately to exhausted routines only accelerates fatigue. Wisdom lies in pausing, fortifying the foundations beneath your feet, and letting obsolete burdens fall cleanly away.</p>
 
       <h2>3. After Erosion Comes Return: From Hexagram 23 to Hexagram 24</h2>
       <p>In King Wen's sequence, Hexagram 23 (<em>Splitting Apart</em>) is immediately followed by <strong>Hexagram #24 — Return (Earth over Thunder, ☷☳ · Fù)</strong>. At the winter solstice, when darkness reaches its deepest stillness, a single spark of yang quietly stirs beneath the frozen earth. Shedding is the prerequisite for renewal.</p>
@@ -219,7 +219,7 @@ const EN_BLOG_ARTICLES = [
     bodyHtml: `
       <p>Modern workplace anxiety rarely comes from hard work alone. It usually strikes when effort disconnects from visibility: late-night emails that solve nothing, reorganization rumors, managers who dismiss sound proposals, or the exhausting feeling of running fast on a treadmill going nowhere. Interestingly, the scholars and statesmen who preserved the <em>I Ching</em> knew court politics and bureaucratic pressure intimately—and distilled three remarkably practical survival frameworks.</p>
 
-      <h2>1. Hexagram #47 — Oppression / Exhaustion (澤水困 · Kùn): When Words Carry No Weight</h2>
+      <h2>1. Hexagram #47 — Oppression / Exhaustion (Lake over Water · Kun): When Words Carry No Weight</h2>
       <p>Picture a lake whose water has drained beneath the riverbed: resources feel dry, support seems scarce, and your explanations fall on deaf ears. The Judgment of Hexagram 47 offers an astonishingly crisp diagnosis: <em>"When one has something to say, it is not believed."</em></p>
       <p>When you find yourself in a <em>Kun</em> phase at work, arguing harder in meetings or defending yourself defensively usually backfires. The I Ching advises:</p>
       <ul>
@@ -228,12 +228,12 @@ const EN_BLOG_ARTICLES = [
         <li><strong>Conserve your vitality:</strong> Treat resource drought as a strategic winter—trim unnecessary commitments and avoid emotional burnout.</li>
       </ul>
 
-      <h2>2. Hexagram #5 — Waiting / Nourishment (水天需 · Xū): Active Patience Before the Crossing</h2>
+      <h2>2. Hexagram #5 — Waiting / Nourishment (Water over Heaven · Xu): Active Patience Before the Crossing</h2>
       <p>Waiting in the I Ching is never passive procrastination. In Hexagram 5 (Water over Heaven, ☵☰), clouds rise high in the sky—rain is inevitable, yet it has not fallen yet. Trying to cross the swollen river prematurely invites frustration.</p>
       <blockquote>"Clouds rise up to heaven: the image of Waiting. Thus the superior person eats and drinks, is joyous and of good cheer." — Great Image, Hexagram 5</blockquote>
       <p>In career transitions, <em>Waiting</em> means shifting from frantic refreshing to <strong>compound preparation</strong>: upgrade a high-leverage skill, organize your portfolio, protect your sleep, and cultivate genuine calm so that when the right opening arrives, you cross cleanly without panic.</p>
 
-      <h2>3. Hexagram #36 — Darkening of the Light (地火明夷 · Míng Yí): Guarding Inner Brightness</h2>
+      <h2>3. Hexagram #36 — Darkening of the Light (Earth over Fire · Ming Yi): Guarding Inner Brightness</h2>
       <p>When Fire sinks beneath the Earth, brilliance is temporarily veiled by a difficult or short-sighted environment. In a turbulent office or under rigid leadership, shining too loudly or challenging every flaw head-on can make you an unnecessary target.</p>
       <p>Hexagram 36 teaches <em>Yòng huì ér míng</em>: <strong>veil your outer sharpness while keeping your inner flame clear and uncorrupted</strong>. Stay courteous, observe the shifting landscape with quiet discernment, protect your mental boundaries after hours, and plan your next chapter calmly until dawn returns.</p>
       <p>Anxiety thrives on the illusion that you must solve everything today. The I Ching restores proportion: identify which season you are in—<em>Exhaustion</em>, <em>Waiting</em>, or <em>Veiled Light</em>—and match your stance to the timing.</p>
@@ -328,7 +328,7 @@ const CMDK_ITEMS = [
   })),
   ...CATALOG.map((h) => ({
     type: `Hex #${h.hexagramNumber}`,
-    title: `${cleanBrand(h.nameEn)} (${h.nameZh})`,
+    title: cleanBrand(h.nameEn),
     sub: cleanBrand(h.cardTitleEn || h.guaCiEn || "").slice(0, 90),
     url: `/en/hexagram/${h.slug}`,
   })),
@@ -347,7 +347,8 @@ function renderSidebarHtml(activeSlug = "", activeBlogSlug = "") {
   const hexLinks = CATALOG.map((h) => {
     const isAct = activeSlug === h.slug;
     const cleanName = cleanBrand(h.nameEn);
-    const searchStr = `${h.hexagramNumber} ${cleanName} ${h.nameZh} ${h.slug}`.toLowerCase();
+    const [upper, lower, sym] = HEX_TRIGRAMS[h.hexagramNumber] || ["Heaven", "Heaven", "☰"];
+    const searchStr = `${h.hexagramNumber} ${cleanName} ${upper} ${lower} ${h.slug}`.toLowerCase();
     return `<li data-sidebar-hex="${esc(searchStr)}" ${isAct ? 'data-active-hex="true"' : ""}>
       <a href="/en/hexagram/${h.slug}" class="yilore-sidebar-hex-link rounded-lg px-2.5 py-1.5 text-xs transition ${
         isAct
@@ -355,7 +356,7 @@ function renderSidebarHtml(activeSlug = "", activeBlogSlug = "") {
           : "text-stone-700 hover:bg-amber-50 hover:text-amber-950"
       }">
         <span class="yilore-sidebar-hex-label">#${String(h.hexagramNumber).padStart(2, "0")} ${esc(cleanName)}</span>
-        <span class="shrink-0 text-[11px] opacity-75">${esc(h.nameZh)}</span>
+        <span class="shrink-0 text-[11px] opacity-75">${sym}</span>
       </a>
     </li>`;
   }).join("\n");
@@ -759,7 +760,7 @@ const hexCatalogCardsHtml = CATALOG.map((h) => {
   const [upper, lower, sym] = HEX_TRIGRAMS[h.hexagramNumber] || ["Heaven", "Heaven", "☰"];
   const cleanName = cleanBrand(h.nameEn);
   const cardImg = `/yilore-cards/en/${h.hexagramNumber}a-en.webp`;
-  const searchKey = `${h.hexagramNumber} ${cleanName} ${h.nameZh} ${upper} ${lower} ${cleanBrand(h.guaCiEn || "")}`.toLowerCase();
+  const searchKey = `${h.hexagramNumber} ${cleanName} ${upper} ${lower} ${cleanBrand(h.guaCiEn || "")}`.toLowerCase();
   return `<li data-hex-item data-trigrams="${upper.toLowerCase()} ${lower.toLowerCase()}" data-search="${esc(searchKey)}">
     <a href="/en/hexagram/${h.slug}" class="imperial-card group flex flex-col h-full rounded-2xl p-3.5 transition-all hover:-translate-y-1 hover:border-[#C4963E]">
       <div class="relative mb-3 overflow-hidden rounded-xl border border-[#C4963E]/30 bg-[#14100B] aspect-[2/3]">
@@ -768,9 +769,9 @@ const hexCatalogCardsHtml = CATALOG.map((h) => {
       </div>
       <div class="flex items-baseline justify-between gap-2 mb-1">
         <h2 class="text-sm font-bold text-stone-900 group-hover:text-[#8A5A12] leading-snug">${esc(cleanName)}</h2>
-        <span class="text-xs text-[#8C6A2B] shrink-0">${esc(h.nameZh)}</span>
+        <span class="text-xs text-[#8C6A2B] shrink-0">${sym}</span>
       </div>
-      <div class="text-[11px] text-stone-500 mb-1.5">${sym} ${upper} over ${lower}</div>
+      <div class="text-[11px] text-stone-500 mb-1.5">${upper} over ${lower}</div>
       <p class="text-xs text-stone-600 line-clamp-2 leading-relaxed mt-auto">${esc(cleanBrand(h.guaCiEn || h.cardTitleEn || ""))}</p>
     </a>
   </li>`;
@@ -816,10 +817,10 @@ writeHtmlFile(
             The Complete 64 I Ching Hexagrams Encyclopedia
           </h1>
           <p class="text-sm sm:text-base text-stone-600 max-w-3xl leading-relaxed mb-5">
-            Explore all sixty-four hexagrams and three hundred eighty-four moving lines of the <em>Book of Changes</em>—paired with native English Cuu Nhi Tarot card art, classical Hanzi texts, and practical guidance for Career, Love, Wealth, and Health.
+            Explore all sixty-four hexagrams and three hundred eighty-four moving lines of the <em>Book of Changes</em>—paired with native English Cuu Nhi Tarot card art, classical Judgments, and practical guidance for Career, Love, Wealth, and Health.
           </p>
           <div class="flex flex-col sm:flex-row gap-3 mb-4">
-            <input id="catalog-search" type="text" placeholder="Search by hexagram name, number (1–64), Hanzi, or keyword..." oninput="window.filterHexSearch(this.value)"
+            <input id="catalog-search" type="text" placeholder="Search by hexagram name, number (1–64), trigram, or keyword..." oninput="window.filterHexSearch(this.value)"
               class="flex-1 rounded-xl border border-[#C4963E]/45 bg-white px-4 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#C4963E] focus:outline-none"/>
             <a href="/en#oracle" class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1C1610] text-[#F5E6C4] border border-[#C4963E] px-5 py-2.5 text-sm font-semibold hover:brightness-110 transition">
               <span>☯ Cast a Live Reading</span>
@@ -916,15 +917,15 @@ for (const h of CATALOG) {
   const sixLinesHtml = linesList
     .map((ln) => {
       const pos = ln.position;
-      const yaoImg = `/yilore-cards/yao_all/${num}-${pos}a.webp`;
+      const yaoImg = `/assets/oss_en/${num}/${num}-${pos}a.webp`;
       return `<a href="/en/hexagram/${slug}/yao-${pos}" class="group imperial-card flex items-start gap-3.5 rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-[#C4963E]">
-        <div class="w-16 h-24 shrink-0 overflow-hidden rounded-xl border border-[#C4963E]/40 bg-[#14100B]">
+        <div class="w-16 h-20 shrink-0 overflow-hidden rounded-xl border border-[#C4963E]/40 bg-[#14100B]">
           <img src="${yaoImg}" alt="Hexagram ${num} Line ${pos}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"/>
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-2 mb-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-[#8A5A12]">Line ${pos} · ${esc(ln.positionLabelEn || "")}</span>
-            <span class="text-xs text-stone-500">${esc(ln.positionLabelZh || "")}</span>
+            <span class="text-[11px] text-stone-400">→</span>
           </div>
           <h3 class="text-sm font-bold text-stone-900 group-hover:text-[#8A5A12] leading-snug mb-1">${esc(ln.titleEn || "")}</h3>
           <p class="text-xs text-stone-600 leading-relaxed line-clamp-2">${esc(ln.summaryEn || ln.yaoTextEn || "")}</p>
@@ -952,7 +953,7 @@ for (const h of CATALOG) {
           <img src="/yilore-cards/en/${r.hexagramNumber}a-en.webp" alt="Hexagram ${r.hexagramNumber}: ${esc(cleanBrand(r.nameEn))}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"/>
         </div>
         <div class="min-w-0 flex-1">
-          <h3 class="text-sm font-bold text-stone-900 group-hover:text-[#8A5A12] leading-snug mb-1">Hexagram #${r.hexagramNumber}: ${esc(cleanBrand(r.nameEn))} (${esc(r.nameZh)})</h3>
+          <h3 class="text-sm font-bold text-stone-900 group-hover:text-[#8A5A12] leading-snug mb-1">Hexagram #${r.hexagramNumber}: ${esc(cleanBrand(r.nameEn))}</h3>
           <p class="text-xs font-medium text-[#9E7326] mb-1">${esc(cleanBrand(r.cardTitleEn || ""))}</p>
           <p class="text-xs text-stone-600 line-clamp-2 leading-relaxed">${esc(cleanBrand(r.guaCiEn || ""))}</p>
         </div>
@@ -963,7 +964,7 @@ for (const h of CATALOG) {
   writeHtmlFile(
     `public/en/hexagram/${slug}/index.html`,
     renderShell({
-      title: `Hexagram ${num}: ${cleanName} (${h.nameZh}) — Judgment, 6 Moving Lines & Meaning | Cuu Nhi`,
+      title: `Hexagram ${num}: ${cleanName} — Judgment, 6 Moving Lines & Meaning | Cuu Nhi`,
       description: cleanBrand(h.subtitleEn || h.guaCiEn || ""),
       canonicalUrl: `https://ichingtarot.com/en/hexagram/${slug}`,
       viAlternateUrl: `https://ichingtarot.com/vi/hexagram/${slug}`,
@@ -984,15 +985,14 @@ for (const h of CATALOG) {
             <div class="flex flex-wrap items-center gap-2 mb-3">
               <span class="rounded-full border border-[#C4963E]/50 bg-[#FAF4E4] px-3 py-0.5 text-xs font-mono font-bold text-[#7A5416]">Hexagram #${String(num).padStart(2, "0")}</span>
               <span class="text-xs text-stone-600 font-medium">${sym} ${upper} over ${lower}</span>
-              <span class="text-xs text-[#8C6A2B] font-semibold">${esc(h.nameZh)}</span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-bold text-[#1C1610] leading-tight mb-3">
               ${esc(cleanBrand(h.fullTitleEn || `Hexagram ${num}: ${cleanName}`))}
             </h1>
             <p class="text-sm sm:text-base text-stone-600 leading-relaxed mb-5">${esc(cleanBrand(h.subtitleEn || ""))}</p>
             <div class="rounded-2xl border border-[#C4963E]/40 bg-[#FAF4E4]/80 p-4 space-y-2 text-sm">
-              <div><strong class="text-[#7A5416]">Judgment (Gua Ci):</strong> ${esc(cleanBrand(h.guaCiEn || ""))} <span class="text-stone-500">(${esc(h.guaCiZh || "")})</span></div>
-              <div><strong class="text-[#7A5416]">Great Image:</strong> ${esc(cleanBrand(h.imageCommentaryEn || ""))} <span class="text-stone-500">(${esc(h.imageCommentaryZh || "")})</span></div>
+              <div><strong class="text-[#7A5416]">Judgment (Gua Ci):</strong> ${esc(cleanBrand(h.guaCiEn || ""))}</div>
+              <div><strong class="text-[#7A5416]">Great Image:</strong> ${esc(cleanBrand(h.imageCommentaryEn || ""))}</div>
             </div>
           </section>
 
@@ -1073,7 +1073,8 @@ for (const h of CATALOG) {
   // Generate 6 Yao pages for this hexagram
   for (const ln of linesList) {
     const pos = ln.position;
-    const yaoCard = `/yilore-cards/yao_all/${num}-${pos}a.webp`;
+    const yaoCard = `/assets/oss_en/${num}/${num}-${pos}a.webp`;
+    const yaoBackCard = `/assets/oss_en/${num}/${num}-${pos}b.webp`;
     const lnDiv = ln.divinationEn || {};
     const lnPillars = [
       { icon: "💼", title: "Career", text: lnDiv.Career || lnDiv.career },
@@ -1127,7 +1128,7 @@ for (const h of CATALOG) {
             <section class="imperial-card rounded-3xl p-6 sm:p-8">
               <div class="flex flex-wrap items-center gap-2 mb-3">
                 <span class="rounded-full border border-[#C4963E]/50 bg-[#FAF4E4] px-3 py-0.5 text-xs font-mono font-bold text-[#7A5416]">Hexagram #${num} · Line ${pos}</span>
-                <span class="text-xs text-[#8C6A2B] font-semibold">${esc(ln.positionLabelEn || "")} (${esc(ln.positionLabelZh || "")})</span>
+                <span class="text-xs text-[#8C6A2B] font-semibold">${esc(ln.positionLabelEn || "")}</span>
               </div>
               <h1 class="text-2xl sm:text-3xl font-bold text-[#1C1610] leading-tight mb-3">
                 ${esc(cleanBrand(ln.titleEn || `Line ${pos}`))}
@@ -1135,42 +1136,43 @@ for (const h of CATALOG) {
               <p class="text-sm sm:text-base text-stone-600 leading-relaxed mb-5">${esc(cleanBrand(ln.summaryEn || ""))}</p>
               <div class="rounded-2xl border border-[#C4963E]/40 bg-[#FAF4E4]/85 p-4 text-sm space-y-1.5">
                 <div><strong class="text-[#7A5416]">Line Text:</strong> ${esc(cleanBrand(ln.yaoTextEn || ""))}</div>
-                ${ln.yaoTextZh ? `<div class="text-stone-500 font-serif">${esc(ln.yaoTextZh)}</div>` : ""}
               </div>
             </section>
 
             <section class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div class="imperial-card rounded-2xl p-3 cursor-zoom-in text-center" data-lightbox-src="${yaoCard}" data-lightbox-alt="Hexagram ${num} Line ${pos} Calligraphy Card">
-                <img src="${yaoCard}" alt="Hexagram ${num} Line ${pos} Calligraphy" class="w-full max-w-[320px] mx-auto rounded-xl shadow-md"/>
-                <div class="mt-2.5 text-xs font-semibold text-[#7A5416]">Moving Line Calligraphy · ${esc(ln.titleZh || "")}</div>
+              <div class="imperial-card rounded-2xl p-3 cursor-zoom-in text-center" data-lightbox-src="${yaoCard}" data-lightbox-alt="Hexagram ${num} Line ${pos} Front Card">
+                <img src="${yaoCard}" alt="Hexagram ${num} Line ${pos} Front Card" class="w-full max-w-[320px] mx-auto rounded-xl shadow-md"/>
+                <div class="mt-2.5 text-xs font-semibold text-[#7A5416]">Front Face · ${esc(cleanName)} (Line ${pos})</div>
               </div>
-              <div class="imperial-card rounded-2xl p-3 cursor-zoom-in text-center" data-lightbox-src="${backCard}" data-lightbox-alt="Hexagram ${num} Back Oracle Card">
-                <img src="${backCard}" alt="Hexagram ${num} Oracle Back" class="w-full max-w-[320px] mx-auto rounded-xl shadow-md"/>
-                <div class="mt-2.5 text-xs font-semibold text-[#7A5416]">Hexagram #${num} · Classical Back</div>
+              <div class="imperial-card rounded-2xl p-3 cursor-zoom-in text-center" data-lightbox-src="${yaoBackCard}" data-lightbox-alt="Hexagram ${num} Line ${pos} Back Oracle Card">
+                <img src="${yaoBackCard}" alt="Hexagram ${num} Line ${pos} Oracle Back" class="w-full max-w-[320px] mx-auto rounded-xl shadow-md"/>
+                <div class="mt-2.5 text-xs font-semibold text-[#7A5416]">Back Face · Line ${pos} Classical Oracle</div>
               </div>
             </section>
 
-            <section class="imperial-card rounded-3xl p-6 sm:p-8 space-y-5">
+            ${
+              ln.tuanEn || ln.imageEn
+                ? `<section class="imperial-card rounded-3xl p-6 sm:p-8 space-y-5">
               <h2 class="text-xl font-bold text-[#1C1610]">Classical Commentaries</h2>
               ${
                 ln.tuanEn
                   ? `<div class="space-y-1.5">
                       <h3 class="text-sm font-bold uppercase tracking-wider text-[#8A5A12]">Tuan Commentary</h3>
                       <p class="text-sm text-stone-700 leading-relaxed">${esc(cleanBrand(ln.tuanEn))}</p>
-                      ${ln.tuanZh ? `<p class="text-xs text-stone-500 italic">${esc(ln.tuanZh)}</p>` : ""}
                     </div>`
                   : ""
               }
               ${
                 ln.imageEn
-                  ? `<div class="space-y-1.5 border-t border-[#C4963E]/25 pt-4">
+                  ? `<div class="space-y-1.5 ${ln.tuanEn ? "border-t border-[#C4963E]/25 pt-4" : ""}">
                       <h3 class="text-sm font-bold uppercase tracking-wider text-[#8A5A12]">Image Commentary</h3>
                       <p class="text-sm text-stone-700 leading-relaxed">${esc(cleanBrand(ln.imageEn))}</p>
-                      ${ln.imageZh ? `<p class="text-xs text-stone-500 italic">${esc(ln.imageZh)}</p>` : ""}
                     </div>`
                   : ""
               }
-            </section>
+            </section>`
+                : ""
+            }
 
             ${
               lnPillars
@@ -1270,7 +1272,7 @@ for (const b of EN_BLOG_ARTICLES) {
           <img src="/yilore-cards/en/${h.hexagramNumber}a-en.webp" alt="Hexagram ${h.hexagramNumber}" loading="lazy" class="w-full h-full object-cover"/>
         </div>
         <div class="min-w-0">
-          <div class="text-xs font-bold text-stone-900 group-hover:text-[#8A5A12]">#${h.hexagramNumber} ${esc(cleanBrand(h.nameEn))} (${esc(h.nameZh)})</div>
+          <div class="text-xs font-bold text-stone-900 group-hover:text-[#8A5A12]">#${h.hexagramNumber} ${esc(cleanBrand(h.nameEn))}</div>
           <p class="text-[11px] text-stone-600 line-clamp-2 mt-1">${esc(cleanBrand(h.guaCiEn || ""))}</p>
         </div>
       </a>`;

@@ -63,8 +63,8 @@ export interface LandingPageProps {
   onOpenDonateModal?: () => void;
 }
 
-const getHexagramsUrl = () => "/vi/hexagram";
-const getBlogUrl = () => "/vi/blog/";
+const getHexagramsUrl = (lang: "vi" | "en" = "vi") => (lang === "en" ? "/en/hexagram" : "/vi/hexagram");
+const getBlogUrl = (lang: "vi" | "en" = "vi") => (lang === "en" ? "/en/blog/" : "/vi/blog/");
 
 export interface HomeBlogMonograph {
   slug: string;
@@ -199,12 +199,13 @@ const HEX_SLUGS: Record<number, string> = {
   61: "zhongfugua61", 62: "xiaoguogua62", 63: "jijigua63", 64: "weijigua64"
 };
 
-const getHexDetailUrl = (hexNumber: number, yaoNumber?: number) => {
+const getHexDetailUrl = (hexNumber: number, yaoNumber?: number, lang: "vi" | "en" = "vi") => {
   const slug = HEX_SLUGS[hexNumber] || `qiangua${hexNumber}`;
+  const prefix = lang === "en" ? "/en/hexagram" : "/vi/hexagram";
   if (yaoNumber && yaoNumber >= 1 && yaoNumber <= 6) {
-    return `/vi/hexagram/${slug}/yao-${yaoNumber}`;
+    return `${prefix}/${slug}/yao-${yaoNumber}`;
   }
-  return `/vi/hexagram/${slug}`;
+  return `${prefix}/${slug}`;
 };
 
 export type SpreadMode =
@@ -789,10 +790,11 @@ function cleanHtmlToText(s: string): string {
     .trim();
 }
 
-async function fetchCardArticleSections(card: DynamicCardItem): Promise<CardArticleData | null> {
+async function fetchCardArticleSections(card: DynamicCardItem, lang: "vi" | "en" = "vi"): Promise<CardArticleData | null> {
   const slug = HEX_SLUGS[card.hexNumber] || `qiangua${card.hexNumber}`;
   const isYao = card.type === "yao" && card.yaoNumber && card.yaoNumber >= 1 && card.yaoNumber <= 6;
-  const path = isYao ? `/vi/hexagram/${slug}/yao-${card.yaoNumber}/index.html` : `/vi/hexagram/${slug}/index.html`;
+  const prefix = lang === "en" ? "/en/hexagram" : "/vi/hexagram";
+  const path = isYao ? `${prefix}/${slug}/yao-${card.yaoNumber}/index.html` : `${prefix}/${slug}/index.html`;
 
   if (hexArticleCache.has(path)) {
     return hexArticleCache.get(path)!;
@@ -801,7 +803,7 @@ async function fetchCardArticleSections(card: DynamicCardItem): Promise<CardArti
   try {
     let res = await fetch(path);
     if (!res.ok) {
-      const altPath = isYao ? `/vi/hexagram/${slug}/yao-${card.yaoNumber}/` : `/vi/hexagram/${slug}/`;
+      const altPath = isYao ? `${prefix}/${slug}/yao-${card.yaoNumber}/` : `${prefix}/${slug}/`;
       res = await fetch(altPath);
     }
     if (!res.ok) return null;
@@ -843,7 +845,7 @@ async function fetchCardArticleSections(card: DynamicCardItem): Promise<CardArti
       }
     }
 
-    const canonicalUrl = `https://ichingtarot.com${isYao ? `/vi/hexagram/${slug}/yao-${card.yaoNumber}/` : `/vi/hexagram/${slug}/`}`;
+    const canonicalUrl = `https://ichingtarot.com${isYao ? `${prefix}/${slug}/yao-${card.yaoNumber}/` : `${prefix}/${slug}/`}`;
     const result: CardArticleData = {
       url: canonicalUrl,
       sections: extracted,
@@ -2554,7 +2556,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           : `#${card.hexNumber} ${hexEn.name}`
         : card.name;
       const subEn = hexEn
-        ? `${hexEn.hanzi} · ${hexEn.fullName} · ${hexEn.omen}`
+        ? `${card.symbol || "☯"} · ${hexEn.fullName} · ${hexEn.omen}`
         : card.sub;
 
       let descEn = "";
@@ -2564,7 +2566,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         const oracleNum = card.khongMinhOracleNum || kmLine?.oracleNum || 1;
         descEn = [
           `【Zhuge Liang Oracle #${String(oracleNum).padStart(3, "0")} · Moving Line ${activeYao || 1} (${lineEn?.name || `Line ${activeYao || 1}`})】`,
-          kmLine?.oracleText ? `Original Verse (孔明神數): 「${kmLine.oracleText}」` : "",
           lineEn?.text ? `Line Text: ${lineEn.text}` : "",
           lineEn?.meaning ? `Meaning: ${lineEn.meaning}` : hexEn?.overview || "",
         ]
@@ -4866,7 +4867,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               ctx.fillText(item.card.symbol || "☯", 0, -14);
               ctx.fillStyle = "#FFFFFF";
               ctx.font = "bold 13px 'Lora', Georgia, serif";
-              ctx.fillText(item.card.name, 0, 18);
+              ctx.fillText(getCardDisplay(item.card).name, 0, 18);
             }
             ctx.restore();
 
@@ -4883,59 +4884,60 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           if (mode === "khong_minh" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") {
             for (const item of sortedMetas) {
               if (!item.card.positionLabel) continue;
+              const itemDisp = getCardDisplay(item.card);
 
-              let topText = item.card.shortBadgeLabel || item.card.positionLabel;
+              let topText = itemDisp.shortBadgeLabel || itemDisp.positionLabel || "";
               let pillBg = "rgba(24, 24, 27, 0.92)";
               let pillBorder = "rgba(120, 113, 108, 0.65)";
               let pillColor = "#F5F5F4";
 
               if (mode === "khong_minh" && item.idx === 2) {
-                topText = item.card.shortBadgeLabel || "★ 3. Quẻ Khổng Minh";
+                topText = itemDisp.shortBadgeLabel || t("★ 3. Quẻ Khổng Minh", "★ 3. Zhuge Liang Oracle");
                 pillBg = "rgba(69, 26, 3, 0.96)";
                 pillBorder = "#F59E0B";
                 pillColor = "#FEF08A";
               } else if (mode === "cuu_cung" && item.idx === 0) {
-                topText = item.card.shortBadgeLabel || "★ Lá 1: Trung Cung (5)";
+                topText = itemDisp.shortBadgeLabel || t("★ Lá 1: Trung Cung (5)", "★ Card 1: Center Palace (5)");
                 pillBg = "rgba(69, 26, 3, 0.96)";
                 pillBorder = "#F59E0B";
                 pillColor = "#FEF08A";
               } else if (mode === "thap_tinh" && item.idx === 1) {
-                topText = isCard2Reversed ? "2. Ngược: Trở Ngại 🔄" : "2. Xuôi: Hỗ Trợ 🔄";
+                topText = isCard2Reversed ? t("2. Ngược: Trở Ngại 🔄", "2. Reversed: Obstacle 🔄") : t("2. Xuôi: Hỗ Trợ 🔄", "2. Upright: Support 🔄");
                 pillBg = isCard2Reversed ? "#4C0519" : "#022C22";
                 pillBorder = isCard2Reversed ? "#F43F5E" : "#10B981";
                 pillColor = isCard2Reversed ? "#FECDD3" : "#A7F3D0";
               } else if (mode === "thap_tinh" && item.idx === 0) {
-                topText = "1. Tình Huống Hiện Tại";
+                topText = t("1. Tình Huống Hiện Tại", "1. Present Situation");
                 pillBg = "rgba(24, 24, 27, 0.95)";
                 pillBorder = "rgba(217, 119, 6, 0.7)";
                 pillColor = "#FDE68A";
               } else if (mode === "thap_tinh" && item.idx === 9) {
-                topText = "10. Lá Bài Khuyên Bảo";
+                topText = t("10. Lá Bài Khuyên Bảo", "10. Guiding Counsel");
                 pillBg = "rgba(69, 26, 3, 0.95)";
                 pillBorder = "rgba(245, 158, 11, 0.85)";
                 pillColor = "#FDE68A";
               } else if (mode === "thap_nhat" && item.idx === 0) {
-                topText = "1. Tình Huống Hiện Tại";
+                topText = t("1. Tình Huống Hiện Tại", "1. Present Situation");
                 pillBg = "rgba(24, 24, 27, 0.95)";
                 pillBorder = "rgba(217, 119, 6, 0.7)";
                 pillColor = "#FDE68A";
               } else if (mode === "thap_nhat" && item.idx === 1) {
-                topText = isCard2AReversed ? "2A. Ngược: Bổ Trợ Suy 🔄" : "2A. Xuôi: Bổ Trợ 🔄";
+                topText = isCard2AReversed ? t("2A. Ngược: Bổ Trợ Suy 🔄", "2A. Rev: Weak Support 🔄") : t("2A. Xuôi: Bổ Trợ 🔄", "2A. Up: Support 🔄");
                 pillBg = isCard2AReversed ? "#4C0519" : "#022C22";
                 pillBorder = isCard2AReversed ? "#F43F5E" : "#10B981";
                 pillColor = isCard2AReversed ? "#FECDD3" : "#A7F3D0";
               } else if (mode === "thap_nhat" && item.idx === 2) {
-                topText = isCard2BReversed ? "2B. Ngược: Áp Lực Giảm 🔄" : "2B. Xuôi: Thách Thức 🔄";
+                topText = isCard2BReversed ? t("2B. Ngược: Áp Lực Giảm 🔄", "2B. Rev: Easing 🔄") : t("2B. Xuôi: Thách Thức 🔄", "2B. Up: Challenge 🔄");
                 pillBg = isCard2BReversed ? "#022C22" : "#4C0519";
                 pillBorder = isCard2BReversed ? "#10B981" : "#F43F5E";
                 pillColor = isCard2BReversed ? "#A7F3D0" : "#FECDD3";
               } else if (mode === "thap_nhat" && item.idx === 10) {
-                topText = "10. Lá Bài Khuyên Bảo";
+                topText = t("10. Lá Bài Khuyên Bảo", "10. Guiding Counsel");
                 pillBg = "rgba(69, 26, 3, 0.95)";
                 pillBorder = "rgba(245, 158, 11, 0.85)";
                 pillColor = "#FDE68A";
               } else if (mode === "thap_nhi" && item.card.isMenhCung) {
-                topText = item.card.shortBadgeLabel || `★ Cung Mệnh · ${item.card.branchName || ""}`;
+                topText = itemDisp.shortBadgeLabel || `★ ${t("Cung Mệnh", "Life Palace")} · ${item.card.branchName || ""}`;
                 pillBg = "rgba(69, 26, 3, 0.96)";
                 pillBorder = "#F59E0B";
                 pillColor = "#FEF08A";
@@ -5023,11 +5025,13 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               cCtx.stroke();
 
               // Nhãn vị trí cung vị phía trên lá bài
+              const cDisp = getCardDisplay(item.card);
+              const cardPrefix = isEn ? "Card" : "Lá";
               const posTitle =
                 mode === "thap_la"
-                  ? `Lá ${seqIdx + 1} · ${item.card.positionLabel || item.card.name}`
-                  : item.card.positionLabel ||
-                    `Lá ${item.idx + 1} · ${item.card.name}`;
+                  ? `${cardPrefix} ${seqIdx + 1} · ${cDisp.positionLabel || cDisp.name}`
+                  : cDisp.positionLabel ||
+                    `${cardPrefix} ${item.idx + 1} · ${cDisp.name}`;
               cCtx.save();
               cCtx.font = "bold 15px 'Lora', Georgia, serif";
               const mText = cCtx.measureText(posTitle);
@@ -5677,7 +5681,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       const targetHexNum = selectedPhoneHexNum || cards[0]?.hexNumber || 1;
       const encHex = HEXAGRAMS.find((h) => h.number === targetHexNum) || HEXAGRAMS[0];
       const bookHex = BOOK_HEXAGRAMS.find((b) => b.number === targetHexNum) || BOOK_HEXAGRAMS[0];
-      const detailUrl = getHexDetailUrl(targetHexNum, selectedPhoneYaoNum || undefined);
+      const detailUrl = getHexDetailUrl(targetHexNum, selectedPhoneYaoNum || undefined, lang);
 
       return (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2 gap-1.5">
@@ -5685,13 +5689,13 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           <div className="rounded-xl p-2 bg-[#1A130C] border border-[#D4AF37]/45 space-y-1.5 shrink-0">
             <div className="flex items-center justify-between gap-1">
               <span className="text-[9.5px] font-serif font-bold uppercase tracking-wider text-[#E5C158]">
-                📚 Bách Khoa 64 Quẻ & 384 Hào
+                {t("📚 Bách Khoa 64 Quẻ & 384 Hào", "📚 64 Hexagrams & 384 Lines")}
               </span>
               <a
-                href={getHexagramsUrl()}
+                href={getHexagramsUrl(lang)}
                 className="text-[9px] font-semibold text-[#F3E5AB] hover:underline"
               >
-                Toàn thư 64 Quẻ ↗
+                {t("Toàn thư 64 Quẻ ↗", "64 Hexagrams ↗")}
               </a>
             </div>
 
@@ -5875,10 +5879,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                           Hào {lm.line}: {lm.text}
                         </span>
                         <a
-                          href={getHexDetailUrl(bookHex.number, lm.line)}
+                          href={getHexDetailUrl(bookHex.number, lm.line, lang)}
                           className="text-[8.5px] text-[#E5C158] hover:underline shrink-0"
                         >
-                          Bách khoa Hào {lm.line} ↗
+                          {t(`Bách khoa Hào ${lm.line} ↗`, `Line ${lm.line} Guide ↗`)}
                         </a>
                       </div>
                       <div className="text-[#E5D3B3] mt-0.5">{lm.meaning}</div>
@@ -5937,10 +5941,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               </div>
             </div>
             <a
-              href={getBlogUrl()}
+              href={getBlogUrl(lang)}
               className="px-2 py-1 rounded-lg text-[9px] font-serif font-bold bg-[#2A1F14] hover:bg-[#3A2B1C] text-[#F3E5AB] border border-[#D4AF37]/45 shrink-0"
             >
-              Trang Blog ↗
+              {t("Trang Blog ↗", "Journal ↗")}
             </a>
           </div>
 
@@ -10015,7 +10019,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     </div>
                   </div>
 
-                  {/* Ảnh thẻ bài (VI: assets/oss · EN: yilore-cards/en & calligraphy yao_all) */}
+                  {/* Ảnh thẻ bài (VI: assets/oss · EN: yilore-cards/en & assets/oss_en) */}
                   <img
                     alt={cardDisp.name}
                     loading={idx === Math.floor(cards.length / 2) ? "eager" : "lazy"}
@@ -10027,7 +10031,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     onError={(e) => {
                       const target = e.currentTarget;
                       target.onerror = null;
-                      const fallback = card.type === "yao"
+                      const fallback = isEn
+                        ? `/yilore-cards/en/${card.hexNumber}a-en.webp`
+                        : card.type === "yao"
                         ? `/assets/oss/${card.hexNumber}/${card.hexNumber}-${card.yaoNumber}a.webp`
                         : `/assets/oss/${card.hexNumber}/${card.hexNumber}a.webp`;
                       if (target.src !== fallback && !target.src.endsWith(fallback)) {
@@ -11041,7 +11047,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       onError={(e) => {
                         const target = e.currentTarget;
                         target.onerror = null;
-                        const fallback = selectedCard.type === "yao"
+                        const fallback = isEn
+                          ? `/yilore-cards/en/${selectedCard.hexNumber}a-en.webp`
+                          : selectedCard.type === "yao"
                           ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}a.webp`
                           : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}a.webp`;
                         if (target.src !== fallback && !target.src.endsWith(fallback)) {
@@ -11073,7 +11081,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       onError={(e) => {
                         const target = e.currentTarget;
                         target.onerror = null;
-                        const fallback = selectedCard.type === "yao"
+                        const fallback = isEn
+                          ? `/yilore-cards/en/${selectedCard.hexNumber}b-en.webp`
+                          : selectedCard.type === "yao"
                           ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}b.webp`
                           : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}b.webp`;
                         if (target.src !== fallback && !target.src.endsWith(fallback)) {
@@ -11115,7 +11125,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       target.onerror = null;
                       const isBack = modalCardView === "back";
                       const suffix = isBack ? "b.webp" : "a.webp";
-                      const fallback = selectedCard.type === "yao"
+                      const fallback = isEn
+                        ? `/yilore-cards/en/${selectedCard.hexNumber}${isBack ? "b-en.webp" : "a-en.webp"}`
+                        : selectedCard.type === "yao"
                         ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}${suffix}`
                         : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}${suffix}`;
                       if (target.src !== fallback && !target.src.endsWith(fallback)) {

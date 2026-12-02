@@ -329,7 +329,7 @@ export function getHexagramEn(num: number): HexagramEnEntry | undefined {
 /**
  * Returns the localized front & back card image URLs for a hexagram or specific moving line.
  * - EN main hexagram: /yilore-cards/en/{num}a-en.webp & /yilore-cards/en/{num}b-en.webp (all 128 native English cards)
- * - EN moving line (yao 1..6): /yilore-cards/yao_all/{num}-{yao}a.webp (calligraphy Hanzi art) & /yilore-cards/en/{num}b-en.webp
+ * - EN moving line (yao 1..6): /assets/oss_en/{num}/{num}-{yao}a.webp & /assets/oss_en/{num}/{num}-{yao}b.webp (all 768 native English Yao cards)
  * - VI: /assets/oss/{num}/{num}a.webp (or {num}-{yao}a.webp)
  */
 export function getCardImageUrls(
@@ -342,8 +342,8 @@ export function getCardImageUrls(
   if (lang === "en") {
     if (yao) {
       return {
-        front: \`/yilore-cards/yao_all/\${num}-\${yao}a.webp\`,
-        back: \`/yilore-cards/en/\${num}b-en.webp\`,
+        front: \`/assets/oss_en/\${num}/\${num}-\${yao}a.webp\`,
+        back: \`/assets/oss_en/\${num}/\${num}-\${yao}b.webp\`,
       };
     }
     return {
