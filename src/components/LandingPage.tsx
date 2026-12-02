@@ -2445,7 +2445,7 @@ function persistDailySpreadState(state: PersistedDailySpreadState): void {
   } catch {}
 }
 
-/** Cờ cấu hình: Tạm ẩn các nút chọn trận pháp thủ công khác trên thanh chọn (chỉ hiện nút Quẻ Khổng Minh), trong khi mỗi lần mở web tự động random 1 trong 11 trận bài */
+/** Cờ cấu hình: Tạm ẩn thanh nút chọn trận pháp thủ công trên Command Dock, trong khi mỗi lần mở web tự động random 1 trong 11 trận bài */
 export const TEMPORARILY_HIDE_OTHER_SPREADS = true;
 
 function loadOrCreateDailySpreadState(): PersistedDailySpreadState {
@@ -8578,43 +8578,19 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             align: "center",
           },
         },
-        {
-          element: "#cuunhi-spread-selector-grid",
-          onHighlightStarted: () => {
-            document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
-          },
-          popover: {
-            title: TEMPORARILY_HIDE_OTHER_SPREADS
-              ? isEn
-                ? "✦ Step 4 · Zhuge Liang Divine Oracle (3 Cards)"
-                : "✦ Bước 4 · Quẻ Khổng Minh Thần Toán (3 Lá)"
-              : isEn
-              ? "✦ Step 4 · Switch Across 11 Spreads"
-              : "✦ Bước 4 · Chọn Nhanh 10 Trận Pháp",
-            description: TEMPORARILY_HIDE_OTHER_SPREADS
-              ? isEn
-                ? `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">3 Cards</span>
-                    <span>Redraw the <strong>Zhuge Liang Oracle (3 Cards)</strong> — the 3rd card determines the Moving Line &amp; maps to the 384 Zhuge Liang Oracles.</span>
-                  </div>
-                </div>
-              </div>
-            `
-                : `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">3 Lá</span>
-                    <span>Bốc lại <strong>Quẻ Khổng Minh (3 Lá)</strong> — lá thứ 3 cuối cùng định hào &amp; ứng với 384 quẻ xăm Khổng Minh Thần Toán.</span>
-                  </div>
-                </div>
-              </div>
-            `
-              : isEn
-              ? `
+        ...(!TEMPORARILY_HIDE_OTHER_SPREADS
+          ? [
+              {
+                element: "#cuunhi-spread-selector-grid",
+                onHighlightStarted: () => {
+                  document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
+                },
+                popover: {
+                  title: isEn
+                    ? "✦ Step 4 · Switch Across 11 Spreads"
+                    : "✦ Bước 4 · Chọn Nhanh 10 Trận Pháp",
+                  description: isEn
+                    ? `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-row">
@@ -8624,7 +8600,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 </div>
               </div>
             `
-              : `
+                    : `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-row">
@@ -8634,14 +8610,18 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 </div>
               </div>
             `,
-            side: "top",
-            align: "center",
-          },
-        },
+                  side: "top" as const,
+                  align: "center" as const,
+                },
+              },
+            ]
+          : []),
         {
           element: "#cuunhi-command-dock-controls",
           popover: {
-            title: isEn ? "🔒 Step 5 · Keep Daily Spread · Save & History" : "🔒 Bước 5 · Giữ Bài Theo Ngày · Lưu & Mở Quẻ",
+            title: isEn
+              ? `🔒 Step ${TEMPORARILY_HIDE_OTHER_SPREADS ? 4 : 5} · Keep Daily Spread · Save & History`
+              : `🔒 Bước ${TEMPORARILY_HIDE_OTHER_SPREADS ? 4 : 5} · Giữ Bài Theo Ngày · Lưu & Mở Quẻ`,
             description: isEn
               ? `
               <div class="cuunhi-guide-body">
@@ -8680,7 +8660,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         {
           element: "#btn-copy-all-for-ai",
           popover: {
-            title: isEn ? "⚡ Step 6 · Copy Full Spread & Question" : "⚡ Bước 6 · Chép Toàn Bộ Quẻ Bài & Câu Hỏi",
+            title: isEn
+              ? `⚡ Step ${TEMPORARILY_HIDE_OTHER_SPREADS ? 5 : 6} · Copy Full Spread & Question`
+              : `⚡ Bước ${TEMPORARILY_HIDE_OTHER_SPREADS ? 5 : 6} · Chép Toàn Bộ Quẻ Bài & Câu Hỏi`,
             description: isEn
               ? `
               <div class="cuunhi-guide-body">
@@ -8707,7 +8689,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         {
           element: "#btn-capture-cards-snapshot",
           popover: {
-            title: isEn ? "📸 Step 7 · Capture High-Res Spread Image" : "📸 Bước 7 · Chụp Hình Trọn Bộ Thẻ Bài",
+            title: isEn
+              ? `📸 Step ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} · Capture High-Res Spread Image`
+              : `📸 Bước ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} · Chụp Hình Trọn Bộ Thẻ Bài`,
             description: isEn
               ? `
               <div class="cuunhi-guide-body">
@@ -9387,7 +9371,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     type="button"
                     onClick={handleStartUserGuideTour}
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-serif font-bold text-[#F3E5AB] hover:text-white bg-white/10 hover:bg-white/20 border border-[#D4AF37]/65 hover:border-[#F3E5AB] rounded-full transition-all cursor-pointer shadow-lg backdrop-blur-md active:scale-95 group"
-                    title={t("Khởi chạy hướng dẫn sử dụng tương tác 7 bước", "Launch the 7-step interactive walkthrough")}
+                    title={t(
+                      `Khởi chạy hướng dẫn sử dụng tương tác ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} bước`,
+                      `Launch the ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7}-step interactive walkthrough`
+                    )}
                   >
                     <Compass className="w-4 h-4 text-[#D4AF37] group-hover:rotate-45 transition-transform" />
                     <span>{t("Hướng Dẫn Sử Dụng", "Interactive Guide")}</span>
@@ -9486,7 +9473,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   type="button"
                   onClick={handleStartUserGuideTour}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-semibold text-[#F3E5AB] hover:text-white bg-white/10 hover:bg-white/20 border border-[#D4AF37]/65 hover:border-[#F3E5AB] transition cursor-pointer shadow-md backdrop-blur-md active:scale-[0.98]"
-                  title={t("Khởi chạy hướng dẫn sử dụng tương tác 7 bước", "Launch interactive 7-step guide")}
+                  title={t(
+                    `Khởi chạy hướng dẫn sử dụng tương tác ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} bước`,
+                    `Launch interactive ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7}-step guide`
+                  )}
                 >
                   <Compass className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
                   <span className="truncate">{t("Hướng Dẫn Sử Dụng", "User Guide")}</span>
@@ -10260,7 +10250,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       type="button"
                       onClick={handleStartUserGuideTour}
                       className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-serif font-bold text-[#6E4E16] hover:text-[#1C1610] bg-[#FAF0D7]/90 hover:bg-[#F3E5AB] border border-[#C4963E]/60 transition cursor-pointer shadow-2xs active:scale-95"
-                      title={t("Mở hướng dẫn sử dụng tương tác 7 bước", "Open 7-step interactive guide")}
+                      title={t(
+                        `Mở hướng dẫn sử dụng tương tác ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} bước`,
+                        `Open ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7}-step interactive guide`
+                      )}
                     >
                       <Compass className="w-3 h-3 text-[#B8862D]" />
                       <span>{t("Hướng dẫn", "Guide")}</span>
@@ -10298,47 +10291,37 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   )
                 )}
 
-                {/* CỤM 1: BẢNG CHỌN TRẬN PHÁP TRANG CHỦ (TẠM ẨN HẾT TẤT CẢ TRẬN PHÁP TRỪ QUẺ KHỔNG MINH KHI BẬT CỜ) */}
-                <div
-                  id="cuunhi-spread-selector-grid"
-                  className={
-                    TEMPORARILY_HIDE_OTHER_SPREADS
-                      ? "grid grid-cols-1"
-                      : "grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5"
-                  }
-                >
-                  {(
-                    [
-                      { id: "1_single" as SpreadMode, short: "1 Lá · Đơn Quẻ" },
-                      { id: "1_to_2" as SpreadMode, short: "2 Lá · Âm Dương" },
-                      { id: "1_to_3" as SpreadMode, short: "3 Lá · Tam Tài" },
-                      { id: "khong_minh" as SpreadMode, short: "3 Lá · Khổng Minh" },
-                      { id: "3_to_5" as SpreadMode, short: "5 Lá · Ngũ Hành" },
-                      { id: "that_tinh" as SpreadMode, short: "7 Lá · Thất Tinh" },
-                      { id: "cuu_cung" as SpreadMode, short: "9 Lá · Cửu Cung" },
-                      { id: "thap_tinh" as SpreadMode, short: "10 Lá · Thập Tinh" },
-                      { id: "thap_nhat" as SpreadMode, short: "11 Lá · Mở Rộng" },
-                      { id: "thap_nhi" as SpreadMode, short: "12 Lá · 12 Cung" },
-                      { id: "thap_la" as SpreadMode, short: "Tháp La Dịch" },
-                    ] as const
-                  )
-                    .filter((sp) => !TEMPORARILY_HIDE_OTHER_SPREADS || sp.id === "khong_minh")
-                    .map((sp) => {
+                {/* CỤM 1: BẢNG CHỌN TRẬN PHÁP TRANG CHỦ (TẠM ẨN KHI BẬT CỜ TEMPORARILY_HIDE_OTHER_SPREADS) */}
+                {!TEMPORARILY_HIDE_OTHER_SPREADS && (
+                  <div
+                    id="cuunhi-spread-selector-grid"
+                    className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5"
+                  >
+                    {(
+                      [
+                        { id: "1_single" as SpreadMode, short: "1 Lá · Đơn Quẻ" },
+                        { id: "1_to_2" as SpreadMode, short: "2 Lá · Âm Dương" },
+                        { id: "1_to_3" as SpreadMode, short: "3 Lá · Tam Tài" },
+                        { id: "khong_minh" as SpreadMode, short: "3 Lá · Khổng Minh" },
+                        { id: "3_to_5" as SpreadMode, short: "5 Lá · Ngũ Hành" },
+                        { id: "that_tinh" as SpreadMode, short: "7 Lá · Thất Tinh" },
+                        { id: "cuu_cung" as SpreadMode, short: "9 Lá · Cửu Cung" },
+                        { id: "thap_tinh" as SpreadMode, short: "10 Lá · Thập Tinh" },
+                        { id: "thap_nhat" as SpreadMode, short: "11 Lá · Mở Rộng" },
+                        { id: "thap_nhi" as SpreadMode, short: "12 Lá · 12 Cung" },
+                        { id: "thap_la" as SpreadMode, short: "Tháp La Dịch" },
+                      ] as const
+                    ).map((sp) => {
                       const isActive = mode === sp.id;
-                      const isLockedForGuest = !TEMPORARILY_HIDE_OTHER_SPREADS && !isRegisteredMember && sp.id !== "khong_minh";
+                      const isLockedForGuest = !isRegisteredMember && sp.id !== "khong_minh";
                       return (
                         <RitualHoldButton
                           key={sp.id}
                           id={`cmd-dock-mode-${sp.id}`}
                           active={isActive}
                           locked={isLockedForGuest}
-                          wrapperClassName={TEMPORARILY_HIDE_OTHER_SPREADS ? "w-full" : undefined}
                           onClick={(isRitual) => handleSwitchModeAndScroll(sp.id, isRitual)}
-                          className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-serif font-bold transition cursor-pointer select-none ${
-                            TEMPORARILY_HIDE_OTHER_SPREADS
-                              ? "!w-full px-4 py-2.5 text-xs sm:text-sm"
-                              : "px-2 py-1.5 text-[11px]"
-                          } ${
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-serif font-bold transition cursor-pointer select-none px-2 py-1.5 text-[11px] ${
                             isActive
                               ? "bg-gradient-to-b from-[#2A2118] to-[#1C1610] text-[#F3E5AB] border border-[#D4AF37] shadow-sm"
                               : isLockedForGuest
@@ -10353,23 +10336,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                               : `Bấm để rút mới ${SPREAD_MODE_NAMES[sp.id]} (mỗi vị trí là 1 bộ 448 lá riêng: 384 Hào Từ + 64 Quẻ Chính chia đều tỷ lệ)`
                           }
                         >
-                          {TEMPORARILY_HIDE_OTHER_SPREADS && (
-                            <span className="text-[#E5C158] shrink-0">☯</span>
-                          )}
                           <span className="truncate">
-                            {TEMPORARILY_HIDE_OTHER_SPREADS
-                              ? mode === "khong_minh"
-                                ? t(
-                                    "Quẻ Khổng Minh Thần Toán (3 Lá · Bấm Rút Quẻ Mới)",
-                                    "Zhuge Liang Divine Oracle (3 Cards · Tap to Draw)"
-                                  )
-                                : t(
-                                    "Quẻ Khổng Minh Thần Toán (3 Lá · Bấm Chuyển Sang Quẻ Khổng Minh)",
-                                    "Zhuge Liang Divine Oracle (3 Cards · Switch Spread)"
-                                  )
-                              : isEn
-                              ? SPREAD_MODE_EN[sp.id]?.short || sp.short
-                              : sp.short}
+                            {isEn ? SPREAD_MODE_EN[sp.id]?.short || sp.short : sp.short}
                           </span>
                           {isLockedForGuest && (
                             <Lock aria-hidden="true" className="w-3 h-3 text-[#8C6826] shrink-0" />
@@ -10377,7 +10345,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         </RitualHoldButton>
                       );
                     })}
-                </div>
+                  </div>
+                )}
 
                 {/* Nút Đổi Chiều Lá 2 khi đang ở Thập Tinh Trận (10 Lá) */}
                 {mode === "thap_tinh" && (
