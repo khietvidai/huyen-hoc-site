@@ -1115,4 +1115,355 @@ html {
   box-shadow: 0 10px 28px -10px rgba(92, 74, 44, 0.12), inset 0 0 0 2px #FDFBF7 !important;
 }
 
+/* ============================================================================
+   BÁT TỰ LÁ SỐ — 60 HOA GIÁP & PHỐI TƯỢNG CAN CHI (MODERN WEB GUIDANCE)
+   ============================================================================ */
+.bazi-mwg-tablist {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 1.5rem;
+  border-block-end: 1px solid rgba(196, 150, 62, 0.42);
+  scrollbar-width: thin;
+}
+
+.bazi-mwg-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  padding: 0.625rem 0.95rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5C4D3C;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.bazi-mwg-tab:hover {
+  color: #1C1813;
+  background-color: rgba(196, 150, 62, 0.08);
+}
+
+.bazi-mwg-tab[aria-selected="true"] {
+  color: #9E2A2B;
+  background-color: rgba(158, 42, 43, 0.05);
+}
+
+.bazi-mwg-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #9E2A2B;
+}
+
+.bazi-mwg-tab:focus-visible {
+  outline: 2px solid #9E2A2B;
+  outline-offset: -2px;
+}
+
+/* Native <details> disclosure with marker immediately preceding label & intrinsic height transition */
+.bazi-mwg-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bazi-mwg-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bazi-mwg-details > summary::before {
+  content: "▸";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex-shrink: 0;
+  color: #9E2A2B;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.bazi-mwg-details[open] > summary::before {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bazi-mwg-details > summary::before {
+    transition: rotate 0.2s ease;
+  }
+}
+
+.bazi-mwg-details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.bazi-mwg-details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bazi-mwg-details::details-content {
+    transition: block-size 0.25s ease-in-out, content-visibility 0.25s ease-in-out, display 0.25s ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Native modal <dialog> scroll containment & backdrop */
+dialog.bazi-mwg-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1.5px solid rgba(196, 150, 62, 0.65);
+  border-radius: 1rem;
+  background: #FFFDF8;
+  color: #1C1813;
+  max-width: min(56rem, calc(100vw - 1.5rem));
+  width: 100%;
+  max-height: min(88vh, 52rem);
+}
+
+dialog.bazi-mwg-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.bazi-mwg-dialog::backdrop {
+  background-color: rgba(15, 11, 8, 0.72);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CỬU NHỊ IMPERIAL SANCTUARY HERO — LIQUID GLASS, OKLAB LIGHT & 60FPS CRAFT
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --in-oklab: ;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
+}
+
+@keyframes cuunhiAuroraBreath {
+  0%, 100% {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+    opacity: 0.58;
+  }
+  50% {
+    transform: translate3d(2%, 2%, 0) scale(1.07);
+    opacity: 0.84;
+  }
+}
+
+@keyframes cuunhiGoldGlint {
+  0%, 62% {
+    transform: translateX(-160%) skewX(-24deg);
+    opacity: 0;
+  }
+  72% {
+    opacity: 0.72;
+  }
+  88% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cuunhiSpinSlowCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cuunhiSpinSlowCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes cuunhiScrollDrop {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+.cuunhi-hero-aurora {
+  background:
+    radial-gradient(ellipse 56% 52% at 72% 46% var(--in-oklab), rgba(201, 165, 90, 0.22), rgba(163, 58, 42, 0.06) 44%, transparent 74%),
+    radial-gradient(ellipse 48% 46% at 24% 38% var(--in-oklab), rgba(214, 185, 122, 0.12), transparent 72%);
+  animation: cuunhiAuroraBreath 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.cuunhi-hero-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.036;
+  mix-blend-mode: overlay;
+}
+
+.cuunhi-hero-spotlight {
+  background: radial-gradient(
+    520px circle at var(--mx, 68%) var(--my, 46%) var(--in-oklab),
+    rgba(230, 211, 163, 0.13),
+    rgba(201, 165, 90, 0.04) 42%,
+    transparent 74%
+  );
+  transition: opacity 320ms ease;
+}
+
+/* 4-ingredient dark obsidian liquid glass (Altar Shrine & Console) */
+.cuunhi-obsidian-glass {
+  position: relative;
+  background: linear-gradient(160deg var(--in-oklab), rgba(24, 20, 15, 0.78), rgba(11, 10, 8, 0.86));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    0 28px 70px -12px rgba(0, 0, 0, 0.72),
+    0 8px 24px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(239, 226, 192, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* Lit specular 1px top-left -> dim bottom-right rim highlight */
+.cuunhi-obsidian-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    140deg var(--in-oklab),
+    rgba(239, 226, 192, 0.52) 0%,
+    rgba(201, 165, 90, 0.24) 36%,
+    rgba(201, 165, 90, 0.08) 72%,
+    rgba(239, 226, 192, 0.22) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Pointer-reactive gilded inner sheen inside Altar */
+.cuunhi-altar-sheen {
+  background: radial-gradient(
+    360px circle at var(--ax, 50%) var(--ay, 40%) var(--in-oklab),
+    rgba(230, 211, 163, 0.14),
+    transparent 68%
+  );
+}
+
+/* Gilded champagne editorial title text */
+.cuunhi-gilded-title {
+  background: linear-gradient(180deg var(--in-oklab), #fffdf7 0%, #f4e6c2 52%, #c9a55a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55));
+}
+
+/* Minted gold ingot CTA with compositor-only sheen sweep + pseudo-element glow */
+.cuunhi-gold-ingot-cta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg var(--in-oklab), #f3e4bc 0%, #d2ae63 48%, #a9833b 100%);
+  color: #0b0a08;
+  box-shadow:
+    0 10px 28px -6px rgba(201, 165, 90, 0.42),
+    inset 0 1px 0 rgba(255, 252, 240, 0.65),
+    inset 0 -1px 0 rgba(88, 60, 18, 0.45);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+}
+
+.cuunhi-gold-ingot-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 253, 244, 0.62), transparent);
+  transform: translateX(-160%) skewX(-24deg);
+  animation: cuunhiGoldGlint 5.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.cuunhi-gold-ingot-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.07);
+}
+
+.cuunhi-gold-ingot-cta:active {
+  transform: scale(0.98);
+}
+
+/* Traditional cinnabar chop seal (Ấn triện Cửu Nhị) */
+.cuunhi-cinnabar-seal {
+  background: linear-gradient(145deg var(--in-oklab), #b83b2c, #872017);
+  box-shadow:
+    0 6px 18px rgba(158, 42, 43, 0.42),
+    inset 0 0 0 1.5px rgba(255, 236, 200, 0.48),
+    inset 0 0 0 3px rgba(135, 32, 23, 0.9);
+}
+
+.cuunhi-spin-cw {
+  animation: cuunhiSpinSlowCW 150s linear infinite;
+}
+
+.cuunhi-spin-ccw {
+  animation: cuunhiSpinSlowCCW 105s linear infinite;
+}
+
+.cuunhi-scroll-drop {
+  animation: cuunhiScrollDrop 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .cuunhi-obsidian-glass {
+    background: #12100d;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .cuunhi-hero-grain {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cuunhi-hero-aurora,
+  .cuunhi-gold-ingot-cta::after,
+  .cuunhi-spin-cw,
+  .cuunhi-spin-ccw,
+  .cuunhi-scroll-drop {
+    animation: none !important;
+  }
+  .cuunhi-gold-ingot-cta {
+    transition: none;
+  }
+}
+
+
+
 
