@@ -21,9 +21,9 @@ import {
 import { AuthService, AppUser } from "../services/authService";
 import { TEMPORARILY_HIDE_OTHER_SPREADS } from "./LandingPage";
 import { useLanguage } from "../i18n/LanguageContext";
-import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
-import { WeChatIcon, PayPalIcon } from "./ContactIcons";
+import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
 
 const ZALO_GROUP_LINK = CONTACT_LINKS.zaloGroupLink;
 
@@ -491,35 +491,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <a
-              href={CONTACT_LINKS.wechatAppLink}
-              onClick={(e) => {
-                if (!isMobileDevice()) e.preventDefault();
-                void triggerAuthCopy(
-                  "auth-wechat",
-                  CONTACT_LINKS.wechatPhone,
-                  t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-                  t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
-                ).then((ok) => {
-                  if (ok && onShowToast) {
-                    onShowToast(t(`Đã sao chép WeChat: ${CONTACT_LINKS.wechatPhone}`, `Copied WeChat: ${CONTACT_LINKS.wechatPhone}`));
-                  }
-                });
-              }}
+              href={CONTACT_LINKS.whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex items-center justify-between gap-2 px-3 py-2 border border-emerald-800/60 hover:border-emerald-500/70 bg-emerald-950/25 text-xs text-emerald-200 transition-colors"
-              title={t("Sao chép số WeChat +84 386890390", "Copy WeChat +84 386890390")}
+              title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
             >
               <span className="flex items-center gap-1.5 min-w-0">
-                {getAuthCopyStatus("auth-wechat") === "copied" ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                ) : (
-                  <WeChatIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                )}
+                <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span className="truncate font-mono text-[11px]">
-                  {getAuthCopyStatus("auth-wechat") === "copied"
-                    ? t("Đã chép WeChat", "Copied WeChat")
-                    : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
+                  {`WhatsApp: ${CONTACT_LINKS.whatsappPhone}`}
                 </span>
               </span>
+              <ExternalLink className="w-3 h-3 text-emerald-400 shrink-0" aria-hidden="true" />
             </a>
 
             <a

@@ -40,9 +40,9 @@ import { CardVisual } from "./CardVisual";
 import { AppUser } from "../services/authService";
 import { TEMPORARILY_HIDE_OTHER_SPREADS } from "./LandingPage";
 import { useLanguage } from "../i18n/LanguageContext";
-import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
-import { WeChatIcon, PayPalIcon } from "./ContactIcons";
+import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
 
 export interface HomeSectionProps {
   onNavigateTab: (tab: NavTab) => void;
@@ -118,12 +118,12 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
     );
   };
 
-  const handleCopyWeChat = () => {
+  const handleCopyWhatsApp = () => {
     void triggerContactCopy(
-      "home-wechat",
-      CONTACT_LINKS.wechatPhone,
-      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+      "home-whatsapp",
+      CONTACT_LINKS.whatsappPhone,
+      t("Đã sao chép số WhatsApp +84 386890390", "WhatsApp number +84 386890390 copied"),
+      t("Không thể sao chép số WhatsApp", "Failed to copy WhatsApp number")
     );
   };
 
@@ -917,12 +917,12 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
             </div>
           </div>
 
-          {/* Card 2: WeChat & PayPal Quốc Tế */}
+          {/* Card 2: WhatsApp & PayPal Quốc Tế */}
           <div className="royal-card p-6 sm:p-7 flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-                  <WeChatIcon className="w-6 h-6" />
+                  <WhatsAppIcon className="w-6 h-6" />
                 </div>
                 <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/40 flex items-center justify-center text-sky-400">
                   <PayPalIcon className="w-5 h-5" />
@@ -934,21 +934,21 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                   {t("Liên Hệ & Thanh Toán Quốc Tế", "International Contact & Payment")}
                 </span>
                 <h3 className="font-display text-2xl text-ivory-100 mt-1">
-                  WeChat &amp; PayPal
+                  WhatsApp &amp; PayPal
                 </h3>
                 <span className="text-xs text-ivory-500 font-serif block mt-1">
-                  {t("Hỗ trợ kết nối toàn cầu & ủng hộ / thanh toán qua PayPal", "Global consultation via WeChat & support/payment via PayPal")}
+                  {t("Hỗ trợ kết nối toàn cầu qua WhatsApp & ủng hộ / thanh toán qua PayPal", "Global consultation via WhatsApp & support/payment via PayPal")}
                 </span>
               </div>
 
               <div className="space-y-2 text-xs font-serif">
                 <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#140E08]/90 border border-emerald-800/40">
                   <span className="inline-flex items-center gap-1.5 text-emerald-300 font-sans font-semibold">
-                    <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>WeChat:</span>
+                    <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>WhatsApp:</span>
                   </span>
                   <span className="font-mono font-bold text-emerald-200 tabular-nums">
-                    {CONTACT_LINKS.wechatPhone}
+                    {CONTACT_LINKS.whatsappPhone}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#140E08]/90 border border-sky-800/40">
@@ -966,34 +966,37 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
             <div className="space-y-2 pt-3 border-t border-gold-800">
               <div className="flex items-center gap-2">
                 <a
-                  href={CONTACT_LINKS.wechatAppLink}
-                  onClick={(e) => {
-                    if (!isMobileDevice()) e.preventDefault();
-                    handleCopyWeChat();
-                  }}
+                  href={CONTACT_LINKS.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex-1 royal-btn !py-2.5 !text-xs text-center flex items-center justify-center gap-1.5"
-                  title={t("Sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)", "Copy WeChat +84 386890390 (opens WeChat on mobile)")}
+                  title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
                 >
-                  {getContactCopyStatus("home-wechat") === "copied" ? (
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <WeChatIcon className="w-4 h-4" />
-                  )}
-                  <span>
-                    {getContactCopyStatus("home-wechat") === "copied"
-                      ? t("Đã chép WeChat", "WeChat Copied")
-                      : t("Chép / Mở WeChat", "Copy / Open WeChat")}
-                  </span>
+                  <WhatsAppIcon className="w-4 h-4" />
+                  <span>{t("Nhắn WhatsApp Ngay", "Chat on WhatsApp")}</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </a>
 
-                <a
-                  href={`tel:${CONTACT_LINKS.wechatPhoneRaw}`}
-                  className="px-3 py-2.5 rounded-[2px] border border-gold-700/60 hover:border-gold-400 text-xs text-gold-300 flex items-center gap-1 transition-colors"
-                  title={t("Gọi số +84 386890390", "Call +84 386890390")}
+                <button
+                  type="button"
+                  onClick={handleCopyWhatsApp}
+                  aria-label={t("Sao chép số WhatsApp", "Copy WhatsApp number")}
+                  className="min-h-8 px-3 py-2.5 rounded-[2px] border border-emerald-700/60 hover:border-emerald-400 text-xs text-emerald-300 flex items-center gap-1 cursor-pointer transition-colors"
+                  title={t("Sao chép số WhatsApp +84 386890390", "Copy WhatsApp +84 386890390")}
                 >
-                  <Phone className="w-3.5 h-3.5 text-gold-500" aria-hidden="true" />
-                  <span>{t("Gọi", "Call")}</span>
-                </a>
+                  {getContactCopyStatus("home-whatsapp") === "copied" ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {getContactCopyStatus("home-whatsapp") === "copied"
+                      ? t("Đã chép", "Copied")
+                      : getContactCopyStatus("home-whatsapp") === "failed"
+                        ? t("Lỗi chép", "Copy failed")
+                        : t("Copy", "Copy")}
+                  </span>
+                </button>
               </div>
 
               <div className="flex items-center gap-2">

@@ -40,8 +40,8 @@ import { LandingPage, TEMPORARILY_HIDE_OTHER_SPREADS } from "./components/Landin
 import type { WorkspaceTab, DivinationReadingData } from "./components/GoogleWorkspaceModal";
 import { AuthModal } from "./components/AuthModal";
 import { DonateModal } from "./components/DonateModal";
-import { WeChatIcon, PayPalIcon } from "./components/ContactIcons";
-import { CONTACT_LINKS, isMobileDevice } from "./utils/contactLinks";
+import { WhatsAppIcon, PayPalIcon } from "./components/ContactIcons";
+import { CONTACT_LINKS } from "./utils/contactLinks";
 import { useCopyFeedback } from "./utils/useCopyFeedback";
 import { AuthService, AppUser } from "./services/authService";
 import { useLanguage } from "./i18n/LanguageContext";
@@ -3047,25 +3047,14 @@ export default function App() {
               💬 {t("Nhóm Zalo Cửu Nhị ↗", "Cuu Nhi Community ↗")}
             </a>
             <a
-              href={CONTACT_LINKS.wechatAppLink}
-              onClick={(e) => {
-                if (!isMobileDevice()) e.preventDefault();
-                void triggerFooterCopy(
-                  "app-footer-wechat",
-                  CONTACT_LINKS.wechatPhone,
-                  t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-                  t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
-                );
-              }}
+              href={CONTACT_LINKS.whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-emerald-400 hover:underline font-semibold font-serif"
-              title={t("Nhấn để sao chép số WeChat +84 386890390", "Click to copy WeChat +84 386890390")}
+              title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
             >
-              <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {getFooterCopyStatus("app-footer-wechat") === "copied"
-                  ? t("Đã chép WeChat: +84 386890390", "Copied WeChat: +84 386890390")
-                  : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
-              </span>
+              <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{`WhatsApp: ${CONTACT_LINKS.whatsappPhone} ↗`}</span>
             </a>
             <a
               href={CONTACT_LINKS.paypalSendLink}

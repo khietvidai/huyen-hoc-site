@@ -36,9 +36,9 @@ import { BrandLockup } from "./BrandMark";
 import { AppUser } from "../services/authService";
 import { MemberProfileModal } from "./MemberProfileModal";
 import { useLanguage } from "../i18n/LanguageContext";
-import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
-import { WeChatIcon, PayPalIcon } from "./ContactIcons";
+import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
 
 export type NavTab =
   | "home"
@@ -898,37 +898,19 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-gold-600">→</span>
                 </a>
                 <a
-                  href={CONTACT_LINKS.wechatAppLink}
-                  onClick={(e) => {
-                    if (!isMobileDevice()) e.preventDefault();
-                    void triggerContactCopy(
-                      "header-wechat",
-                      CONTACT_LINKS.wechatPhone,
-                      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-                      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
-                    ).then((ok) => {
-                      if (ok && onShowToast) {
-                        onShowToast(t(`Đã sao chép số WeChat: ${CONTACT_LINKS.wechatPhone}`, `Copied WeChat: ${CONTACT_LINKS.wechatPhone}`));
-                      }
-                    });
-                  }}
+                  href={CONTACT_LINKS.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center justify-between py-2 text-xs text-emerald-300/90 hover:text-emerald-200 transition-colors"
-                  title={t("Sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)", "Copy WeChat +84 386890390 (opens WeChat on mobile)")}
+                  title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
                 >
                   <span className="flex items-center gap-2.5">
-                    {getContactCopyStatus("header-wechat") === "copied" ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
-                    )}
+                    <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
                     <span>
-                      {getContactCopyStatus("header-wechat") === "copied"
-                        ? t("Đã chép WeChat", "Copied WeChat")
-                        : "WeChat"}{" "}
-                      · <span className="tabular-nums tracking-wide">{CONTACT_LINKS.wechatPhone}</span>
+                      WhatsApp · <span className="tabular-nums tracking-wide">{CONTACT_LINKS.whatsappPhone}</span>
                     </span>
                   </span>
-                  <span className="text-emerald-500">→</span>
+                  <span className="text-emerald-500">↗</span>
                 </a>
                 <a
                   href={CONTACT_LINKS.paypalSendLink}

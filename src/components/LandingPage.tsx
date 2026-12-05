@@ -10,9 +10,9 @@
  */
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Camera, Bookmark, FolderOpen, Clock, Heart, QrCode, Compass, Lock, User, MessageCircle, Sparkles, X, RefreshCw, ArrowUpRight, Check } from "lucide-react";
-import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
-import { WeChatIcon, PayPalIcon } from "./ContactIcons";
+import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { SaveSpreadDialog } from "./SaveSpreadDialog";
@@ -2506,15 +2506,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     triggerCopy: triggerContactCopy,
     getStatus: getContactCopyStatus,
   } = useCopyFeedback(2400);
-  const handleWeChatLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, key: string) => {
-    if (!isMobileDevice()) e.preventDefault();
-    void triggerContactCopy(
-      key,
-      CONTACT_LINKS.wechatPhone,
-      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
-    );
-  };
   const handlePayPalLinkClick = (key: string) => {
     void triggerContactCopy(
       key,
@@ -2806,6 +2797,347 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const layerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const pullShellRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  /* Hiệu ứng kéo lá bài ra tại Thiên Bàn Huyền Đàn (lia chuột, chạm/nhấn tay, bàn phím) */
+  const isHeroAltarRef = useRef<boolean>(true);
+  const [isHeroFanActive, setIsHeroFanActive] = useState<boolean>(true);
+  const [heroPulledIdx, setHeroPulledIdx] = useState<number | null>(null);
+  const [heroPressedIdx, setHeroPressedIdx] = useState<number | null>(null);
+  const heroPulledIdxRef = useRef<number | null>(null);
+  const heroPressedIdxRef = useRef<number | null>(null);
+  const heroLeaveTimerRef = useRef<number | null>(null);
+  const heroTiltRafRef = useRef<number | null>(null);
+  const suppressNextCardClickRef = useRef<boolean>(false);
+  const suppressClickTimerRef = useRef<number | null>(null);
+  const heroDragStateRef = useRef<{
+    idx: number;
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    wasAlreadyPulled: boolean;
+    moved: boolean;
+    scrubbed: boolean;
+  } | null>(null);
+
+  const resetPullShellMotionVars = useCallback((idx: number | null) => {
+    if (idx === null) return;
+    const shell = pullShellRefs.current[idx];
+    if (!shell) return;
+    shell.removeAttribute("data-dragging");
+    shell.style.setProperty("--drag-x", "0px");
+    shell.style.setProperty("--drag-y", "0px");
+    shell.style.setProperty("--tilt-x", "0deg");
+    shell.style.setProperty("--tilt-y", "0deg");
+    shell.style.setProperty("--sheen-x", "50%");
+    shell.style.setProperty("--sheen-y", "26%");
+  }, []);
+
+  const syncHeroPulledZIndex = useCallback((activeIdx: number | null) => {
+    const slots = slotRefs.current;
+    const inHero = isHeroAltarRef.current;
+    for (let i = 0; i < slots.length; i++) {
+      const sl = slots[i];
+      if (!sl) continue;
+      if (inHero && activeIdx === i) {
+        sl.style.zIndex = "65";
+      } else if (sl.dataset.baseZ) {
+        sl.style.zIndex = sl.dataset.baseZ;
+      }
+    }
+  }, []);
+
+  const setHeroPulledCard = useCallback(
+    (nextIdx: number | null) => {
+      if (heroLeaveTimerRef.current !== null) {
+        window.clearTimeout(heroLeaveTimerRef.current);
+        heroLeaveTimerRef.current = null;
+      }
+      const prevIdx = heroPulledIdxRef.current;
+      if (prevIdx !== null && prevIdx !== nextIdx) {
+        resetPullShellMotionVars(prevIdx);
+      }
+      heroPulledIdxRef.current = nextIdx;
+      syncHeroPulledZIndex(nextIdx);
+      setHeroPulledIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+    },
+    [resetPullShellMotionVars, syncHeroPulledZIndex]
+  );
+
+  const setHeroPressedCard = useCallback((nextIdx: number | null) => {
+    heroPressedIdxRef.current = nextIdx;
+    setHeroPressedIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+  }, []);
+
+  const clearHeroCardPull = useCallback(() => {
+    if (heroLeaveTimerRef.current !== null) {
+      window.clearTimeout(heroLeaveTimerRef.current);
+      heroLeaveTimerRef.current = null;
+    }
+    if (heroTiltRafRef.current !== null) {
+      window.cancelAnimationFrame(heroTiltRafRef.current);
+      heroTiltRafRef.current = null;
+    }
+    if (heroPulledIdxRef.current !== null) {
+      resetPullShellMotionVars(heroPulledIdxRef.current);
+    }
+    if (heroPressedIdxRef.current !== null) {
+      resetPullShellMotionVars(heroPressedIdxRef.current);
+    }
+    heroDragStateRef.current = null;
+    heroPulledIdxRef.current = null;
+    heroPressedIdxRef.current = null;
+    syncHeroPulledZIndex(null);
+    setHeroPulledIdx(null);
+    setHeroPressedIdx(null);
+  }, [resetPullShellMotionVars, syncHeroPulledZIndex]);
+
+  const scheduleSuppressNextClick = useCallback(() => {
+    suppressNextCardClickRef.current = true;
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+    }
+    suppressClickTimerRef.current = window.setTimeout(() => {
+      suppressNextCardClickRef.current = false;
+      suppressClickTimerRef.current = null;
+    }, 360);
+  }, []);
+
+  const applyElasticPullOffset = useCallback(
+    (cardIdx: number, rawDx: number, rawDy: number, maxX: number, maxUpY: number, maxDownY: number) => {
+      const slot = slotRefs.current[cardIdx];
+      const shell = pullShellRefs.current[cardIdx];
+      if (!shell) return;
+      const fanRotDeg = parseFloat(slot?.dataset.fanRot || "0") || 0;
+      const rad = (-fanRotDeg * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const localDx = rawDx * cosR - rawDy * sinR;
+      const localDy = rawDx * sinR + rawDy * cosR;
+      const elasticX = Math.tanh(localDx / 58) * maxX;
+      const elasticY =
+        localDy < 0
+          ? Math.tanh(localDy / 68) * maxUpY
+          : Math.tanh(localDy / 68) * maxDownY;
+      shell.setAttribute("data-dragging", "true");
+      shell.style.setProperty("--drag-x", `${elasticX.toFixed(1)}px`);
+      shell.style.setProperty("--drag-y", `${elasticY.toFixed(1)}px`);
+    },
+    []
+  );
+
+  const handleHeroCardPointerEnter = useCallback(
+    (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "touch" || !isHeroAltarRef.current) return;
+      setHeroPulledCard(idx);
+    },
+    [setHeroPulledCard]
+  );
+
+  const handleHeroCardPointerLeave = useCallback(
+    (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "touch") return;
+      if (heroDragStateRef.current && heroDragStateRef.current.idx === idx) return;
+      resetPullShellMotionVars(idx);
+      const rel = e.relatedTarget;
+      if (rel instanceof Element && rel.closest(".destiny-card-item")) {
+        return;
+      }
+      if (heroLeaveTimerRef.current !== null) {
+        window.clearTimeout(heroLeaveTimerRef.current);
+      }
+      heroLeaveTimerRef.current = window.setTimeout(() => {
+        heroLeaveTimerRef.current = null;
+        if (heroPulledIdxRef.current === idx && heroPressedIdxRef.current === null) {
+          setHeroPulledCard(null);
+        }
+      }, 55);
+    },
+    [resetPullShellMotionVars, setHeroPulledCard]
+  );
+
+  const handleHeroCardPointerDown = useCallback(
+    (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isHeroAltarRef.current) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+
+      suppressNextCardClickRef.current = false;
+      if (suppressClickTimerRef.current !== null) {
+        window.clearTimeout(suppressClickTimerRef.current);
+        suppressClickTimerRef.current = null;
+      }
+      if (heroLeaveTimerRef.current !== null) {
+        window.clearTimeout(heroLeaveTimerRef.current);
+        heroLeaveTimerRef.current = null;
+      }
+
+      const wasAlreadyPulled = heroPulledIdxRef.current === idx;
+      heroDragStateRef.current = {
+        idx,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType,
+        startX: e.clientX,
+        startY: e.clientY,
+        wasAlreadyPulled,
+        moved: false,
+        scrubbed: false,
+      };
+
+      setHeroPulledCard(idx);
+      setHeroPressedCard(idx);
+
+      if (e.pointerType === "mouse") {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore if capture is unavailable
+        }
+      } else if (e.pointerType === "touch") {
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate(10);
+          }
+        } catch {
+          // ignore unsupported haptics
+        }
+      }
+    },
+    [setHeroPressedCard, setHeroPulledCard]
+  );
+
+  const handleHeroCardPointerMove = useCallback(
+    (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isHeroAltarRef.current) return;
+      const drag = heroDragStateRef.current;
+
+      if (drag && drag.pointerId === e.pointerId) {
+        const rawDx = e.clientX - drag.startX;
+        const rawDy = e.clientY - drag.startY;
+        const dist = Math.hypot(rawDx, rawDy);
+        if (dist > 8) {
+          drag.moved = true;
+        }
+
+        if (drag.pointerType === "touch") {
+          if (Math.abs(rawDx) > 8 && Math.abs(rawDx) >= Math.abs(rawDy) * 0.85) {
+            const hitEls = document.elementsFromPoint(e.clientX, e.clientY);
+            let targetIdx: number | null = null;
+            for (const el of hitEls) {
+              const cardEl = el.closest?.(".destiny-card-item[data-card-idx]") as HTMLElement | null;
+              if (cardEl) {
+                const parsed = Number(cardEl.dataset.cardIdx);
+                if (!Number.isNaN(parsed)) {
+                  targetIdx = parsed;
+                  break;
+                }
+              }
+            }
+            if (targetIdx !== null && targetIdx !== heroPulledIdxRef.current) {
+              drag.scrubbed = true;
+              drag.idx = targetIdx;
+              drag.startX = e.clientX;
+              drag.startY = e.clientY;
+              setHeroPulledCard(targetIdx);
+              setHeroPressedCard(targetIdx);
+              try {
+                if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+                  navigator.vibrate(8);
+                }
+              } catch {
+                // ignore
+              }
+              return;
+            }
+          }
+          if (dist > 4) {
+            applyElasticPullOffset(drag.idx, rawDx, rawDy, 20, 28, 10);
+          }
+          return;
+        }
+
+        // Mouse / pen press-and-pull drag
+        if (dist > 4) {
+          applyElasticPullOffset(drag.idx, rawDx, rawDy, 26, 36, 12);
+        }
+        return;
+      }
+
+      // Hover 3D inspection tilt + gilded sheen follow (mouse only, zero React re-render)
+      if (e.pointerType !== "mouse" || heroPulledIdxRef.current !== idx) return;
+      const shell = pullShellRefs.current[idx];
+      if (!shell) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+
+      if (heroTiltRafRef.current !== null) return;
+      heroTiltRafRef.current = window.requestAnimationFrame(() => {
+        heroTiltRafRef.current = null;
+        if (heroPulledIdxRef.current !== idx) return;
+        const activeShell = pullShellRefs.current[idx];
+        if (!activeShell) return;
+        activeShell.style.setProperty("--tilt-x", `${(-ny * 5 + 2.5).toFixed(2)}deg`);
+        activeShell.style.setProperty("--tilt-y", `${(nx * 6).toFixed(2)}deg`);
+        activeShell.style.setProperty("--sheen-x", `${((nx + 1) * 50).toFixed(1)}%`);
+        activeShell.style.setProperty("--sheen-y", `${((ny + 1) * 50).toFixed(1)}%`);
+      });
+    },
+    [applyElasticPullOffset, setHeroPressedCard, setHeroPulledCard]
+  );
+
+  const handleHeroCardPointerEnd = useCallback(
+    (idx: number, e: React.PointerEvent<HTMLDivElement>, isCancel: boolean) => {
+      if (e.pointerType === "mouse") {
+        try {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const drag = heroDragStateRef.current;
+      heroDragStateRef.current = null;
+
+      const activeShellIdx = drag?.idx ?? heroPressedIdxRef.current ?? idx;
+      const shell = pullShellRefs.current[activeShellIdx];
+      if (shell) {
+        shell.removeAttribute("data-dragging");
+        shell.style.setProperty("--drag-x", "0px");
+        shell.style.setProperty("--drag-y", "0px");
+      }
+
+      setHeroPressedCard(null);
+      if (!drag) return;
+
+      if (isCancel) {
+        if (drag.pointerType === "touch" && !drag.wasAlreadyPulled) {
+          setHeroPulledCard(null);
+        }
+        return;
+      }
+
+      if (drag.pointerType === "touch") {
+        if (!drag.wasAlreadyPulled || drag.moved || drag.scrubbed) {
+          scheduleSuppressNextClick();
+        }
+      } else if (drag.moved) {
+        scheduleSuppressNextClick();
+      }
+    },
+    [scheduleSuppressNextClick, setHeroPressedCard, setHeroPulledCard]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (heroLeaveTimerRef.current !== null) window.clearTimeout(heroLeaveTimerRef.current);
+      if (heroTiltRafRef.current !== null) window.cancelAnimationFrame(heroTiltRafRef.current);
+      if (suppressClickTimerRef.current !== null) window.clearTimeout(suppressClickTimerRef.current);
+    };
+  }, []);
 
   /* Modals state */
   const [selectedCard, setSelectedCard] = useState<DynamicCardItem | null>(null);
@@ -2813,6 +3145,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [isOracleOpen, setIsOracleOpen] = useState(false);
   const [isLifeConfigOpen, setIsLifeConfigOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isHeroFanActive || selectedCard) {
+      clearHeroCardPull();
+    }
+  }, [isHeroFanActive, selectedCard, clearHeroCardPull]);
+
+  useEffect(() => {
+    clearHeroCardPull();
+  }, [cards, mode, clearHeroCardPull]);
+
+  useEffect(() => {
+    if (heroPulledIdx === null) return;
+    const handleOutsidePointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest(".destiny-card-item, [data-hero-card-pill='true']")) {
+        return;
+      }
+      clearHeroCardPull();
+    };
+    const handleEscRetract = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        clearHeroCardPull();
+      }
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown, { passive: true });
+    document.addEventListener("keydown", handleEscRetract);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+      document.removeEventListener("keydown", handleEscRetract);
+    };
+  }, [heroPulledIdx, clearHeroCardPull]);
 
   /* Oracle mini-game state */
   const [oracleQuestion, setOracleQuestion] = useState("");
@@ -3588,6 +3952,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       };
     }
 
+    let currentRenderOpacity = 1;
+
     // Hàm áp dụng transform kết hợp giữa Dáng Quạt (Hero) và Trận Pháp Trải Rộng (Destiny)
     function applySlotTransform(
       slot: HTMLDivElement | null,
@@ -3605,16 +3971,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       const rot = fan.rot * (1 - f) + dest.rot * f;
       const sc = fan.scale * (1 - f) + dest.scale * f;
       const z = f > 0.5 ? dest.zIndex : fan.zIndex;
-      const isHidden = layer?.style.visibility === "hidden" || parseFloat(layer?.style.opacity || "1") < 0.15 || f < 0.05;
+      const isHidden = currentRenderOpacity < 0.15;
+      const isHeroModeNow = f < 0.5 && currentRenderOpacity >= 0.15;
+      const isPulledInHero =
+        isHeroModeNow &&
+        heroPulledIdxRef.current !== null &&
+        slot === slotRefs.current[heroPulledIdxRef.current];
+      const effectiveZ = isPulledInHero ? 65 : z;
 
+      slot.dataset.baseZ = z.toString();
+      slot.dataset.fanRot = fan.rot.toFixed(2);
+      slot.style.setProperty("--fan-counter-rot", `${(-fan.rot * 0.45).toFixed(2)}deg`);
+      slot.style.setProperty("--fan-counter-rot-press", `${(-fan.rot * 0.65).toFixed(2)}deg`);
       slot.style.pointerEvents = isHidden ? "none" : "auto";
+      slot.tabIndex = isHidden ? -1 : 0;
       slot.style.transform = `perspective(1200px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z}px) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
       slot.style.opacity = "1";
-      slot.style.zIndex = z.toString();
+      slot.style.zIndex = effectiveZ.toString();
     }
 
-    function renderCards(sX: number, sY: number, g: number, f: number, heroF: number = 0) {
-      if (stage) stage.style.transform = `translate3d(${sX.toFixed(2)}px, ${sY.toFixed(2)}px, 0)`;
+    function renderCards(sX: number, sY: number, g: number, f: number, heroF: number = 0, op: number = curOpacity) {
+      currentRenderOpacity = op;
+      const heroActiveNow = f < 0.5 && heroF > 0.5 && op >= 0.15;
+      if (stage) {
+        stage.style.transform = `translate3d(${sX.toFixed(2)}px, ${sY.toFixed(2)}px, 0)`;
+        stage.dataset.heroFan = heroActiveNow ? "true" : "false";
+      }
+      if (isHeroAltarRef.current !== heroActiveNow) {
+        isHeroAltarRef.current = heroActiveNow;
+        setIsHeroFanActive(heroActiveNow);
+        if (!heroActiveNow && (heroPulledIdxRef.current !== null || heroPressedIdxRef.current !== null)) {
+          heroPulledIdxRef.current = null;
+          heroPressedIdxRef.current = null;
+          setHeroPulledIdx(null);
+          setHeroPressedIdx(null);
+        }
+      }
 
       const w = window.innerWidth;
       const vh = window.innerHeight;
@@ -4216,7 +4608,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       curHero += dh * 0.16;
       curOpacity += dop * 0.22;
 
-      renderCards(curX, curY, curG, curF, curHero);
+      renderCards(curX, curY, curG, curF, curHero, curOpacity);
       if (layer) {
         layer.style.opacity = curOpacity.toFixed(3);
         layer.style.visibility = curOpacity <= 0.01 ? "hidden" : "visible";
@@ -4239,7 +4631,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         curF = tgtF;
         curHero = tgtHero;
         curOpacity = tgtOpacity;
-        renderCards(curX, curY, curG, curF, curHero);
+        renderCards(curX, curY, curG, curF, curHero, curOpacity);
         if (layer) {
           layer.style.opacity = curOpacity.toFixed(3);
           layer.style.visibility = curOpacity <= 0.01 ? "hidden" : "visible";
@@ -4259,7 +4651,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         curF = tgtF;
         curHero = tgtHero;
         curOpacity = tgtOpacity;
-        renderCards(curX, curY, curG, curF, curHero);
+        renderCards(curX, curY, curG, curF, curHero, curOpacity);
         if (layer) {
           layer.style.opacity = curOpacity.toFixed(3);
           layer.style.visibility = curOpacity <= 0.01 ? "hidden" : "visible";
@@ -4286,7 +4678,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         layer.style.visibility = "visible";
         layer.style.pointerEvents = "none";
       }
-      renderCards(0, 0, 0, 1, 0);
+      renderCards(0, 0, 0, 1, 0, 1);
     };
     window.addEventListener("scroll", requestTick, { passive: true });
     window.addEventListener("resize", requestTick, { passive: true });
@@ -8368,6 +8760,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
   /* ── Đổi quẻ nhanh ngay tại Huyền Đàn trên Hero (không cuộn trang) ── */
   const handleQuickShuffleInPlace = useCallback(() => {
+    clearHeroCardPull();
     setIsQuickShuffling(true);
     setIsKeepCards(false);
     const nextMenh = mode === "thap_nhi" ? rollRandomMenhBranch() : menhBranchNumber;
@@ -8387,7 +8780,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
     window.setTimeout(() => {
       setIsQuickShuffling(false);
     }, 450);
-  }, [mode, menhBranchNumber, isCard2Reversed, isRitualCompleted, isCard2AReversed, isCard2BReversed, recordDrawnSpreadToTemp]);
+  }, [mode, menhBranchNumber, isCard2Reversed, isRitualCompleted, isCard2AReversed, isCard2BReversed, recordDrawnSpreadToTemp, clearHeroCardPull]);
 
   /* ── Coin Toss Handler ── */
   const handleTossCoin = () => {
@@ -8900,20 +9293,157 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           will-change: transform, opacity;
           user-select: none;
           -webkit-user-select: none;
+          -webkit-touch-callout: none;
+          -webkit-tap-highlight-color: transparent;
+          outline: none;
+        }
+        .destiny-card-pull-shell {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          /* Mandatory base identity individual transforms to prevent stacking-context shift on hover/press */
+          translate: 0px 0px;
+          rotate: 0deg;
+          scale: 1;
+          transform: perspective(900px) rotateX(0deg) rotateY(0deg);
+          transform-origin: center 78%;
+          will-change: translate, rotate, scale, transform;
+          transition:
+            translate 360ms cubic-bezier(0.22, 1, 0.36, 1),
+            rotate 360ms cubic-bezier(0.22, 1, 0.36, 1),
+            scale 360ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 220ms ease-out;
+          transition-timing-function:
+            linear(0, 0.012 1%, 0.048 2.2%, 0.195 5%, 0.562 11.4%, 0.858 18.2%, 1.012 24.8%, 1.064 31%, 1.055 37.5%, 1.019 46.5%, 0.996 57%, 0.994 68%, 1.001 82%, 1),
+            linear(0, 0.012 1%, 0.048 2.2%, 0.195 5%, 0.562 11.4%, 0.858 18.2%, 1.012 24.8%, 1.064 31%, 1.055 37.5%, 1.019 46.5%, 0.996 57%, 0.994 68%, 1.001 82%, 1),
+            linear(0, 0.012 1%, 0.048 2.2%, 0.195 5%, 0.562 11.4%, 0.858 18.2%, 1.012 24.8%, 1.064 31%, 1.055 37.5%, 1.019 46.5%, 0.996 57%, 0.994 68%, 1.001 82%, 1),
+            ease-out;
+        }
+        .destiny-card-pull-shell[data-dragging="true"] {
+          transition-duration: 0ms, 180ms, 180ms, 120ms;
         }
         .destiny-card-inner {
-          transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease, filter 0.3s ease;
-          transform-origin: center bottom;
+          transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+          transform-origin: center center;
           box-shadow: 0 26px 65px rgba(0,0,0,0.28), 0 10px 24px rgba(0,0,0,0.22), 0 0 0 1px rgba(255,255,255,0.12), 0 0 28px rgba(196,150,62,0.16);
         }
-        .destiny-card-item:hover .destiny-card-inner {
-          transform: translateY(-12px) scale(1.04);
-          box-shadow: 0 34px 80px rgba(0,0,0,0.38), 0 14px 34px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.22), 0 0 38px rgba(196,150,62,0.38);
-          filter: brightness(1.05);
+        .destiny-card-pull-halo {
+          box-shadow:
+            0 36px 84px rgba(0,0,0,0.58),
+            0 16px 36px rgba(0,0,0,0.38),
+            0 0 0 1.5px rgba(243,229,171,0.58),
+            0 0 44px rgba(212,175,55,0.48);
+          opacity: 0;
+          transition: opacity 260ms ease-out;
+          will-change: opacity;
         }
-        .destiny-card-item:active .destiny-card-inner {
-          transform: translateY(-6px) scale(1.02);
-          transition-duration: 0.1s;
+        .destiny-card-pull-sheen {
+          background:
+            radial-gradient(
+              220px circle at var(--sheen-x, 50%) var(--sheen-y, 24%),
+              rgba(255, 248, 222, 0.28) 0%,
+              rgba(230, 211, 163, 0.11) 36%,
+              transparent 70%
+            ),
+            linear-gradient(
+              135deg,
+              rgba(255, 248, 222, 0.18) 0%,
+              transparent 42%,
+              rgba(201, 165, 90, 0.12) 100%
+            );
+          opacity: 0;
+          transition: opacity 260ms ease-out;
+          mix-blend-mode: screen;
+          will-change: opacity;
+        }
+        .destiny-card-gold-rim {
+          transition: border-color 240ms ease-out;
+        }
+        /* Thiên Bàn Huyền Đàn: hiệu ứng kéo lá bài ra khỏi quạt bài khi lia chuột / nhấn tay / focus */
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pulled"] .destiny-card-pull-shell {
+          translate: var(--drag-x, 0px) calc(var(--pull-y, -48px) + var(--drag-y, 0px));
+          rotate: var(--fan-counter-rot, 0deg);
+          scale: var(--pull-scale, 1.09);
+          transform: perspective(900px) rotateX(var(--tilt-x, 2.5deg)) rotateY(var(--tilt-y, 0deg));
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-pull-shell {
+          translate: var(--drag-x, 0px) calc(var(--pull-y, -48px) - 10px + var(--drag-y, 0px));
+          rotate: var(--fan-counter-rot-press, 0deg);
+          scale: var(--press-scale, 1.12);
+          transform: perspective(900px) rotateX(var(--tilt-x, 4deg)) rotateY(var(--tilt-y, 0deg));
+          transition-duration: 180ms, 220ms, 180ms, 140ms;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-pull-shell[data-dragging="true"] {
+          transition-duration: 0ms, 180ms, 160ms, 120ms;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="neighbor"] .destiny-card-pull-shell {
+          translate: var(--neighbor-shift-x, 0px) 6px;
+          rotate: var(--neighbor-tilt, 0deg);
+          scale: 0.97;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="neighbor"] .destiny-card-inner {
+          opacity: 0.86;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pulled"] .destiny-card-pull-halo,
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-pull-halo,
+        #cards-stage[data-hero-fan="false"] .destiny-card-item:hover .destiny-card-pull-halo {
+          opacity: 1;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pulled"] .destiny-card-pull-sheen {
+          opacity: 0.85;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-pull-sheen {
+          opacity: 1;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pulled"] .destiny-card-gold-rim,
+        #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-gold-rim {
+          border-color: rgba(243, 229, 171, 0.86) !important;
+        }
+        /* Bàn Trải Bài Giấy Tuyên Thành (khi cuộn xuống): giữ hiệu ứng nhấc nhẹ gọn gàng */
+        #cards-stage[data-hero-fan="false"] .destiny-card-item:hover .destiny-card-pull-shell {
+          translate: 0px -12px;
+          scale: 1.04;
+        }
+        #cards-stage[data-hero-fan="false"] .destiny-card-item:active .destiny-card-pull-shell {
+          translate: 0px -6px;
+          scale: 1.02;
+          transition-duration: 110ms;
+        }
+        /* Vòng chỉ báo focus bàn phím độ tương phản cao (WCAG) */
+        .destiny-card-item:focus-visible .destiny-card-inner {
+          outline: 2.5px solid #9E2A2B;
+          outline-offset: 4px;
+        }
+        #cards-stage[data-hero-fan="true"] .destiny-card-item:focus-visible .destiny-card-inner {
+          outline-color: #F3E5AB;
+        }
+        @supports not (translate: 0px) {
+          #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pulled"] .destiny-card-pull-shell {
+            transform: translate3d(0, var(--pull-y, -48px), 0) scale(var(--pull-scale, 1.09));
+          }
+          #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-pull-shell {
+            transform: translate3d(0, calc(var(--pull-y, -48px) - 10px), 0) scale(var(--press-scale, 1.12));
+          }
+          #cards-stage[data-hero-fan="false"] .destiny-card-item:hover .destiny-card-pull-shell {
+            transform: translate3d(0, -12px, 0) scale(1.04);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .destiny-card-pull-shell {
+            transition: opacity 150ms ease-out;
+          }
+          #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pulled"] .destiny-card-pull-shell,
+          #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="pressed"] .destiny-card-pull-shell {
+            translate: 0px -12px;
+            rotate: 0deg;
+            scale: 1.02;
+            transform: none;
+          }
+          #cards-stage[data-hero-fan="true"] .destiny-card-item[data-hero-state="neighbor"] .destiny-card-pull-shell {
+            translate: 0px 0px;
+            rotate: 0deg;
+            scale: 1;
+          }
         }
         @keyframes ritual-wiggle {
           0%, 100% { transform: translateX(0); }
@@ -9363,7 +9893,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           ══════════════════════════════════════════════════════════════════ */}
       <div id="landing-scroll" className="relative isolate z-10 -mt-16 w-full">
         {(() => {
-          const featuredCard = cards[mode === "khong_minh" && cards[2] ? 2 : cards.length - 1] || cards[0];
+          const defaultFeaturedCard = cards[mode === "khong_minh" && cards[2] ? 2 : cards.length - 1] || cards[0];
+          const isPreviewingPulledCard = isHeroFanActive && heroPulledIdx !== null && Boolean(cards[heroPulledIdx]);
+          const featuredCard = isPreviewingPulledCard ? cards[heroPulledIdx!] : defaultFeaturedCard;
           const featuredDisp = featuredCard ? getCardDisplay(featuredCard) : null;
           return (
         <section
@@ -9591,24 +10123,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 </a>
 
                 <a
-                  href={CONTACT_LINKS.wechatAppLink}
-                  onClick={(e) => handleWeChatLinkClick(e, "hero-wechat")}
+                  href={CONTACT_LINKS.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-emerald-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
                   title={t(
-                    "Nhấn để sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)",
-                    "Click to copy WeChat +84 386890390 (opens WeChat on mobile)"
+                    "Nhắn tin trực tiếp qua WhatsApp: +84 386890390",
+                    "Chat directly on WhatsApp: +84 386890390"
                   )}
                 >
-                  {getContactCopyStatus("hero-wechat") === "copied" ? (
-                    <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                  ) : (
-                    <WeChatIcon className="h-4 w-4 text-emerald-400" />
-                  )}
-                  <span>
-                    {getContactCopyStatus("hero-wechat") === "copied"
-                      ? t("Đã chép WeChat: +84 386890390", "Copied WeChat: +84 386890390")
-                      : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
-                  </span>
+                  <WhatsAppIcon className="h-4 w-4 text-emerald-400" />
+                  <span>{`WhatsApp: ${CONTACT_LINKS.whatsappPhone}`}</span>
                 </a>
 
                 <a
@@ -9685,7 +10210,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               </div>
 
               {/* Tâm điểm Thiên Bàn: Vòng Bát Quái kép ngược chiều + Hào quang nến + Điểm neo lá bài */}
-              <div className="relative z-10 flex min-h-[285px] flex-1 items-center justify-center py-5">
+              <div className="relative z-10 flex min-h-[300px] flex-1 items-center justify-center py-6 sm:min-h-[316px]">
                 {/* Hào quang 2800K ấm áp phía sau lá bài */}
                 <div
                   aria-hidden="true"
@@ -9733,21 +10258,37 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 <div className="relative z-20 mb-3 flex justify-center">
                   <button
                     type="button"
+                    data-hero-card-pill="true"
                     onClick={() => {
                       setModalCardView("both");
-                      setSelectedCard(featuredCard);
+                      setSelectedCard(mode === "khong_minh" && cards[2] ? cards[2] : featuredCard);
                     }}
-                    className="group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-[#C9A55A]/38 bg-[#18140F]/92 px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/80 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                    className={`group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/80 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] ${
+                      isPreviewingPulledCard
+                        ? "border-[#E6D3A3]/80 bg-[#231C13]/95 shadow-[0_8px_24px_rgba(212,175,55,0.24)]"
+                        : "border-[#C9A55A]/38 bg-[#18140F]/92"
+                    }`}
                     title={t("Nhấp để mở chi tiết 2 mặt thẻ bài & Hào Từ", "Inspect both sides and line text")}
                   >
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#C25A44] shadow-[0_0_8px_rgba(194,90,68,0.85)]" aria-hidden="true" />
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full transition-colors ${
+                        isPreviewingPulledCard
+                          ? "bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)]"
+                          : "bg-[#C25A44] shadow-[0_0_8px_rgba(194,90,68,0.85)]"
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
                       {featuredCard.symbol}
                     </span>
                     <span className="truncate font-serif font-semibold text-[#F2EBDD]">
                       {featuredDisp.name}
                     </span>
-                    <span className="hidden items-center gap-0.5 text-[11px] font-sans text-[#C9A55A] group-hover:text-[#EFE2C0] sm:inline-flex">
+                    <span
+                      className={`items-center gap-0.5 text-[11px] font-sans text-[#C9A55A] group-hover:text-[#EFE2C0] ${
+                        isPreviewingPulledCard ? "inline-flex text-[#EFE2C0]" : "hidden sm:inline-flex"
+                      }`}
+                    >
                       <span>{t("Soi quẻ", "Inspect")}</span>
                       <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                     </span>
@@ -10179,6 +10720,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         <div
           ref={stageRef}
           id="cards-stage"
+          data-hero-fan={isHeroFanActive ? "true" : "false"}
           className={`relative w-full max-w-[min(1240px,96vw)] overflow-visible will-change-transform ${
             mode === "thap_nhat" || mode === "thap_nhi"
               ? "h-[min(85vh,880px)]"
@@ -10190,21 +10732,109 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         >
           {cards.map((card, idx) => {
             const cardDisp = getCardDisplay(card);
+            const totalCards = cards.length;
+            const isHeroPressed = isHeroFanActive && heroPressedIdx === idx;
+            const isHeroPulled = isHeroFanActive && heroPulledIdx === idx;
+            const isHeroNeighbor = isHeroFanActive && heroPulledIdx !== null && heroPulledIdx !== idx;
+            const heroState = isHeroPressed
+              ? "pressed"
+              : isHeroPulled
+              ? "pulled"
+              : isHeroNeighbor
+              ? "neighbor"
+              : "idle";
+
+            let neighborShiftX = "0px";
+            let neighborTilt = "0deg";
+            if (isHeroNeighbor && heroPulledIdx !== null) {
+              const dist = idx - heroPulledIdx;
+              const dir = dist < 0 ? -1 : 1;
+              const absDist = Math.abs(dist);
+              const shiftMag =
+                totalCards >= 6
+                  ? absDist === 1
+                    ? 26
+                    : absDist === 2
+                    ? 16
+                    : 9
+                  : absDist === 1
+                  ? 18
+                  : absDist === 2
+                  ? 11
+                  : 6;
+              const tiltMag =
+                totalCards >= 6
+                  ? absDist === 1
+                    ? 3.2
+                    : absDist === 2
+                    ? 1.8
+                    : 0.9
+                  : absDist === 1
+                  ? 2.6
+                  : absDist === 2
+                  ? 1.4
+                  : 0.7;
+              neighborShiftX = `${dir * shiftMag}px`;
+              neighborTilt = `${(dir * tiltMag).toFixed(1)}deg`;
+            }
+
+            const pullY = totalCards <= 1 ? "-34px" : totalCards >= 6 ? "-68px" : "-48px";
+            const pullScale = totalCards <= 1 ? "1.07" : totalCards >= 6 ? "1.22" : "1.09";
+            const pressScale = totalCards <= 1 ? "1.10" : totalCards >= 6 ? "1.26" : "1.12";
+
             return (
             <div
               key={card.id + "-" + idx}
               ref={(el) => { slotRefs.current[idx] = el; }}
-              className={`destiny-card-item absolute left-1/2 top-1/2 ${
+              data-card-idx={idx}
+              data-hero-state={heroState}
+              role="button"
+              aria-label={t(`Lá bài ${cardDisp.name} — nhấn để soi quẻ`, `${cardDisp.name} card — inspect hexagram`)}
+              className={`destiny-card-item touch-pan-y absolute left-1/2 top-1/2 ${
                 card.type === "yao"
                   ? "w-44 h-52 sm:w-52 sm:h-60 md:w-56 md:h-66"
                   : "w-36 h-56 sm:w-44 sm:h-[272px] md:w-48 md:h-72"
               } -translate-x-1/2 -translate-y-1/2 will-change-transform`}
-              style={{
-                zIndex: 10 + idx,
-                opacity: 1,
-                pointerEvents: "auto",
+              style={
+                {
+                  "--pull-y": pullY,
+                  "--pull-scale": pullScale,
+                  "--press-scale": pressScale,
+                  "--neighbor-shift-x": neighborShiftX,
+                  "--neighbor-tilt": neighborTilt,
+                } as React.CSSProperties
+              }
+              onPointerEnter={(e) => handleHeroCardPointerEnter(idx, e)}
+              onPointerLeave={(e) => handleHeroCardPointerLeave(idx, e)}
+              onPointerDown={(e) => handleHeroCardPointerDown(idx, e)}
+              onPointerMove={(e) => handleHeroCardPointerMove(idx, e)}
+              onPointerUp={(e) => handleHeroCardPointerEnd(idx, e, false)}
+              onPointerCancel={(e) => handleHeroCardPointerEnd(idx, e, true)}
+              onFocus={() => {
+                if (isHeroAltarRef.current) {
+                  setHeroPulledCard(idx);
+                }
+              }}
+              onBlur={() => {
+                if (heroPulledIdxRef.current === idx && heroPressedIdxRef.current === null) {
+                  setHeroPulledCard(null);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setModalCardView("both");
+                  setSelectedCard(mode === "khong_minh" && cards[2] ? cards[2] : card);
+                } else if (e.key === "Escape" && isHeroAltarRef.current) {
+                  e.preventDefault();
+                  clearHeroCardPull();
+                }
               }}
               onClick={() => {
+                if (suppressNextCardClickRef.current) {
+                  suppressNextCardClickRef.current = false;
+                  return;
+                }
                 setModalCardView("both");
                 setSelectedCard(mode === "khong_minh" && cards[2] ? cards[2] : card);
               }}
@@ -10309,63 +10939,81 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 )}
 
               <div
-                className={`destiny-card-inner relative w-full h-full rounded-2xl overflow-hidden cursor-pointer bg-zinc-950/90 shadow-2xl transition-transform duration-500 ${
-                  (mode === "thap_tinh" && idx === 1 && isCard2Reversed) ||
-                  (mode === "thap_nhat" && ((idx === 1 && isCard2AReversed) || (idx === 2 && isCard2BReversed)))
-                    ? "rotate-180"
-                    : ""
-                } ${
-                  (mode === "thap_nhi" && card.isMenhCung) || (mode === "cuu_cung" && idx === 0) || (mode === "khong_minh" && idx === 2)
-                    ? "ring-2 ring-[#F59E0B] shadow-[0_0_28px_rgba(245,158,11,0.45)]"
-                    : ""
-                }`}
-                style={{ transformStyle: "preserve-3d", transformOrigin: "center center" }}
+                ref={(el) => { pullShellRefs.current[idx] = el; }}
+                className="destiny-card-pull-shell"
               >
-                <div className="relative w-full h-full flex items-center justify-center">
-                  {/* Nền tối dự phòng */}
-                  <div
-                    className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-3 text-center"
-                    style={{ background: "linear-gradient(160deg,#2D2820 0%,#1C1A15 100%)" }}
-                  >
-                    <span className="card-symbol text-3xl sm:text-4xl opacity-65 z-10">{card.symbol}</span>
-                    <div className="z-10 text-center">
-                      <span className="card-name text-white font-semibold text-xs sm:text-sm tracking-wider block">
-                        {cardDisp.name}
-                      </span>
-                      <span className="text-[10px] text-[#C4963E] block mt-0.5 opacity-80">
-                        {card.type === "yao" ? t("Hào Từ Chu Dịch", "I Ching Moving Line") : t("64 Quẻ Chu Dịch", "64 I Ching Hexagrams")}
-                      </span>
+                {/* Hào quang & bóng đổ hoàng kim compositor-only khi kéo lá bài ra */}
+                <div
+                  aria-hidden="true"
+                  className="destiny-card-pull-halo pointer-events-none absolute inset-0 -z-10 rounded-2xl"
+                />
+
+                <div
+                  className={`destiny-card-inner relative w-full h-full rounded-2xl overflow-hidden cursor-pointer bg-zinc-950/90 shadow-2xl ${
+                    (mode === "thap_tinh" && idx === 1 && isCard2Reversed) ||
+                    (mode === "thap_nhat" && ((idx === 1 && isCard2AReversed) || (idx === 2 && isCard2BReversed)))
+                      ? "rotate-180"
+                      : ""
+                  } ${
+                    (mode === "thap_nhi" && card.isMenhCung) || (mode === "cuu_cung" && idx === 0) || (mode === "khong_minh" && idx === 2)
+                      ? "ring-2 ring-[#F59E0B] shadow-[0_0_28px_rgba(245,158,11,0.45)]"
+                      : ""
+                  }`}
+                  style={{ transformStyle: "preserve-3d", transformOrigin: "center center" }}
+                >
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    {/* Nền tối dự phòng */}
+                    <div
+                      className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-3 text-center"
+                      style={{ background: "linear-gradient(160deg,#2D2820 0%,#1C1A15 100%)" }}
+                    >
+                      <span className="card-symbol text-3xl sm:text-4xl opacity-65 z-10">{card.symbol}</span>
+                      <div className="z-10 text-center">
+                        <span className="card-name text-white font-semibold text-xs sm:text-sm tracking-wider block">
+                          {cardDisp.name}
+                        </span>
+                        <span className="text-[10px] text-[#C4963E] block mt-0.5 opacity-80">
+                          {card.type === "yao" ? t("Hào Từ Chu Dịch", "I Ching Moving Line") : t("64 Quẻ Chu Dịch", "64 I Ching Hexagrams")}
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Ảnh thẻ bài (VI: assets/oss · EN: yilore-cards/en & assets/oss_en) */}
+                    <img
+                      alt={cardDisp.name}
+                      loading={idx === Math.floor(cards.length / 2) ? "eager" : "lazy"}
+                      decoding="async"
+                      draggable={false}
+                      className={`relative z-10 w-full h-full pointer-events-none select-none rounded-2xl ${
+                        card.type === "yao" ? "object-contain bg-zinc-950/90 drop-shadow-md" : "object-cover"
+                      }`}
+                      src={cardDisp.front}
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        target.onerror = null;
+                        const fallback = isEn
+                          ? `/yilore-cards/en/${card.hexNumber}a-en.webp`
+                          : card.type === "yao"
+                          ? `/assets/oss/${card.hexNumber}/${card.hexNumber}-${card.yaoNumber}a.webp`
+                          : `/assets/oss/${card.hexNumber}/${card.hexNumber}a.webp`;
+                        if (target.src !== fallback && !target.src.endsWith(fallback)) {
+                          target.src = fallback;
+                        }
+                      }}
+                    />
+
+                    {/* Tia ánh sáng phản chiếu hoàng kim khi kéo lá bài ra */}
+                    <div
+                      aria-hidden="true"
+                      className="destiny-card-pull-sheen pointer-events-none absolute inset-0 z-[18] rounded-2xl"
+                    />
+
+                    {/* Viền chỉ vàng */}
+                    <div
+                      className="destiny-card-gold-rim absolute inset-0 pointer-events-none rounded-2xl z-20"
+                      style={{ border: "1px solid rgba(196,150,62,0.32)" }}
+                    />
                   </div>
-
-                  {/* Ảnh thẻ bài (VI: assets/oss · EN: yilore-cards/en & assets/oss_en) */}
-                  <img
-                    alt={cardDisp.name}
-                    loading={idx === Math.floor(cards.length / 2) ? "eager" : "lazy"}
-                    decoding="async"
-                    className={`relative z-10 w-full h-full pointer-events-none select-none rounded-2xl ${
-                      card.type === "yao" ? "object-contain bg-zinc-950/90 drop-shadow-md" : "object-cover"
-                    }`}
-                    src={cardDisp.front}
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      target.onerror = null;
-                      const fallback = isEn
-                        ? `/yilore-cards/en/${card.hexNumber}a-en.webp`
-                        : card.type === "yao"
-                        ? `/assets/oss/${card.hexNumber}/${card.hexNumber}-${card.yaoNumber}a.webp`
-                        : `/assets/oss/${card.hexNumber}/${card.hexNumber}a.webp`;
-                      if (target.src !== fallback && !target.src.endsWith(fallback)) {
-                        target.src = fallback;
-                      }
-                    }}
-                  />
-
-                  {/* Viền chỉ vàng */}
-                  <div
-                    className="absolute inset-0 pointer-events-none rounded-2xl z-20"
-                    style={{ border: "1px solid rgba(196,150,62,0.32)" }}
-                  />
                 </div>
               </div>
             </div>
@@ -11273,21 +11921,14 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             <span>Zalo: {CONTACT_LINKS.zaloPhone}</span>
           </a>
           <a
-            href={CONTACT_LINKS.wechatAppLink}
-            onClick={(e) => handleWeChatLinkClick(e, "footer-wechat")}
+            href={CONTACT_LINKS.whatsappLink}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-emerald-400/90 hover:text-emerald-300 transition font-medium"
-            title={t("Sao chép số WeChat +84 386890390", "Copy WeChat +84 386890390")}
+            title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
           >
-            {getContactCopyStatus("footer-wechat") === "copied" ? (
-              <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
-            ) : (
-              <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
-            )}
-            <span>
-              {getContactCopyStatus("footer-wechat") === "copied"
-                ? t("Đã chép WeChat: +84 386890390", "Copied WeChat: +84 386890390")
-                : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
-            </span>
+            <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
+            <span>{`WhatsApp: ${CONTACT_LINKS.whatsappPhone} ↗`}</span>
           </a>
           <a
             href={CONTACT_LINKS.paypalSendLink}

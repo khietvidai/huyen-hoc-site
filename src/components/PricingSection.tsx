@@ -33,9 +33,9 @@ import { NavTab } from "./Header";
 import { BrandMark, LuopanRing } from "./BrandMark";
 import { AppUser } from "../services/authService";
 import { useLanguage } from "../i18n/LanguageContext";
-import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
-import { WeChatIcon, PayPalIcon } from "./ContactIcons";
+import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
 
 export interface PricingSectionProps {
   onNavigateTab: (tab: NavTab) => void;
@@ -327,16 +327,6 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
     getStatus: getContactCopyStatus,
   } = useCopyFeedback(2400);
 
-  const handleWeChatClick = (e: React.MouseEvent<HTMLAnchorElement>, key: string) => {
-    if (!isMobileDevice()) e.preventDefault();
-    void triggerContactCopy(
-      key,
-      CONTACT_LINKS.wechatPhone,
-      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
-    );
-  };
-
   const handlePayPalClick = (key: string) => {
     void triggerContactCopy(
       key,
@@ -474,21 +464,16 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
               <span className="tabular-nums font-semibold">{ZALO_PHONE}</span>
             </a>
             <a
-              href={CONTACT_LINKS.wechatAppLink}
-              onClick={(e) => handleWeChatClick(e, "pricing-hero-wechat")}
+              href={CONTACT_LINKS.whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
               className="royal-link !text-emerald-300 hover:!text-emerald-200"
-              title={t("Sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)", "Copy WeChat +84 386890390 (opens WeChat on mobile)")}
+              title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
             >
-              {getContactCopyStatus("pricing-hero-wechat") === "copied" ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-              ) : (
-                <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
-              )}
+              <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                {getContactCopyStatus("pricing-hero-wechat") === "copied"
-                  ? t("Đã chép WeChat:", "Copied WeChat:")
-                  : "WeChat:"}{" "}
-                <span className="tabular-nums font-semibold">{CONTACT_LINKS.wechatPhone}</span>
+                WhatsApp:{" "}
+                <span className="tabular-nums font-semibold">{CONTACT_LINKS.whatsappPhone}</span>
               </span>
             </a>
             <a
@@ -863,21 +848,14 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
               <span>{t(`Nhảy Qua Zalo: ${ZALO_PHONE}`, `Zalo: ${ZALO_PHONE}`)}</span>
             </a>
             <a
-              href={CONTACT_LINKS.wechatAppLink}
-              onClick={(e) => handleWeChatClick(e, "pricing-bar-wechat")}
+              href={CONTACT_LINKS.whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
               className="px-3.5 py-2.5 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-600/50 font-serif font-bold text-xs transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-              title={t("Sao chép số WeChat +84 386890390", "Copy WeChat +84 386890390")}
+              title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
             >
-              {getContactCopyStatus("pricing-bar-wechat") === "copied" ? (
-                <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
-              ) : (
-                <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
-              )}
-              <span>
-                {getContactCopyStatus("pricing-bar-wechat") === "copied"
-                  ? t("Đã chép WeChat", "Copied WeChat")
-                  : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
-              </span>
+              <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{`WhatsApp: ${CONTACT_LINKS.whatsappPhone}`}</span>
             </a>
           </div>
         </div>
@@ -1013,24 +991,18 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
                   <QrCode className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
                 </button>
 
-                {/* Kênh quốc tế: WeChat & PayPal */}
+                {/* Kênh quốc tế: WhatsApp & PayPal */}
                 <div className="grid grid-cols-2 gap-1.5 pt-1">
                   <a
-                    href={CONTACT_LINKS.wechatAppLink}
-                    onClick={(e) => handleWeChatClick(e, "pricing-vip-wechat")}
+                    href={CONTACT_LINKS.whatsappLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleRegisterMembership}
                     className="flex items-center justify-center gap-1 py-2 px-2 rounded-xl text-[11px] font-serif font-semibold text-emerald-200 bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-700/50 transition-all"
-                    title={t(`WeChat: ${CONTACT_LINKS.wechatPhone} (Nhấn để sao chép)`, `WeChat: ${CONTACT_LINKS.wechatPhone} (Click to copy)`)}
+                    title={t(`Nhắn tin trực tiếp qua WhatsApp: ${CONTACT_LINKS.whatsappPhone}`, `Chat directly on WhatsApp: ${CONTACT_LINKS.whatsappPhone}`)}
                   >
-                    {getContactCopyStatus("pricing-vip-wechat") === "copied" ? (
-                      <Check className="w-3 h-3 text-emerald-300 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <WeChatIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {getContactCopyStatus("pricing-vip-wechat") === "copied"
-                        ? t("Đã chép", "Copied")
-                        : "WeChat"}
-                    </span>
+                    <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate">WhatsApp</span>
                   </a>
                   <a
                     href={CONTACT_LINKS.paypalSendLink}
@@ -1244,21 +1216,16 @@ ${!isMember ? `- Quyền lợi Hội Viên sau khi đăng ký: ${selectedConsult
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <a
-                    href={CONTACT_LINKS.wechatAppLink}
-                    onClick={(e) => handleWeChatClick(e, "pricing-modal-wechat")}
+                    href={CONTACT_LINKS.whatsappLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleCopyConsultation}
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-200 border border-emerald-700/50 font-serif font-semibold text-xs transition-all"
-                    title={t("Sao chép số WeChat +84 386890390", "Copy WeChat +84 386890390")}
+                    title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390 & tự động sao chép thông tin", "Open WhatsApp +84 386890390 & copy consultation details")}
                   >
-                    {getContactCopyStatus("pricing-modal-wechat") === "copied" ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <WeChatIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {getContactCopyStatus("pricing-modal-wechat") === "copied"
-                        ? t("Đã chép WeChat!", "WeChat Copied!")
-                        : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
-                    </span>
+                    <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate">{`WhatsApp: ${CONTACT_LINKS.whatsappPhone}`}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                   </a>
 
                   <a

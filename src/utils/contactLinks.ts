@@ -5,17 +5,12 @@ export const CONTACT_LINKS = {
   zaloPhoneRaw: "0902853305",
   zaloLink: "https://zalo.me/0902853305",
   zaloGroupLink: "https://zalo.me/g/vwzsqvnh3gdbzst2psyh",
-  wechatPhone: "+84 386890390",
-  wechatPhoneRaw: "+84386890390",
-  wechatAppLink: "weixin://",
+  whatsappPhone: "+84 386890390",
+  whatsappPhoneRaw: "+84386890390",
+  whatsappLink: "https://wa.me/84386890390",
   paypalEmail: "thedat.hk@gmail.com",
   paypalSendLink: "https://www.paypal.com/myaccount/transfer/homepage",
 } as const;
-
-export function isMobileDevice(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent);
-}
 
 function legacyCopy(text: string): boolean {
   if (typeof document === "undefined") return false;

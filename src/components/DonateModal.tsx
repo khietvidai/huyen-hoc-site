@@ -12,9 +12,9 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
-import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
-import { WeChatIcon, PayPalIcon } from "./ContactIcons";
+import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
 
 export interface DonateModalProps {
   isOpen: boolean;
@@ -40,7 +40,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
   const PHONE_NUMBER = CONTACT_LINKS.zaloPhoneRaw;
   const FORMATTED_PHONE = CONTACT_LINKS.zaloPhoneDots;
   const ACCOUNT_HOLDER = CONTACT_LINKS.accountHolder;
-  const WECHAT_PHONE = CONTACT_LINKS.wechatPhone;
+  const WHATSAPP_PHONE = CONTACT_LINKS.whatsappPhone;
   const PAYPAL_EMAIL = CONTACT_LINKS.paypalEmail;
   
   const baseUrl = import.meta.env.BASE_URL || "./";
@@ -49,7 +49,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
   const FALLBACK_QR_URL = `${cleanBase}donate-qr.png`;
 
   const phoneCopyStatus = getStatus("phone");
-  const wechatCopyStatus = getStatus("wechat");
+  const whatsappCopyStatus = getStatus("whatsapp");
   const paypalCopyStatus = getStatus("paypal");
 
   const handleCopyPhone = () => {
@@ -61,12 +61,12 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
     );
   };
 
-  const handleCopyWeChat = () => {
+  const handleCopyWhatsApp = () => {
     void triggerCopy(
-      "wechat",
-      WECHAT_PHONE,
-      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
-      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+      "whatsapp",
+      WHATSAPP_PHONE,
+      t("Đã sao chép số WhatsApp +84 386890390", "WhatsApp number +84 386890390 copied"),
+      t("Không thể sao chép số WhatsApp", "Failed to copy WhatsApp number")
     );
   };
 
@@ -233,46 +233,45 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
               </div>
             </div>
 
-            {/* WeChat */}
+            {/* WhatsApp */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gold-900/80">
               <div className="flex items-center gap-1.5 text-ivory-400">
-                <WeChatIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>{t("WeChat liên hệ:", "WeChat:")}</span>
+                <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>{t("WhatsApp liên hệ:", "WhatsApp:")}</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <a
-                  href={CONTACT_LINKS.wechatAppLink}
-                  onClick={(e) => {
-                    if (!isMobileDevice()) e.preventDefault();
-                    handleCopyWeChat();
-                  }}
+                  href={CONTACT_LINKS.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-mono font-bold text-emerald-300 hover:text-emerald-200 underline underline-offset-2 text-xs sm:text-sm inline-flex items-center gap-1 transition-colors"
                   title={t(
-                    "Mở WeChat & tự động sao chép số +84 386890390",
-                    "Open WeChat & copy +84 386890390"
+                    "Nhắn tin trực tiếp qua WhatsApp +84 386890390",
+                    "Chat directly on WhatsApp +84 386890390"
                   )}
                 >
-                  <span>{WECHAT_PHONE}</span>
+                  <span>{WHATSAPP_PHONE}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                 </a>
                 <button
                   type="button"
-                  onClick={handleCopyWeChat}
-                  aria-label={t("Sao chép số WeChat", "Copy WeChat number")}
+                  onClick={handleCopyWhatsApp}
+                  aria-label={t("Sao chép số WhatsApp", "Copy WhatsApp number")}
                   className={`min-h-6 min-w-6 px-2 py-0.5 rounded text-[11px] font-sans font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                    wechatCopyStatus === "copied"
+                    whatsappCopyStatus === "copied"
                       ? "bg-emerald-950 text-emerald-300 border border-emerald-600/50"
-                      : wechatCopyStatus === "failed"
+                      : whatsappCopyStatus === "failed"
                         ? "bg-rose-950 text-rose-300 border border-rose-600/50"
                         : "bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-700/60"
                   }`}
-                  title={t("Sao chép số WeChat", "Copy WeChat number")}
+                  title={t("Sao chép số WhatsApp", "Copy WhatsApp number")}
                 >
-                  {wechatCopyStatus === "copied" ? (
+                  {whatsappCopyStatus === "copied" ? (
                     <>
                       <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
                       <span>{t("Đã chép", "Copied")}</span>
                     </>
-                  ) : wechatCopyStatus === "failed" ? (
+                  ) : whatsappCopyStatus === "failed" ? (
                     <span>{t("Lỗi chép", "Copy failed")}</span>
                   ) : (
                     <>
