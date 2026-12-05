@@ -40,6 +40,9 @@ import { LandingPage, TEMPORARILY_HIDE_OTHER_SPREADS } from "./components/Landin
 import type { WorkspaceTab, DivinationReadingData } from "./components/GoogleWorkspaceModal";
 import { AuthModal } from "./components/AuthModal";
 import { DonateModal } from "./components/DonateModal";
+import { WeChatIcon, PayPalIcon } from "./components/ContactIcons";
+import { CONTACT_LINKS, isMobileDevice } from "./utils/contactLinks";
+import { useCopyFeedback } from "./utils/useCopyFeedback";
 import { AuthService, AppUser } from "./services/authService";
 import { useLanguage } from "./i18n/LanguageContext";
 import { CATEGORIES_EN, QUESTION_SUGGESTIONS_EN } from "./i18n/translations";
@@ -408,6 +411,11 @@ export default function App() {
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const {
+    liveMessage: footerContactLiveMsg,
+    triggerCopy: triggerFooterCopy,
+    getStatus: getFooterCopyStatus,
+  } = useCopyFeedback(2400);
 
   // Authentication & Member state
   const [currentUser, setCurrentUser] = useState<AppUser | null>(() => AuthService.getCurrentUser());
@@ -1547,14 +1555,16 @@ export default function App() {
 
               <div className="mt-5 flex items-center justify-center gap-4">
                 <span className="h-px w-10 sm:w-16 bg-gold-700" />
-                <span className="font-serif text-base sm:text-lg tracking-[0.35em] text-gold-400">齋戒沐浴</span>
+                <span className="font-serif text-base sm:text-lg tracking-[0.35em] text-gold-400">
+                  {t("齋戒沐浴", "PURIFICATION & STILLNESS")}
+                </span>
                 <span className="h-px w-10 sm:w-16 bg-gold-700" />
               </div>
 
               <p className="mt-5 text-sm sm:text-[15px] leading-relaxed text-ivory-300 font-serif">
                 {isEn ? (
                   <>
-                    Before consulting the oracle, ancient sages practiced <strong className="text-gold-300 font-medium">Purification &amp; Stillness (齋戒沐浴)</strong>: cleansing the hands and quieting the mind of restless distractions. When body and mind are clear, the hexagram resonates naturally with Heaven and Earth.
+                    Before consulting the oracle, ancient sages practiced <strong className="text-gold-300 font-medium">Purification &amp; Stillness</strong>: cleansing the hands and quieting the mind of restless distractions. When body and mind are clear, the hexagram resonates naturally with Heaven and Earth.
                   </>
                 ) : (
                   <>
@@ -1667,7 +1677,7 @@ export default function App() {
             <div className="relative z-10 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C4963E]/30 pb-3.5">
                 <div className="flex items-center gap-3">
-                  <span className="royal-seal w-8 h-8 text-xs shrink-0">印</span>
+                  <span className="royal-seal w-8 h-8 text-xs shrink-0">{isEn ? "✦" : "印"}</span>
                   <div>
                     <div className="text-[10.5px] font-sans font-bold uppercase tracking-[0.22em] text-[#8A6A2F]">
                       {t("Hương Án Khởi Niệm · Thành Tâm Thỉnh Vấn", "Incense Altar of Intent · Sincere Inquiry")}
@@ -3029,16 +3039,62 @@ export default function App() {
               👑 {t("Báo Giá VIP", "VIP Services")}
             </button>
             <a
-              href="https://zalo.me/g/vwzsqvnh3gdbzst2psyh"
+              href={CONTACT_LINKS.zaloGroupLink}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#D4AF37] hover:underline font-semibold font-serif"
             >
               💬 {t("Nhóm Zalo Cửu Nhị ↗", "Cuu Nhi Community ↗")}
             </a>
+            <a
+              href={CONTACT_LINKS.wechatAppLink}
+              onClick={(e) => {
+                if (!isMobileDevice()) e.preventDefault();
+                void triggerFooterCopy(
+                  "app-footer-wechat",
+                  CONTACT_LINKS.wechatPhone,
+                  t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
+                  t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+                );
+              }}
+              className="inline-flex items-center gap-1.5 text-emerald-400 hover:underline font-semibold font-serif"
+              title={t("Nhấn để sao chép số WeChat +84 386890390", "Click to copy WeChat +84 386890390")}
+            >
+              <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                {getFooterCopyStatus("app-footer-wechat") === "copied"
+                  ? t("Đã chép WeChat: +84 386890390", "Copied WeChat: +84 386890390")
+                  : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
+              </span>
+            </a>
+            <a
+              href={CONTACT_LINKS.paypalSendLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                void triggerFooterCopy(
+                  "app-footer-paypal",
+                  CONTACT_LINKS.paypalEmail,
+                  t("Đã sao chép tài khoản PayPal thedat.hk@gmail.com", "PayPal account thedat.hk@gmail.com copied"),
+                  t("Không thể sao chép tài khoản PayPal", "Failed to copy PayPal account")
+                );
+              }}
+              className="inline-flex items-center gap-1.5 text-sky-400 hover:underline font-semibold font-serif"
+              title={t("Mở PayPal & sao chép thedat.hk@gmail.com", "Open PayPal & copy thedat.hk@gmail.com")}
+            >
+              <PayPalIcon className="w-3.5 h-3.5 text-sky-400" />
+              <span>
+                {getFooterCopyStatus("app-footer-paypal") === "copied"
+                  ? t("Đã chép PayPal!", "PayPal Copied!")
+                  : `PayPal: ${CONTACT_LINKS.paypalEmail} ↗`}
+              </span>
+            </a>
+            <span className="sr-only" role="status">
+              {footerContactLiveMsg}
+            </span>
           </div>
           <p className="text-[11px] uppercase tracking-[0.24em] text-stone-500 m-0">
-            {t("Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm", "Cuu Nhi I Ching Tarot · 周易塔羅 · 5,000 Years of Classical Wisdom")}
+            {t("Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm", "Cuu Nhi I Ching Tarot · Book of Changes · 5,000 Years of Classical Wisdom")}
           </p>
         </div>
       </footer>

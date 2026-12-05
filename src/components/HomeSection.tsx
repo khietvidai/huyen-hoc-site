@@ -27,6 +27,7 @@ import {
   Crown,
   Heart,
   QrCode,
+  ExternalLink,
 } from "lucide-react";
 import { NavTab } from "./Header";
 import { BrandMark, LuopanRing } from "./BrandMark";
@@ -38,6 +39,10 @@ import {
 import { CardVisual } from "./CardVisual";
 import { AppUser } from "../services/authService";
 import { TEMPORARILY_HIDE_OTHER_SPREADS } from "./LandingPage";
+import { useLanguage } from "../i18n/LanguageContext";
+import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { useCopyFeedback } from "../utils/useCopyFeedback";
+import { WeChatIcon, PayPalIcon } from "./ContactIcons";
 
 export interface HomeSectionProps {
   onNavigateTab: (tab: NavTab) => void;
@@ -62,6 +67,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
   onOpenAuthModal,
   onOpenDonateModal,
 }) => {
+  const { t } = useLanguage();
   const isRegistered = Boolean(currentUser);
   const isVip = Boolean(currentUser);
   const [activeSpreadTab, setActiveSpreadTab] = useState<SpreadCategory>("summary");
@@ -70,7 +76,11 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
   const [exampleFilter, setExampleFilter] = useState<
     "all" | "1_card" | "2_card" | "3_card" | "that_tinh" | "thap_tinh"
   >("all");
-  const [copiedPhone, setCopiedPhone] = useState(false);
+  const {
+    liveMessage: contactLiveMsg,
+    triggerCopy: triggerContactCopy,
+    getStatus: getContactCopyStatus,
+  } = useCopyFeedback(2200);
 
   const handleScrollToRitual = () => {
     setHighlightRitual(true);
@@ -95,18 +105,35 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
     }, 2400);
   };
 
-  const ZALO_PHONE = "090 285 3305";
-  const ZALO_LINK = "https://zalo.me/0902853305";
-  const ZALO_GROUP_LINK = "https://zalo.me/g/vwzsqvnh3gdbzst2psyh";
+  const ZALO_PHONE = CONTACT_LINKS.zaloPhone;
+  const ZALO_LINK = CONTACT_LINKS.zaloLink;
+  const ZALO_GROUP_LINK = CONTACT_LINKS.zaloGroupLink;
 
   const handleCopyPhone = () => {
-    try {
-      navigator.clipboard.writeText("0902853305");
-      setCopiedPhone(true);
-      setTimeout(() => setCopiedPhone(false), 2000);
-    } catch {
-      // ignore
-    }
+    void triggerContactCopy(
+      "home-phone",
+      CONTACT_LINKS.zaloPhoneRaw,
+      t("Đã sao chép số Hotline 090 285 3305", "Hotline number copied"),
+      t("Không thể sao chép số điện thoại", "Failed to copy phone number")
+    );
+  };
+
+  const handleCopyWeChat = () => {
+    void triggerContactCopy(
+      "home-wechat",
+      CONTACT_LINKS.wechatPhone,
+      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
+      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+    );
+  };
+
+  const handleCopyPayPal = () => {
+    void triggerContactCopy(
+      "home-paypal",
+      CONTACT_LINKS.paypalEmail,
+      t("Đã sao chép tài khoản PayPal thedat.hk@gmail.com", "PayPal account thedat.hk@gmail.com copied"),
+      t("Không thể sao chép tài khoản PayPal", "Failed to copy PayPal account")
+    );
   };
 
   const filteredExamples = SPREAD_EXAMPLES.filter((ex) => {
@@ -814,28 +841,35 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <span className="sr-only" role="status">
+          {contactLiveMsg}
+        </span>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Card 1: Hotline & Zalo Trực Tiếp */}
           <div className="royal-card p-6 sm:p-7 flex flex-col justify-between space-y-5">
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-gold-600/50 flex items-center justify-center text-gold-300">
-                <Phone className="w-6 h-6" />
+                <Phone className="w-6 h-6" aria-hidden="true" />
               </div>
 
               <div>
                 <span className="text-[11px] font-sans uppercase tracking-[0.2em] text-gold-500 block">
-                  Hotline / Zalo Riêng
+                  {t("Hotline / Zalo Riêng", "Direct Hotline / Zalo")}
                 </span>
                 <h3 className="font-display text-2xl text-gold-300 mt-1 tabular-nums">
                   {ZALO_PHONE}
                 </h3>
                 <span className="text-xs text-ivory-500 font-serif block mt-1">
-                  Cửu Nhị Phong Thủy Mệnh Lý &amp; Kinh Dịch
+                  {t("Cửu Nhị Phong Thủy Mệnh Lý & Kinh Dịch", "Cuu Nhi Feng Shui, Metaphysics & I Ching")}
                 </span>
               </div>
 
               <p className="text-xs text-ivory-400 font-serif leading-relaxed">
-                Hỗ trợ giải đáp thắc mắc phương pháp bốc bài, tiếp nhận hình ảnh quẻ bốc trên web để luận giải trực tiếp qua Zalo.
+                {t(
+                  "Hỗ trợ giải đáp thắc mắc phương pháp bốc bài, tiếp nhận hình ảnh quẻ bốc trên web để luận giải trực tiếp qua Zalo.",
+                  "Direct guidance on divination methods and personal hexagram interpretation via Zalo."
+                )}
               </p>
             </div>
 
@@ -846,27 +880,155 @@ export const HomeSection: React.FC<HomeSectionProps> = ({
                 rel="noopener noreferrer"
                 className="royal-btn w-full !py-2.5 !text-xs text-center flex items-center justify-center gap-2"
               >
-                <MessageSquare className="w-4 h-4" />
-                <span>Nhắn Tin Zalo Ngay</span>
+                <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                <span>{t("Nhắn Tin Zalo Ngay", "Message on Zalo")}</span>
               </a>
 
               <div className="flex items-center gap-2">
                 <a
-                  href="tel:0902853305"
+                  href={`tel:${CONTACT_LINKS.zaloPhoneRaw}`}
                   className="flex-1 royal-btn-ghost !py-2 !text-xs text-center flex items-center justify-center gap-1.5"
                 >
-                  <Phone className="w-3.5 h-3.5 text-gold-500" />
-                  <span>Gọi Điện</span>
+                  <Phone className="w-3.5 h-3.5 text-gold-500" aria-hidden="true" />
+                  <span>{t("Gọi Điện", "Call")}</span>
                 </a>
 
                 <button
                   type="button"
                   onClick={handleCopyPhone}
-                  className="px-3 py-2 rounded-[2px] border border-gold-700/60 hover:border-gold-400 text-xs text-gold-300 flex items-center gap-1 cursor-pointer transition-colors"
-                  title="Sao chép số điện thoại"
+                  aria-label={t("Sao chép số Hotline Zalo", "Copy Hotline Zalo number")}
+                  className="min-h-8 px-3 py-2 rounded-[2px] border border-gold-700/60 hover:border-gold-400 text-xs text-gold-300 flex items-center gap-1 cursor-pointer transition-colors"
+                  title={t("Sao chép số điện thoại", "Copy phone number")}
                 >
-                  {copiedPhone ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedPhone ? "Đã chép" : "Copy"}</span>
+                  {getContactCopyStatus("home-phone") === "copied" ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {getContactCopyStatus("home-phone") === "copied"
+                      ? t("Đã chép", "Copied")
+                      : getContactCopyStatus("home-phone") === "failed"
+                        ? t("Lỗi chép", "Copy failed")
+                        : t("Copy", "Copy")}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: WeChat & PayPal Quốc Tế */}
+          <div className="royal-card p-6 sm:p-7 flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                  <WeChatIcon className="w-6 h-6" />
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/40 flex items-center justify-center text-sky-400">
+                  <PayPalIcon className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div>
+                <span className="text-[11px] font-sans uppercase tracking-[0.2em] text-gold-500 block">
+                  {t("Liên Hệ & Thanh Toán Quốc Tế", "International Contact & Payment")}
+                </span>
+                <h3 className="font-display text-2xl text-ivory-100 mt-1">
+                  WeChat &amp; PayPal
+                </h3>
+                <span className="text-xs text-ivory-500 font-serif block mt-1">
+                  {t("Hỗ trợ kết nối toàn cầu & ủng hộ / thanh toán qua PayPal", "Global consultation via WeChat & support/payment via PayPal")}
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs font-serif">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#140E08]/90 border border-emerald-800/40">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-300 font-sans font-semibold">
+                    <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>WeChat:</span>
+                  </span>
+                  <span className="font-mono font-bold text-emerald-200 tabular-nums">
+                    {CONTACT_LINKS.wechatPhone}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#140E08]/90 border border-sky-800/40">
+                  <span className="inline-flex items-center gap-1.5 text-sky-300 font-sans font-semibold">
+                    <PayPalIcon className="w-3.5 h-3.5 text-sky-400" />
+                    <span>PayPal:</span>
+                  </span>
+                  <span className="font-mono font-bold text-sky-200 truncate">
+                    {CONTACT_LINKS.paypalEmail}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-3 border-t border-gold-800">
+              <div className="flex items-center gap-2">
+                <a
+                  href={CONTACT_LINKS.wechatAppLink}
+                  onClick={(e) => {
+                    if (!isMobileDevice()) e.preventDefault();
+                    handleCopyWeChat();
+                  }}
+                  className="flex-1 royal-btn !py-2.5 !text-xs text-center flex items-center justify-center gap-1.5"
+                  title={t("Sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)", "Copy WeChat +84 386890390 (opens WeChat on mobile)")}
+                >
+                  {getContactCopyStatus("home-wechat") === "copied" ? (
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <WeChatIcon className="w-4 h-4" />
+                  )}
+                  <span>
+                    {getContactCopyStatus("home-wechat") === "copied"
+                      ? t("Đã chép WeChat", "WeChat Copied")
+                      : t("Chép / Mở WeChat", "Copy / Open WeChat")}
+                  </span>
+                </a>
+
+                <a
+                  href={`tel:${CONTACT_LINKS.wechatPhoneRaw}`}
+                  className="px-3 py-2.5 rounded-[2px] border border-gold-700/60 hover:border-gold-400 text-xs text-gold-300 flex items-center gap-1 transition-colors"
+                  title={t("Gọi số +84 386890390", "Call +84 386890390")}
+                >
+                  <Phone className="w-3.5 h-3.5 text-gold-500" aria-hidden="true" />
+                  <span>{t("Gọi", "Call")}</span>
+                </a>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <a
+                  href={CONTACT_LINKS.paypalSendLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleCopyPayPal}
+                  className="flex-1 royal-btn-ghost !py-2 !text-xs text-center flex items-center justify-center gap-1.5 !border-sky-600/50 !text-sky-300 hover:!border-sky-400"
+                  title={t("Mở PayPal & sao chép thedat.hk@gmail.com", "Open PayPal & copy thedat.hk@gmail.com")}
+                >
+                  <PayPalIcon className="w-3.5 h-3.5 text-sky-400" />
+                  <span>{t("Mở PayPal", "Open PayPal")}</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
+
+                <button
+                  type="button"
+                  onClick={handleCopyPayPal}
+                  aria-label={t("Sao chép tài khoản PayPal", "Copy PayPal account")}
+                  className="min-h-8 px-3 py-2 rounded-[2px] border border-sky-700/60 hover:border-sky-400 text-xs text-sky-300 flex items-center gap-1 cursor-pointer transition-colors"
+                  title={t("Sao chép tài khoản PayPal", "Copy PayPal account")}
+                >
+                  {getContactCopyStatus("home-paypal") === "copied" ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {getContactCopyStatus("home-paypal") === "copied"
+                      ? t("Đã chép", "Copied")
+                      : getContactCopyStatus("home-paypal") === "failed"
+                        ? t("Lỗi chép", "Copy failed")
+                        : t("Copy", "Copy")}
+                  </span>
                 </button>
               </div>
             </div>

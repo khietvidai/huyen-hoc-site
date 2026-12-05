@@ -36,6 +36,9 @@ import { BrandLockup } from "./BrandMark";
 import { AppUser } from "../services/authService";
 import { MemberProfileModal } from "./MemberProfileModal";
 import { useLanguage } from "../i18n/LanguageContext";
+import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { useCopyFeedback } from "../utils/useCopyFeedback";
+import { WeChatIcon, PayPalIcon } from "./ContactIcons";
 
 export type NavTab =
   | "home"
@@ -114,6 +117,11 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenDonateModal,
 }) => {
   const { lang, setLang, isEn, t } = useLanguage();
+  const {
+    liveMessage: contactLiveMsg,
+    triggerCopy: triggerContactCopy,
+    getStatus: getContactCopyStatus,
+  } = useCopyFeedback(2400);
   const [isNavMenuOpen, setIsNavMenuOpen] = useState(false);
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   const [isFontSizeMenuOpen, setIsFontSizeMenuOpen] = useState(false);
@@ -202,35 +210,35 @@ export const Header: React.FC<HeaderProps> = ({
     {
       id: "home",
       label: t("Trang Chủ", "Home"),
-      chinese: "首頁",
+      chinese: t("首頁", "HOME"),
       desc: t("Phương pháp bốc bài I Ching Tarot & thông tin liên lạc Cửu Nhị", "I Ching Tarot spreads, Zhuge Liang Oracle & Sanctuary Home"),
       icon: Home,
     },
     {
       id: "yilore",
-      label: t("Ứng Dụng Yilore", "Destiny Workspace"),
-      chinese: "易羅系統",
+      label: t("Sổ Tay Cửu Nhị", "Destiny Workspace"),
+      chinese: t("易羅系統", "WORKSPACE"),
       desc: t("Hệ thống Sổ Tay Mệnh Lý, Chỉ Dẫn Hàng Ngày, Trò Chuyện, Lịch Sử Quẻ, Bộ Nhớ, Hồ Sơ & Quan Hệ", "Daily Guidance, Almanac, Readings Journal, Memory, Profile & Relationships"),
       icon: Sun,
     },
     {
       id: "pricing",
       label: t("Báo Giá", "Pricing"),
-      chinese: "報價",
+      chinese: t("報價", "SERVICES"),
       desc: t("Bảng giá dịch vụ phong thủy, mệnh lý & đặc quyền hội viên", "Consultation services & membership benefits"),
       icon: Receipt,
     },
     {
       id: "divination",
       label: t("Bốc Quẻ", "Divination"),
-      chinese: "起卦",
+      chinese: t("起卦", "ORACLE"),
       desc: t("Bói bài Kinh Dịch, Khổng Minh, Cỏ Thi, Mai Hoa, Tam Thức", "I Ching Tarot, Zhuge Liang Oracle, Yarrow Stalks, Three Coins & More"),
       icon: Layers,
     },
     {
       id: "manual",
       label: t("Thuyết Minh", "Guidebook"),
-      chinese: "說卦",
+      chinese: t("說卦", "64 HEXAGRAMS"),
       desc: t("Sách thuyết minh 64 quẻ dịch & thư viện bộ hình", "64 Hexagrams Companion Guidebook & Card Decks"),
       icon: BookOpen,
       vipOnly: false,
@@ -238,7 +246,7 @@ export const Header: React.FC<HeaderProps> = ({
     {
       id: "jiazi",
       label: t("Hoa Giáp (60)", "60 Jiazi"),
-      chinese: "六十花甲",
+      chinese: t("六十花甲", "SEXAGENARY"),
       desc: t("Lục Thập Hoa Giáp, nạp ảnh & Bát Tự Lục Nhâm", "60 Sexagenary Pillars, BaZi Chart & Classical Correspondences"),
       icon: Compass,
       vipOnly: false,
@@ -246,7 +254,7 @@ export const Header: React.FC<HeaderProps> = ({
     {
       id: "calendar",
       label: t("Lịch Dụng Sự", "Almanac"),
-      chinese: "用事曆",
+      chinese: t("用事曆", "CALENDAR"),
       desc: t("Can Chi, Trực Nhật Tinh & 12 Giờ Tâm Ấn Phú", "Stem-Branch Calendar, Auspicious Days & 12-Hour Guide"),
       icon: CalendarDays,
       vipOnly: false,
@@ -254,7 +262,7 @@ export const Header: React.FC<HeaderProps> = ({
     {
       id: "hannhiet",
       label: t("Hàn Nhiệt Mệnh", "Thermal BaZi"),
-      chinese: "寒熱命",
+      chinese: t("寒熱命", "CLIMATE BAZI"),
       desc: t("Bát Tự Hàn Nhiệt Tô Dân Phong, Cửu Cung Phi Tinh & Vận Trình 2027", "Hot/Cold Constitution BaZi, Flying Stars & Annual Forecast"),
       icon: Flame,
       vipOnly: false,
@@ -262,7 +270,7 @@ export const Header: React.FC<HeaderProps> = ({
     {
       id: "detail",
       label: t("Quẻ Đã Bốc", "Active Reading"),
-      chinese: "當前卦",
+      chinese: t("當前卦", "READING"),
       desc: t("Luận giải chi tiết quẻ dịch bạn vừa thỉnh", "Detailed interpretation of your current cast"),
       icon: Scroll,
       showOnlyIf: hasActiveReading,
@@ -270,7 +278,7 @@ export const Header: React.FC<HeaderProps> = ({
     {
       id: "history",
       label: t("Lịch Sử Bói", "History"),
-      chinese: "占卜記錄",
+      chinese: t("占卜記錄", "ARCHIVE"),
       desc: t("Nhật ký và hồ sơ các lần gieo quẻ đã lưu", "Your saved divination journal and past readings"),
       icon: History,
     },
@@ -664,7 +672,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="px-5 pt-5 pb-4 flex items-start justify-between">
                 <div>
                   <div className="royal-eyebrow !tracking-[0.3em] before:!hidden">{t("Hệ thống Cửu Nhị", "Cuu Nhi System")}</div>
-                  <div className="font-display text-lg text-ivory-100 mt-1">{t("玖貳學術 · Các phân hệ", "玖貳學術 · Modules")}</div>
+                  <div className="font-display text-lg text-ivory-100 mt-1">{t("玖貳學術 · Các phân hệ", "Cuu Nhi · Sanctuary Modules")}</div>
                 </div>
                 <button
                   type="button"
@@ -846,7 +854,8 @@ export const Header: React.FC<HeaderProps> = ({
                     <Sun className="w-4 h-4 text-gold-500 shrink-0 group-hover:rotate-45 transition-transform" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-display text-base text-ivory-100 leading-tight">
-                        {t("Quẻ Ngày Kinh Dịch", "Daily Hexagram")} <span className="text-[11px] text-ivory-500 font-serif">今日一卦</span>
+                        {t("Quẻ Ngày Kinh Dịch", "Daily Hexagram")}{" "}
+                        <span className="text-[11px] text-ivory-500 font-serif">{t("今日一卦", "Daily Draw")}</span>
                       </span>
                       <span className="block text-[11px] text-ivory-500 truncate">
                         {t("Bốc quẻ nhật khóa & lời khuyên cát hung", "Draw today's hexagram & practical counsel")}
@@ -860,30 +869,100 @@ export const Header: React.FC<HeaderProps> = ({
               {/* Liên hệ & công cụ */}
               <div className="mx-5 royal-rule text-[8px]">◆</div>
               <div className="px-5 py-4 space-y-1">
+                <span className="sr-only" role="status">
+                  {contactLiveMsg}
+                </span>
                 <a
-                  href="https://zalo.me/g/vwzsqvnh3gdbzst2psyh"
+                  href={CONTACT_LINKS.zaloGroupLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-between py-2 text-xs text-ivory-300 hover:text-gold-300 transition-colors"
-                  title="Tham gia nhóm Zalo Cửu Nhị: Giao lưu kinh nghiệm, giải quẻ & học thuật"
+                  title={t("Tham gia nhóm Zalo Cửu Nhị: Giao lưu kinh nghiệm, giải quẻ & học thuật", "Join Cuu Nhi Zalo Community")}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Users className="w-3.5 h-3.5 text-gold-600" />
-                    Nhóm Zalo Cửu Nhị · Giao lưu Dịch Lý
+                    <Users className="w-3.5 h-3.5 text-gold-600" aria-hidden="true" />
+                    {t("Nhóm Zalo Cửu Nhị · Giao lưu Dịch Lý", "Cuu Nhi Community · Zalo Group")}
                   </span>
                   <span className="text-gold-600">→</span>
                 </a>
                 <a
-                  href="https://zalo.me/0902853305"
+                  href={CONTACT_LINKS.zaloLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-between py-2 text-xs text-ivory-300 hover:text-gold-300 transition-colors"
                 >
                   <span className="flex items-center gap-2.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-gold-600" />
-                    Zalo tư vấn · <span className="tabular-nums tracking-wide">090 285 3305</span>
+                    <MessageSquare className="w-3.5 h-3.5 text-gold-600" aria-hidden="true" />
+                    {t("Zalo tư vấn ·", "Zalo Consultation ·")} <span className="tabular-nums tracking-wide">{CONTACT_LINKS.zaloPhone}</span>
                   </span>
                   <span className="text-gold-600">→</span>
+                </a>
+                <a
+                  href={CONTACT_LINKS.wechatAppLink}
+                  onClick={(e) => {
+                    if (!isMobileDevice()) e.preventDefault();
+                    void triggerContactCopy(
+                      "header-wechat",
+                      CONTACT_LINKS.wechatPhone,
+                      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
+                      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+                    ).then((ok) => {
+                      if (ok && onShowToast) {
+                        onShowToast(t(`Đã sao chép số WeChat: ${CONTACT_LINKS.wechatPhone}`, `Copied WeChat: ${CONTACT_LINKS.wechatPhone}`));
+                      }
+                    });
+                  }}
+                  className="flex items-center justify-between py-2 text-xs text-emerald-300/90 hover:text-emerald-200 transition-colors"
+                  title={t("Sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)", "Copy WeChat +84 386890390 (opens WeChat on mobile)")}
+                >
+                  <span className="flex items-center gap-2.5">
+                    {getContactCopyStatus("header-wechat") === "copied" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                    ) : (
+                      <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
+                    )}
+                    <span>
+                      {getContactCopyStatus("header-wechat") === "copied"
+                        ? t("Đã chép WeChat", "Copied WeChat")
+                        : "WeChat"}{" "}
+                      · <span className="tabular-nums tracking-wide">{CONTACT_LINKS.wechatPhone}</span>
+                    </span>
+                  </span>
+                  <span className="text-emerald-500">→</span>
+                </a>
+                <a
+                  href={CONTACT_LINKS.paypalSendLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    void triggerContactCopy(
+                      "header-paypal",
+                      CONTACT_LINKS.paypalEmail,
+                      t("Đã sao chép tài khoản PayPal thedat.hk@gmail.com", "PayPal account thedat.hk@gmail.com copied"),
+                      t("Không thể sao chép tài khoản PayPal", "Failed to copy PayPal account")
+                    ).then((ok) => {
+                      if (ok && onShowToast) {
+                        onShowToast(t(`Đã sao chép PayPal: ${CONTACT_LINKS.paypalEmail}`, `Copied PayPal: ${CONTACT_LINKS.paypalEmail}`));
+                      }
+                    });
+                  }}
+                  className="flex items-center justify-between py-2 text-xs text-sky-300/90 hover:text-sky-200 transition-colors"
+                  title={t("Mở PayPal & tự động sao chép thedat.hk@gmail.com", "Open PayPal & copy thedat.hk@gmail.com")}
+                >
+                  <span className="flex items-center gap-2.5">
+                    {getContactCopyStatus("header-paypal") === "copied" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                    ) : (
+                      <PayPalIcon className="w-3.5 h-3.5 text-sky-400" />
+                    )}
+                    <span>
+                      {getContactCopyStatus("header-paypal") === "copied"
+                        ? t("Đã chép PayPal", "Copied PayPal")
+                        : "PayPal"}{" "}
+                      · <span className="font-mono tracking-tight">{CONTACT_LINKS.paypalEmail}</span>
+                    </span>
+                  </span>
+                  <span className="text-sky-500">↗</span>
                 </a>
                 <button
                   type="button"
@@ -896,13 +975,13 @@ export const Header: React.FC<HeaderProps> = ({
                     }
                   }}
                   className="w-full flex items-center justify-between py-2 text-xs text-amber-300 hover:text-amber-200 transition-colors cursor-pointer text-left group"
-                  title="Quét mã QR donate phát tâm ủng hộ dự án Cửu Nhị"
+                  title={t("Quét mã QR / PayPal donate phát tâm ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project via QR or PayPal")}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/20 group-hover:scale-110 transition-transform" />
-                    <span>Tùy Hỷ Công Đức · Donate Ủng Hộ</span>
+                    <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/20 group-hover:scale-110 transition-transform" aria-hidden="true" />
+                    <span>{t("Tùy Hỷ Công Đức · Donate Ủng Hộ", "Support the Project · Donate")}</span>
                   </span>
-                  <QrCode className="w-3.5 h-3.5 text-amber-400" />
+                  <QrCode className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
                 </button>
                 {onOpenWorkspace && (
                   <button

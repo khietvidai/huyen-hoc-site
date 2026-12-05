@@ -16,12 +16,16 @@ import {
   RotateCw,
   ExternalLink,
   MessageSquare,
+  Check,
 } from "lucide-react";
 import { AuthService, AppUser } from "../services/authService";
 import { TEMPORARILY_HIDE_OTHER_SPREADS } from "./LandingPage";
 import { useLanguage } from "../i18n/LanguageContext";
+import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { useCopyFeedback } from "../utils/useCopyFeedback";
+import { WeChatIcon, PayPalIcon } from "./ContactIcons";
 
-const ZALO_GROUP_LINK = "https://zalo.me/g/vwzsqvnh3gdbzst2psyh";
+const ZALO_GROUP_LINK = CONTACT_LINKS.zaloGroupLink;
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -39,6 +43,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onShowToast,
 }) => {
   const { t } = useLanguage();
+  const {
+    liveMessage: authContactLiveMsg,
+    triggerCopy: triggerAuthCopy,
+    getStatus: getAuthCopyStatus,
+  } = useCopyFeedback(2200);
   const [mode, setMode] = useState<"login" | "register" | "upgrade">(defaultMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -450,7 +459,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* ========================================================
             LINK THAM GIA NHÓM ZALO GIAO LƯU HỌC THUẬT & HỖ TRỢ
             ======================================================== */}
-        <div className="mt-6 pt-5 border-t border-gold-800">
+        <div className="mt-6 pt-5 border-t border-gold-800 space-y-2.5">
+          <span className="sr-only" role="status">
+            {authContactLiveMsg}
+          </span>
           <a
             href={ZALO_GROUP_LINK}
             target="_blank"
@@ -459,23 +471,91 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-sm border border-gold-700 flex items-center justify-center shrink-0">
-                <MessageSquare className="w-4 h-4 text-gold-400" />
+                <MessageSquare className="w-4 h-4 text-gold-400" aria-hidden="true" />
               </div>
               <div className="text-left min-w-0">
                 <div className="text-[13px] font-serif text-ivory-100 group-hover:text-gold-200 flex items-center gap-1.5 truncate">
-                  <span>Tham Gia Nhóm Zalo Cửu Nhị</span>
+                  <span>{t("Tham Gia Nhóm Zalo Cửu Nhị", "Join Cuu Nhi Zalo Community")}</span>
                   <span className="text-[9.5px] uppercase tracking-[0.14em] text-gold-600">Official</span>
                 </div>
                 <div className="text-[11px] text-ivory-500 truncate">
-                  Giao lưu luận quẻ, chia sẻ kinh nghiệm & giải đáp
+                  {t("Giao lưu luận quẻ, chia sẻ kinh nghiệm & giải đáp", "Discuss readings, share insights & get support")}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-1 text-[10.5px] uppercase tracking-[0.14em] text-gold-500 group-hover:text-gold-300 shrink-0 ml-2">
-              <span>Vào Nhóm</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <span>{t("Vào Nhóm", "Join")}</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </a>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <a
+              href={CONTACT_LINKS.wechatAppLink}
+              onClick={(e) => {
+                if (!isMobileDevice()) e.preventDefault();
+                void triggerAuthCopy(
+                  "auth-wechat",
+                  CONTACT_LINKS.wechatPhone,
+                  t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
+                  t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+                ).then((ok) => {
+                  if (ok && onShowToast) {
+                    onShowToast(t(`Đã sao chép WeChat: ${CONTACT_LINKS.wechatPhone}`, `Copied WeChat: ${CONTACT_LINKS.wechatPhone}`));
+                  }
+                });
+              }}
+              className="flex items-center justify-between gap-2 px-3 py-2 border border-emerald-800/60 hover:border-emerald-500/70 bg-emerald-950/25 text-xs text-emerald-200 transition-colors"
+              title={t("Sao chép số WeChat +84 386890390", "Copy WeChat +84 386890390")}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                {getAuthCopyStatus("auth-wechat") === "copied" ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <WeChatIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                )}
+                <span className="truncate font-mono text-[11px]">
+                  {getAuthCopyStatus("auth-wechat") === "copied"
+                    ? t("Đã chép WeChat", "Copied WeChat")
+                    : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
+                </span>
+              </span>
+            </a>
+
+            <a
+              href={CONTACT_LINKS.paypalSendLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                void triggerAuthCopy(
+                  "auth-paypal",
+                  CONTACT_LINKS.paypalEmail,
+                  t("Đã sao chép tài khoản PayPal thedat.hk@gmail.com", "PayPal account thedat.hk@gmail.com copied"),
+                  t("Không thể sao chép tài khoản PayPal", "Failed to copy PayPal account")
+                ).then((ok) => {
+                  if (ok && onShowToast) {
+                    onShowToast(t(`Đã sao chép PayPal: ${CONTACT_LINKS.paypalEmail}`, `Copied PayPal: ${CONTACT_LINKS.paypalEmail}`));
+                  }
+                });
+              }}
+              className="flex items-center justify-between gap-2 px-3 py-2 border border-sky-800/60 hover:border-sky-500/70 bg-sky-950/25 text-xs text-sky-200 transition-colors"
+              title={t("Mở PayPal & sao chép thedat.hk@gmail.com", "Open PayPal & copy thedat.hk@gmail.com")}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                {getAuthCopyStatus("auth-paypal") === "copied" ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <PayPalIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                )}
+                <span className="truncate font-mono text-[11px]">
+                  {getAuthCopyStatus("auth-paypal") === "copied"
+                    ? t("Đã chép PayPal", "Copied PayPal")
+                    : CONTACT_LINKS.paypalEmail}
+                </span>
+              </span>
+              <ExternalLink className="w-3 h-3 text-sky-400 shrink-0" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </div>
     </div>

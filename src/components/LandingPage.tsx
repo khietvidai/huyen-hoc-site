@@ -9,7 +9,10 @@
  * - Interactive modals: Card Detail Inspector, Coin Toss Divination Studio, Life Config Thermal Receipt
  */
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Camera, Bookmark, FolderOpen, Clock, Heart, QrCode, Compass, Lock, User, MessageCircle, Sparkles, X, RefreshCw, ArrowUpRight } from "lucide-react";
+import { Camera, Bookmark, FolderOpen, Clock, Heart, QrCode, Compass, Lock, User, MessageCircle, Sparkles, X, RefreshCw, ArrowUpRight, Check } from "lucide-react";
+import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { useCopyFeedback } from "../utils/useCopyFeedback";
+import { WeChatIcon, PayPalIcon } from "./ContactIcons";
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { SaveSpreadDialog } from "./SaveSpreadDialog";
@@ -2498,6 +2501,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenDonateModal,
 }) => {
   const { lang, setLang, isEn, t } = useLanguage();
+  const {
+    liveMessage: contactCopyLiveMsg,
+    triggerCopy: triggerContactCopy,
+    getStatus: getContactCopyStatus,
+  } = useCopyFeedback(2400);
+  const handleWeChatLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, key: string) => {
+    if (!isMobileDevice()) e.preventDefault();
+    void triggerContactCopy(
+      key,
+      CONTACT_LINKS.wechatPhone,
+      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
+      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+    );
+  };
+  const handlePayPalLinkClick = (key: string) => {
+    void triggerContactCopy(
+      key,
+      CONTACT_LINKS.paypalEmail,
+      t("Đã sao chép tài khoản PayPal thedat.hk@gmail.com", "PayPal account thedat.hk@gmail.com copied"),
+      t("Không thể sao chép tài khoản PayPal", "Failed to copy PayPal account")
+    );
+  };
   const isRegisteredMember = Boolean(currentUser);
   const pendingLockedModeRef = useRef<SpreadMode | null>(null);
   const heroSectionRef = useRef<HTMLElement>(null);
@@ -9536,7 +9561,11 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               </div>
 
               {/* Dải liên kết phụ tinh gọn */}
-              <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-[#C9A55A]/15 pt-5 text-xs font-sans font-medium text-[#CFC4B0]">
+              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[#C9A55A]/15 pt-5 text-xs font-sans font-medium text-[#CFC4B0]">
+                <span className="sr-only" role="status">
+                  {contactCopyLiveMsg}
+                </span>
+
                 <button
                   type="button"
                   onClick={handleStartUserGuideTour}
@@ -9551,14 +9580,58 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 </button>
 
                 <a
-                  href="https://zalo.me/0902853305"
+                  href={CONTACT_LINKS.zaloLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-[#E6D3A3] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
                   title={t("Liên hệ Zalo tư vấn trực tiếp: 090 285 3305", "Direct consultation via Zalo: +84 90 285 3305")}
                 >
                   <MessageCircle className="h-4 w-4 text-[#C9A55A]" aria-hidden="true" />
-                  <span>{t("Liên Hệ Zalo", "Contact Consultation")}</span>
+                  <span>{t("Liên Hệ Zalo", "Zalo Consultation")}</span>
+                </a>
+
+                <a
+                  href={CONTACT_LINKS.wechatAppLink}
+                  onClick={(e) => handleWeChatLinkClick(e, "hero-wechat")}
+                  className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-emerald-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
+                  title={t(
+                    "Nhấn để sao chép số WeChat +84 386890390 (tự mở WeChat trên điện thoại)",
+                    "Click to copy WeChat +84 386890390 (opens WeChat on mobile)"
+                  )}
+                >
+                  {getContactCopyStatus("hero-wechat") === "copied" ? (
+                    <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <WeChatIcon className="h-4 w-4 text-emerald-400" />
+                  )}
+                  <span>
+                    {getContactCopyStatus("hero-wechat") === "copied"
+                      ? t("Đã chép WeChat: +84 386890390", "Copied WeChat: +84 386890390")
+                      : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
+                  </span>
+                </a>
+
+                <a
+                  href={CONTACT_LINKS.paypalSendLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => handlePayPalLinkClick("hero-paypal")}
+                  className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-sky-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
+                  title={t(
+                    "Mở PayPal & sao chép tài khoản thedat.hk@gmail.com",
+                    "Open PayPal & copy thedat.hk@gmail.com"
+                  )}
+                >
+                  {getContactCopyStatus("hero-paypal") === "copied" ? (
+                    <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <PayPalIcon className="h-3.5 w-3.5 text-sky-400" />
+                  )}
+                  <span>
+                    {getContactCopyStatus("hero-paypal") === "copied"
+                      ? t("Đã chép PayPal!", "PayPal Copied!")
+                      : `PayPal: ${CONTACT_LINKS.paypalEmail}`}
+                  </span>
                 </a>
 
                 <button
@@ -9568,7 +9641,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     else window.dispatchEvent(new CustomEvent("open-donate-modal"));
                   }}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] transition hover:text-[#E6D3A3] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
-                  title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi I Ching project")}
+                  title={t("Quét mã QR / PayPal donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi I Ching project via QR or PayPal")}
                 >
                   <Heart className="h-4 w-4 text-[#C25A44]" aria-hidden="true" />
                   <span>{t("Donate Ủng Hộ Dự Án", "Support Project")}</span>
@@ -11180,12 +11253,61 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               else window.dispatchEvent(new CustomEvent("open-donate-modal"));
             }}
             className="hover:text-amber-300 text-amber-400/90 font-semibold transition cursor-pointer flex items-center gap-1.5"
-            title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project")}
+            title={t("Quét mã QR / PayPal donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project via QR or PayPal")}
           >
-            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30" />
+            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30" aria-hidden="true" />
             <span>{t("Donate Ủng Hộ", "Support Project")}</span>
-            <QrCode className="w-3.5 h-3.5 text-amber-400" />
+            <QrCode className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
           </button>
+        </div>
+
+        <div className="flex items-center justify-center gap-x-5 gap-y-2 mb-5 flex-wrap text-xs text-stone-400">
+          <a
+            href={CONTACT_LINKS.zaloLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 hover:text-[#E6D3A3] transition"
+            title={t("Liên hệ Zalo tư vấn: 090 285 3305", "Contact via Zalo: +84 90 285 3305")}
+          >
+            <MessageCircle className="w-3.5 h-3.5 text-[#C4963E]" aria-hidden="true" />
+            <span>Zalo: {CONTACT_LINKS.zaloPhone}</span>
+          </a>
+          <a
+            href={CONTACT_LINKS.wechatAppLink}
+            onClick={(e) => handleWeChatLinkClick(e, "footer-wechat")}
+            className="inline-flex items-center gap-1.5 text-emerald-400/90 hover:text-emerald-300 transition font-medium"
+            title={t("Sao chép số WeChat +84 386890390", "Copy WeChat +84 386890390")}
+          >
+            {getContactCopyStatus("footer-wechat") === "copied" ? (
+              <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+            ) : (
+              <WeChatIcon className="w-3.5 h-3.5 text-emerald-400" />
+            )}
+            <span>
+              {getContactCopyStatus("footer-wechat") === "copied"
+                ? t("Đã chép WeChat: +84 386890390", "Copied WeChat: +84 386890390")
+                : `WeChat: ${CONTACT_LINKS.wechatPhone}`}
+            </span>
+          </a>
+          <a
+            href={CONTACT_LINKS.paypalSendLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => handlePayPalLinkClick("footer-paypal")}
+            className="inline-flex items-center gap-1.5 text-sky-400/90 hover:text-sky-300 transition font-medium"
+            title={t("Mở PayPal & sao chép thedat.hk@gmail.com", "Open PayPal & copy thedat.hk@gmail.com")}
+          >
+            {getContactCopyStatus("footer-paypal") === "copied" ? (
+              <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+            ) : (
+              <PayPalIcon className="w-3.5 h-3.5 text-sky-400" />
+            )}
+            <span>
+              {getContactCopyStatus("footer-paypal") === "copied"
+                ? t("Đã chép PayPal: thedat.hk@gmail.com", "Copied PayPal: thedat.hk@gmail.com")
+                : `PayPal: ${CONTACT_LINKS.paypalEmail}`}
+            </span>
+          </a>
         </div>
 
         <p className="text-[11px] text-stone-500 m-0">

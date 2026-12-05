@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import {
   X,
   Heart,
@@ -9,8 +9,12 @@ import {
   Sparkles,
   Phone,
   ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
+import { CONTACT_LINKS, isMobileDevice } from "../utils/contactLinks";
+import { useCopyFeedback } from "../utils/useCopyFeedback";
+import { WeChatIcon, PayPalIcon } from "./ContactIcons";
 
 export interface DonateModalProps {
   isOpen: boolean;
@@ -19,7 +23,7 @@ export interface DonateModalProps {
 
 export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => {
   const { t } = useLanguage();
-  const [copiedPhone, setCopiedPhone] = useState(false);
+  const { liveMessage, triggerCopy, getStatus } = useCopyFeedback(2200);
 
   // Close on Escape key
   useEffect(() => {
@@ -33,23 +37,46 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
 
   if (!isOpen) return null;
 
-  const PHONE_NUMBER = "0902853305";
-  const FORMATTED_PHONE = "0902.853.305";
-  const ACCOUNT_HOLDER = "VƯƠNG THẾ ĐẠT";
+  const PHONE_NUMBER = CONTACT_LINKS.zaloPhoneRaw;
+  const FORMATTED_PHONE = CONTACT_LINKS.zaloPhoneDots;
+  const ACCOUNT_HOLDER = CONTACT_LINKS.accountHolder;
+  const WECHAT_PHONE = CONTACT_LINKS.wechatPhone;
+  const PAYPAL_EMAIL = CONTACT_LINKS.paypalEmail;
   
   const baseUrl = import.meta.env.BASE_URL || "./";
   const cleanBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
   const QR_IMAGE_URL = `${cleanBase}images/donate-qr.png`;
   const FALLBACK_QR_URL = `${cleanBase}donate-qr.png`;
 
+  const phoneCopyStatus = getStatus("phone");
+  const wechatCopyStatus = getStatus("wechat");
+  const paypalCopyStatus = getStatus("paypal");
+
   const handleCopyPhone = () => {
-    try {
-      navigator.clipboard.writeText(PHONE_NUMBER);
-      setCopiedPhone(true);
-      setTimeout(() => setCopiedPhone(false), 2200);
-    } catch {
-      // Fallback
-    }
+    void triggerCopy(
+      "phone",
+      PHONE_NUMBER,
+      t("Đã sao chép số Hotline", "Hotline number copied"),
+      t("Không thể sao chép số Hotline", "Failed to copy hotline number")
+    );
+  };
+
+  const handleCopyWeChat = () => {
+    void triggerCopy(
+      "wechat",
+      WECHAT_PHONE,
+      t("Đã sao chép số WeChat +84 386890390", "WeChat number +84 386890390 copied"),
+      t("Không thể sao chép số WeChat", "Failed to copy WeChat number")
+    );
+  };
+
+  const handleCopyPayPal = () => {
+    void triggerCopy(
+      "paypal",
+      PAYPAL_EMAIL,
+      t("Đã sao chép tài khoản PayPal thedat.hk@gmail.com", "PayPal account thedat.hk@gmail.com copied"),
+      t("Không thể sao chép tài khoản PayPal", "Failed to copy PayPal account")
+    );
   };
 
   const handleDownloadQr = () => {
@@ -79,12 +106,12 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
         <div className="px-5 py-5 sm:px-7 sm:py-6 border-b border-gold-800 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3.5">
             <span className="royal-seal w-11 h-11 text-base shrink-0 mt-0.5 flex items-center justify-center text-gold-300">
-              德
+              {t("德", "✦")}
             </span>
             <div>
               <div className="text-[10.5px] font-medium uppercase tracking-[0.24em] text-gold-500 flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30" />
-                <span>{t("Tùy Hỷ Công Đức · 隨喜功德", "Gratitude Offering · 隨喜功德")}</span>
+                <span>{t("Tùy Hỷ Công Đức · 隨喜功德", "Gratitude Offering")}</span>
               </div>
               <h2 className="royal-title mt-1 text-2xl sm:text-3xl text-gold-200">
                 {t("Donate Ủng Hộ Dự Án", "Support the Project")}
@@ -136,48 +163,160 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
               <div className="absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-gold-400 pointer-events-none" />
             </div>
 
-            <div className="mt-3 flex items-center gap-2 text-xs font-serif text-gold-400">
-              <QrCode className="w-4 h-4 text-gold-400" />
-              <span>{t("Quét mã qua mọi ứng dụng Ngân hàng (VietQR) / MoMo", "Scan with any VietQR Banking App / MoMo")}</span>
+            <div className="mt-3 flex items-center gap-2 text-xs font-serif text-gold-400 text-center">
+              <QrCode className="w-4 h-4 text-gold-400 shrink-0" aria-hidden="true" />
+              <span>{t("Quét VietQR / MoMo trong nước hoặc gửi PayPal quốc tế bên dưới", "Scan VietQR / MoMo in Vietnam or send via PayPal below")}</span>
             </div>
           </div>
 
           {/* Account Details Box */}
-          <div className="p-4 rounded-xl bg-[#140E08]/90 border border-gold-800/80 space-y-2.5 font-serif text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-gold-900/80">
+          <div className="p-4 rounded-xl bg-[#140E08]/90 border border-gold-800/80 space-y-3 font-serif text-xs">
+            <span className="sr-only" role="status">
+              {liveMessage}
+            </span>
+
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gold-900/80">
               <span className="text-ivory-400">{t("Chủ tài khoản:", "Account Holder:")}</span>
               <span className="font-sans font-bold text-gold-300 tracking-wider text-sm">
                 {ACCOUNT_HOLDER}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            {/* PayPal (International) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gold-900/80">
               <div className="flex items-center gap-1.5 text-ivory-400">
-                <Phone className="w-3.5 h-3.5 text-gold-500" />
+                <PayPalIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span>{t("Tài khoản PayPal:", "PayPal Account:")}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <a
+                  href={CONTACT_LINKS.paypalSendLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleCopyPayPal}
+                  className="font-mono font-bold text-sky-300 hover:text-sky-200 underline underline-offset-2 text-xs sm:text-sm inline-flex items-center gap-1 transition-colors"
+                  title={t(
+                    "Mở PayPal & tự động sao chép tài khoản thedat.hk@gmail.com",
+                    "Open PayPal & copy thedat.hk@gmail.com"
+                  )}
+                >
+                  <span>{PAYPAL_EMAIL}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyPayPal}
+                  aria-label={t("Sao chép tài khoản PayPal", "Copy PayPal account")}
+                  className={`min-h-6 min-w-6 px-2 py-0.5 rounded text-[11px] font-sans font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    paypalCopyStatus === "copied"
+                      ? "bg-emerald-950 text-emerald-300 border border-emerald-600/50"
+                      : paypalCopyStatus === "failed"
+                        ? "bg-rose-950 text-rose-300 border border-rose-600/50"
+                        : "bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 border border-sky-700/60"
+                  }`}
+                  title={t("Sao chép tài khoản PayPal", "Copy PayPal account")}
+                >
+                  {paypalCopyStatus === "copied" ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                      <span>{t("Đã chép", "Copied")}</span>
+                    </>
+                  ) : paypalCopyStatus === "failed" ? (
+                    <span>{t("Lỗi chép", "Copy failed")}</span>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3 text-sky-300" aria-hidden="true" />
+                      <span>{t("Chép", "Copy")}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* WeChat */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gold-900/80">
+              <div className="flex items-center gap-1.5 text-ivory-400">
+                <WeChatIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>{t("WeChat liên hệ:", "WeChat:")}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <a
+                  href={CONTACT_LINKS.wechatAppLink}
+                  onClick={(e) => {
+                    if (!isMobileDevice()) e.preventDefault();
+                    handleCopyWeChat();
+                  }}
+                  className="font-mono font-bold text-emerald-300 hover:text-emerald-200 underline underline-offset-2 text-xs sm:text-sm inline-flex items-center gap-1 transition-colors"
+                  title={t(
+                    "Mở WeChat & tự động sao chép số +84 386890390",
+                    "Open WeChat & copy +84 386890390"
+                  )}
+                >
+                  <span>{WECHAT_PHONE}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyWeChat}
+                  aria-label={t("Sao chép số WeChat", "Copy WeChat number")}
+                  className={`min-h-6 min-w-6 px-2 py-0.5 rounded text-[11px] font-sans font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    wechatCopyStatus === "copied"
+                      ? "bg-emerald-950 text-emerald-300 border border-emerald-600/50"
+                      : wechatCopyStatus === "failed"
+                        ? "bg-rose-950 text-rose-300 border border-rose-600/50"
+                        : "bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-700/60"
+                  }`}
+                  title={t("Sao chép số WeChat", "Copy WeChat number")}
+                >
+                  {wechatCopyStatus === "copied" ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                      <span>{t("Đã chép", "Copied")}</span>
+                    </>
+                  ) : wechatCopyStatus === "failed" ? (
+                    <span>{t("Lỗi chép", "Copy failed")}</span>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                      <span>{t("Chép", "Copy")}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Hotline / Zalo */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-ivory-400">
+                <Phone className="w-3.5 h-3.5 text-gold-500 shrink-0" aria-hidden="true" />
                 <span>{t("Số Booking / Hotline:", "Booking / Hotline:")}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <span className="font-mono font-bold text-amber-300 text-sm">
                   {FORMATTED_PHONE}
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyPhone}
-                  className={`px-2 py-0.5 rounded text-[11px] font-sans font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                    copiedPhone
+                  aria-label={t("Sao chép số điện thoại Hotline", "Copy hotline phone number")}
+                  className={`min-h-6 min-w-6 px-2 py-0.5 rounded text-[11px] font-sans font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    phoneCopyStatus === "copied"
                       ? "bg-emerald-950 text-emerald-300 border border-emerald-600/50"
-                      : "bg-gold-950/70 hover:bg-gold-900 text-gold-300 border border-gold-700/60"
+                      : phoneCopyStatus === "failed"
+                        ? "bg-rose-950 text-rose-300 border border-rose-600/50"
+                        : "bg-gold-950/70 hover:bg-gold-900 text-gold-300 border border-gold-700/60"
                   }`}
                   title={t("Sao chép số điện thoại", "Copy phone number")}
                 >
-                  {copiedPhone ? (
+                  {phoneCopyStatus === "copied" ? (
                     <>
-                      <Check className="w-3 h-3 text-emerald-400" />
+                      <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
                       <span>{t("Đã chép", "Copied")}</span>
                     </>
+                  ) : phoneCopyStatus === "failed" ? (
+                    <span>{t("Lỗi chép", "Copy failed")}</span>
                   ) : (
                     <>
-                      <Copy className="w-3 h-3 text-gold-400" />
+                      <Copy className="w-3 h-3 text-gold-400" aria-hidden="true" />
                       <span>{t("Chép số", "Copy")}</span>
                     </>
                   )}
