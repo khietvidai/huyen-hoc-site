@@ -49,25 +49,41 @@ export interface CelestialOrbitCardInfo {
   hexNumber: number;
   yaoNumber?: number | null;
   deckId?: RitualDeckId;
+  drawnIndex?: number;
   symbol: string;
   nameVi: string;
   nameEn: string;
+}
+
+export interface CelestialOrbitDrawnCard {
+  id: string;
+  index: number;
+  hexNumber: number;
+  yaoNumber?: number | null;
+  symbol: string;
+  nameVi: string;
+  nameEn: string;
+  frontUrl: string;
+  isYao?: boolean;
+  isReversed?: boolean;
 }
 
 interface CelestialOrbitDeckProps {
   isEn?: boolean;
   isPaused?: boolean;
   deckId?: RitualDeckId | null;
+  drawnCards?: CelestialOrbitDrawnCard[] | null;
   onSelectHexagram?: (hexNumber: number, yaoNumber?: number | null, slotDeckId?: RitualDeckId) => void;
+  onSelectDrawnCard?: (drawnIndex: number) => void;
   onHoverHexagram?: (info: CelestialOrbitCardInfo | null) => void;
   onFrontCardChange?: (info: CelestialOrbitCardInfo) => void;
   onTriggerDraw?: () => void;
 }
 
-const SLOT_COUNT = 10; // 10 vị trí cách đều 36° trên 1 vòng tròn lớn để từng lá bài đi qua chính diện rõ nét từng lá một
+const DEFAULT_SLOT_COUNT = 10; // Khi chưa bốc bài: 10 vị trí cách đều 36° luân phiên toàn bộ bộ bài
 const ANGULAR_SPEED_RAD_PER_SEC = 0.44; // ~1.4 giây mỗi lá bài lướt qua chính diện màn hình
-const STAGGER_MS_PER_CARD = 170; // Hiện ra từ từ từng lá một quanh vòng tròn lớn khi mới vào web
-const BLOOM_DURATION_MS = 680;
+const STAGGER_MS_PER_CARD = 150; // Hiện ra từ từ từng lá một quanh vòng tròn lớn
+const BLOOM_DURATION_MS = 640;
 
 function easeOutCubic(x: number): number {
   const t = Math.max(0, Math.min(1, x));
@@ -76,15 +92,16 @@ function easeOutCubic(x: number): number {
 
 /**
  * Một vòng tròn lớn 3D duy nhất trên Thiên Bàn Huyền Đàn:
- * - Bộ Cửu Nhị (`deck_cuu_nhi_vi`): dùng trọn bộ 448 lá (64 lá quẻ gốc + 384 lá hào tượng).
- * - Bộ 1 (`deck_bo_1`): chỉ dùng 64 lá quẻ gốc.
- * - Khi mới vào trang (`deckId === null`), vòng xoay đan xen 2 bộ bài theo đúng tập lá của từng bộ.
+ * - Trước khi bốc quẻ (`!drawnCards`): xoay tròn toàn bộ lá bài của Bộ Cửu Nhị (448 lá) & Bộ 1 (64 lá gốc).
+ * - Sau khi bốc xong (`drawnCards` có dữ liệu): luôn xoay vòng y hệt vòng bộ bài nhưng CHỈ hiển thị đúng các lá vừa bốc được!
  */
 export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
   isEn = false,
   isPaused = false,
   deckId = null,
+  drawnCards = null,
   onSelectHexagram,
+  onSelectDrawnCard,
   onHoverHexagram,
   onFrontCardChange,
 }) => {
@@ -96,8 +113,17 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
   const deckIdRef = useRef<RitualDeckId | null>(deckId);
   deckIdRef.current = deckId;
 
+  const drawnCardsRef = useRef<CelestialOrbitDrawnCard[] | null>(drawnCards);
+  drawnCardsRef.current = drawnCards;
+
   const onFrontCardChangeRef = useRef(onFrontCardChange);
   onFrontCardChangeRef.current = onFrontCardChange;
+
+  const bloomResetTsRef = useRef<number | null>(null);
+
+  const isDrawnMode = Boolean(drawnCards && drawnCards.length > 0);
+  const activeSlotCount = isDrawnMode ? drawnCards!.length : DEFAULT_SLOT_COUNT;
+  const drawnSignature = isDrawnMode ? drawnCards!.map((c) => c.id).join("|") : "deck-wheel";
 
   const { main64Cards, full448Cards } = useMemo(() => {
     const hexMap = new Map(HEXAGRAMS.map((h) => [h.number, h]));
@@ -117,12 +143,10 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
     }
 
     // 2. Tập trọn bộ 448 lá = 64 lá quẻ gốc + 384 lá hào tượng (dành cho Bộ Cửu Nhị)
-    // Vì gcd(64, 7) = 1 nên (k % 64, k % 7) với k = 0..447 duyệt qua đủ 448 lá không trùng lặp,
-    // đồng thời trải đều cả Quẻ gốc lẫn 6 Hào tượng liên tiếp trên vòng xoay!
     const all448: CelestialOrbitCardInfo[] = [];
     for (let k = 0; k < 448; k++) {
       const num = (k % 64) + 1;
-      const subIdx = k % 7; // 0 = lá quẻ gốc, 1..6 = lá hào 1..6
+      const subIdx = k % 7;
       const h = hexMap.get(num);
       const hEn = getHexagramEn(num);
 
@@ -153,7 +177,7 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
     return { main64Cards: root64, full448Cards: all448 };
   }, []);
 
-  const resolveCardForSlot = (
+  const resolveDeckWheelSlot = (
     slotIdx: number,
     lap: number,
     activeDeckId: RitualDeckId | null
@@ -163,31 +187,46 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
       : RITUAL_DECK_CATALOG[slotIdx % RITUAL_DECK_CATALOG.length];
 
     if (deckMeta.onlyMain64) {
-      const base = main64Cards[(slotIdx + lap * SLOT_COUNT) % main64Cards.length] || main64Cards[0];
+      const base = main64Cards[(slotIdx + lap * DEFAULT_SLOT_COUNT) % main64Cards.length] || main64Cards[0];
       return { deckMeta, cardInfo: { ...base, deckId: deckMeta.id } };
     }
-    const base = full448Cards[(slotIdx + lap * SLOT_COUNT) % full448Cards.length] || full448Cards[0];
+    const base = full448Cards[(slotIdx + lap * DEFAULT_SLOT_COUNT) % full448Cards.length] || full448Cards[0];
     return { deckMeta, cardInfo: { ...base, deckId: deckMeta.id } };
   };
 
+  const resolveActiveCardInfo = (slotIdx: number, lap: number): CelestialOrbitCardInfo => {
+    const curDrawn = drawnCardsRef.current;
+    if (curDrawn && curDrawn.length > 0) {
+      const dc = curDrawn[slotIdx % curDrawn.length] || curDrawn[0];
+      return {
+        hexNumber: dc.hexNumber,
+        yaoNumber: dc.yaoNumber ?? null,
+        drawnIndex: dc.index,
+        symbol: dc.symbol,
+        nameVi: dc.nameVi,
+        nameEn: dc.nameEn,
+      };
+    }
+    return resolveDeckWheelSlot(slotIdx, lap, deckIdRef.current).cardInfo;
+  };
+
   const [slotLaps, setSlotLaps] = useState<number[]>(() =>
-    Array.from({ length: SLOT_COUNT }, () => 0)
+    Array.from({ length: DEFAULT_SLOT_COUNT }, () => 0)
   );
-  const slotLapsRef = useRef<number[]>(Array.from({ length: SLOT_COUNT }, () => 0));
+  const slotLapsRef = useRef<number[]>(Array.from({ length: DEFAULT_SLOT_COUNT }, () => 0));
   const frontSlotIdxRef = useRef<number>(-1);
 
-  // Khi đổi bộ bài (Lần 1 Kính Thiên), cập nhật ngay nhãn lá bài đang ở chính diện
+  // Khi mới bốc bài xong hoặc đổi quẻ / đổi bộ bài: khởi tạo hiệu ứng nở nhẹ và cập nhật nhãn thẻ chính diện
   useEffect(() => {
-    const frontIdx = frontSlotIdxRef.current >= 0 ? frontSlotIdxRef.current : 0;
-    const lap = slotLapsRef.current[frontIdx] || 0;
-    const { cardInfo } = resolveCardForSlot(frontIdx, lap, deckId);
-    onFrontCardChangeRef.current?.(cardInfo);
-  }, [deckId, main64Cards, full448Cards]);
+    bloomResetTsRef.current = null;
+    frontSlotIdxRef.current = 0;
+    const info = resolveActiveCardInfo(0, slotLapsRef.current[0] || 0);
+    onFrontCardChangeRef.current?.(info);
+  }, [drawnSignature, deckId, main64Cards, full448Cards]);
 
   useEffect(() => {
     let rafId: number | null = null;
     let lastTs: number | null = null;
-    let startTs: number | null = null;
     let phaseRad = 0;
 
     const reducedMotionQuery =
@@ -196,7 +235,9 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
         : null;
 
     const renderFrame = (ts: number) => {
-      if (startTs === null) startTs = ts;
+      if (bloomResetTsRef.current === null) {
+        bloomResetTsRef.current = ts;
+      }
       if (lastTs === null) lastTs = ts;
       const dtSec = Math.min(0.06, Math.max(0, (ts - lastTs) / 1000));
       lastTs = ts;
@@ -206,7 +247,11 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
         phaseRad += dtSec * ANGULAR_SPEED_RAD_PER_SEC;
       }
 
-      const elapsedMs = ts - startTs;
+      const curDrawn = drawnCardsRef.current;
+      const drawnModeNow = Boolean(curDrawn && curDrawn.length > 0);
+      const slotCountNow = drawnModeNow ? curDrawn!.length : DEFAULT_SLOT_COUNT;
+
+      const elapsedMs = ts - bloomResetTsRef.current;
       const containerW = containerRef.current?.clientWidth || 440;
       const isCompact = containerW < 370;
 
@@ -218,17 +263,19 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
       let didAdvanceLap = false;
       const nextLaps = [...slotLapsRef.current];
 
-      for (let i = 0; i < SLOT_COUNT; i++) {
+      for (let i = 0; i < slotCountNow; i++) {
         const el = slotElsRef.current[i];
         if (!el) continue;
 
-        const baseSlotAngle = (i * 2 * Math.PI) / SLOT_COUNT;
+        const baseSlotAngle = (i * 2 * Math.PI) / slotCountNow;
         const totalAngle = baseSlotAngle - phaseRad;
 
-        const lap = Math.floor((phaseRad - baseSlotAngle + Math.PI) / (2 * Math.PI));
-        if (lap > nextLaps[i]) {
-          nextLaps[i] = lap;
-          didAdvanceLap = true;
+        if (!drawnModeNow && i < DEFAULT_SLOT_COUNT) {
+          const lap = Math.floor((phaseRad - baseSlotAngle + Math.PI) / (2 * Math.PI));
+          if (lap > nextLaps[i]) {
+            nextLaps[i] = lap;
+            didAdvanceLap = true;
+          }
         }
 
         const sinA = Math.sin(totalAngle);
@@ -247,19 +294,26 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
         const x = sinA * radiusX;
         const y = cosA * radiusY - 6 + (1 - bloomProgress) * 22;
 
-        const depthScale = 0.42 + 0.66 * Math.pow(depth01, 1.95);
+        // Nếu chỉ có 1–3 lá được bốc, giữ kích thước & độ rõ ở nửa sau cao hơn để luôn thấy trọn các lá đã bốc xoay quanh vòng tròn
+        const depthScale =
+          slotCountNow <= 3
+            ? 0.60 + 0.48 * Math.pow(depth01, 1.45)
+            : 0.42 + 0.66 * Math.pow(depth01, 1.95);
         const scale = depthScale * (0.35 + 0.65 * bloomProgress);
         const rotY = sinA * 26;
         const rotZ = sinA * 3.5;
 
-        const depthOpacity = 0.24 + 0.76 * Math.pow(depth01, 1.35);
+        const depthOpacity =
+          slotCountNow <= 3
+            ? 0.48 + 0.52 * Math.pow(depth01, 1.15)
+            : 0.24 + 0.76 * Math.pow(depth01, 1.35);
         const finalOpacity = depthOpacity * bloomProgress;
         const zIndex = Math.round(10 + depth01 * 90);
 
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0px) perspective(900px) rotateY(${rotY.toFixed(1)}deg) rotateZ(${rotZ.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
         el.style.opacity = finalOpacity.toFixed(3);
         el.style.zIndex = String(zIndex);
-        el.style.pointerEvents = bloomProgress > 0.25 && depth01 > 0.2 ? "auto" : "none";
+        el.style.pointerEvents = bloomProgress > 0.25 && (slotCountNow <= 3 || depth01 > 0.2) ? "auto" : "none";
       }
 
       if (didAdvanceLap) {
@@ -270,8 +324,8 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
       if (bestFrontSlot !== frontSlotIdxRef.current || didAdvanceLap) {
         frontSlotIdxRef.current = bestFrontSlot;
         const activeLap = nextLaps[bestFrontSlot] || 0;
-        const { cardInfo } = resolveCardForSlot(bestFrontSlot, activeLap, deckIdRef.current);
-        onFrontCardChangeRef.current?.(cardInfo);
+        const info = resolveActiveCardInfo(bestFrontSlot, activeLap);
+        onFrontCardChangeRef.current?.(info);
       }
 
       rafId = window.requestAnimationFrame(renderFrame);
@@ -323,15 +377,86 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
         />
       </svg>
 
-      {/* 1 Vòng tròn lớn duy nhất xoay từng lá bài một qua chính diện màn hình */}
-      {slotLaps.map((lap, slotIdx) => {
-        const { deckMeta: slotDeckMeta, cardInfo } = resolveCardForSlot(slotIdx, lap, deckId);
+      {/* Vòng xoay 3D: Trước khi bốc xoay cả bộ bài; sau khi bốc CHỈ xoay đúng các lá được bốc */}
+      {Array.from({ length: activeSlotCount }, (_, slotIdx) => {
+        if (isDrawnMode && drawnCards) {
+          const dc = drawnCards[slotIdx];
+          const hoverInfo: CelestialOrbitCardInfo = {
+            hexNumber: dc.hexNumber,
+            yaoNumber: dc.yaoNumber ?? null,
+            drawnIndex: dc.index,
+            symbol: dc.symbol,
+            nameVi: dc.nameVi,
+            nameEn: dc.nameEn,
+          };
+
+          return (
+            <div
+              key={`drawn-${dc.id}`}
+              ref={(el) => {
+                slotElsRef.current[slotIdx] = el;
+              }}
+              className="absolute left-1/2 top-1/2 -ml-[54px] -mt-[84px] sm:-ml-[64px] sm:-mt-[100px] will-change-[transform,opacity]"
+              style={{ opacity: 0 }}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectDrawnCard?.(dc.index)}
+                onPointerEnter={() => onHoverHexagram?.(hoverInfo)}
+                onPointerLeave={() => onHoverHexagram?.(null)}
+                onFocus={() => onHoverHexagram?.(hoverInfo)}
+                onBlur={() => onHoverHexagram?.(null)}
+                aria-label={isEn ? dc.nameEn : dc.nameVi}
+                title={
+                  isEn
+                    ? `${dc.nameEn} — Click to inspect both sides`
+                    : `${dc.nameVi} — Nhấp để soi 2 mặt & lời giải`
+                }
+                className="group relative block h-[168px] w-[108px] sm:h-[200px] sm:w-[128px] cursor-pointer overflow-hidden rounded-xl border border-[#E6D3A3]/85 bg-[#120E0A] shadow-[0_16px_36px_rgba(0,0,0,0.75)] transition-transform duration-200 hover:-translate-y-2 hover:scale-105 hover:border-[#FFF4DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#241B12] via-[#17120C] to-[#0D0A07] p-2 text-center"
+                >
+                  <span className="font-serif text-3xl leading-none text-[#E6D3A3]">
+                    {dc.symbol}
+                  </span>
+                  <span className="mt-2 font-serif text-[11px] font-semibold leading-snug text-[#F2EBDD]">
+                    {isEn ? dc.nameEn : dc.nameVi}
+                  </span>
+                </span>
+
+                <img
+                  key={dc.id}
+                  src={dc.frontUrl}
+                  alt=""
+                  decoding="async"
+                  loading="eager"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  className={`relative z-10 h-full w-full ${
+                    dc.isYao ? "object-contain bg-[#120E0A]" : "object-cover"
+                  } ${dc.isReversed ? "rotate-180" : ""}`}
+                />
+
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-20 rounded-xl ring-1 ring-inset ring-[#FFF4DC]/35 group-hover:ring-[#FFF4DC]/90"
+                />
+              </button>
+            </div>
+          );
+        }
+
+        const lap = slotLaps[slotIdx] || 0;
+        const { deckMeta: slotDeckMeta, cardInfo } = resolveDeckWheelSlot(slotIdx, lap, deckId);
         const isYaoCard = Boolean(cardInfo.yaoNumber && cardInfo.yaoNumber >= 1 && cardInfo.yaoNumber <= 6);
         const imgSrc = slotDeckMeta.getFrontUrl(cardInfo.hexNumber, cardInfo.yaoNumber ?? null, isEn);
 
         return (
           <div
-            key={slotIdx}
+            key={`deck-slot-${slotIdx}`}
             ref={(el) => {
               slotElsRef.current[slotIdx] = el;
             }}
@@ -355,7 +480,6 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
               }
               className="group relative block h-[168px] w-[108px] sm:h-[200px] sm:w-[128px] cursor-pointer overflow-hidden rounded-xl border border-[#E6D3A3]/75 bg-[#120E0A] shadow-[0_16px_36px_rgba(0,0,0,0.72)] transition-transform duration-200 hover:-translate-y-2 hover:scale-105 hover:border-[#FFF4DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
             >
-              {/* Nền sơn mài khắc quẻ tượng hoàng kim dự phòng tức thì */}
               <span
                 aria-hidden="true"
                 className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#241B12] via-[#17120C] to-[#0D0A07] p-2 text-center"
@@ -368,7 +492,6 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
                 </span>
               </span>
 
-              {/* Tranh lá bài sắc nét từ bộ bài tương ứng (lá hào tỷ lệ 4:5 dùng object-contain để không cắt mất chi tiết 2 bên) */}
               <img
                 key={`${slotDeckMeta.id}-${cardInfo.hexNumber}-${cardInfo.yaoNumber || 0}`}
                 src={imgSrc}
@@ -383,7 +506,6 @@ export const CelestialOrbitDeck: React.FC<CelestialOrbitDeckProps> = ({
                 }`}
               />
 
-              {/* Ánh kim viền thẻ */}
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-20 rounded-xl ring-1 ring-inset ring-[#FFF4DC]/30 group-hover:ring-[#FFF4DC]/85"

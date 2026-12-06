@@ -29,6 +29,7 @@ import {
 import {
   CelestialOrbitDeck,
   CelestialOrbitCardInfo,
+  CelestialOrbitDrawnCard,
   RITUAL_DECK_CATALOG,
   RitualDeckId,
   getRitualDeckMeta,
@@ -3787,7 +3788,69 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [modalCardView, setModalCardView] = useState<"both" | "front" | "back">("both");
   const [isOracleOpen, setIsOracleOpen] = useState(false);
   const [isLifeConfigOpen, setIsLifeConfigOpen] = useState(false);
-  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const readingControlsToolbarRef = useRef<HTMLDivElement | null>(null);
+
+  // Progressive enhancement: only install roving-tabindex fallback when native `focusgroup` is unsupported
+  useEffect(() => {
+    const bar = readingControlsToolbarRef.current;
+    if (!bar || typeof HTMLElement === "undefined") return;
+    if ("focusGroup" in HTMLElement.prototype) return;
+
+    const getItems = () =>
+      Array.from(bar.querySelectorAll<HTMLButtonElement>('button[type="button"]:not([disabled])'));
+
+    const initItems = getItems();
+    initItems.forEach((btn, i) => {
+      btn.tabIndex = i === 0 ? 0 : -1;
+    });
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const items = getItems();
+      if (!items.includes(target as HTMLButtonElement)) return;
+      items.forEach((btn) => {
+        btn.tabIndex = btn === target ? 0 : -1;
+      });
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const items = getItems();
+      if (items.length === 0) return;
+      const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (currentIdx === -1) return;
+
+      const rtl = window.getComputedStyle(bar).direction === "rtl";
+      const stepMap: Record<string, number> = {
+        ArrowRight: rtl ? -1 : 1,
+        ArrowLeft: rtl ? 1 : -1,
+      };
+
+      let nextIdx: number | null = null;
+      if (e.key in stepMap) {
+        nextIdx = (currentIdx + stepMap[e.key] + items.length) % items.length;
+      } else if (e.key === "Home") {
+        nextIdx = 0;
+      } else if (e.key === "End") {
+        nextIdx = items.length - 1;
+      }
+
+      if (nextIdx !== null) {
+        e.preventDefault();
+        items.forEach((btn, i) => {
+          btn.tabIndex = i === nextIdx ? 0 : -1;
+        });
+        items[nextIdx]?.focus();
+      }
+    };
+
+    bar.addEventListener("focusin", handleFocusIn);
+    bar.addEventListener("keydown", handleKeyDown);
+    return () => {
+      bar.removeEventListener("focusin", handleFocusIn);
+      bar.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isHeroFanActive || selectedCard) {
@@ -4566,12 +4629,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       const isHeroDominant = !isTourCardsStep && scrollY < midScroll;
 
       if (isHeroDominant) {
-        tgtOpacity = heroOpacity;
+        // Trên Thiên Bàn Huyền Đàn (Hero), các lá vừa bốc luôn hiển thị bằng vòng xoay 3D CelestialOrbitDeck
+        // nên lớp bài trải phẳng #cards-stack-layer được ẩn ở vùng Hero và chỉ hiện ra khi cuộn xuống Bàn Trải Bài bên dưới!
+        tgtOpacity = 0;
         tgtX = heroStageX;
         tgtY = curHeroY;
         tgtG = 0;
-        tgtF = 0; // Dáng quạt bài gọn gàng ở Hero
-        tgtHero = 1;
+        tgtF = 0;
+        tgtHero = 0;
       } else {
         tgtOpacity = isTourCardsStep ? 1 : spreadOpacity;
         tgtX = destinyStageX;
@@ -10128,7 +10193,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
-                    • After laying out your spread, tap <strong>Capture Spread</strong> in the top bar to download a crisp PNG image, or scroll down to <strong>Save / Reopen</strong> readings anytime.<br/>
+                    • After laying out your spread, tap <strong>Capture Spread</strong> in the top bar to download a crisp PNG image, or use <strong>Keep Cards / Save / Saved / Recent</strong> right in the top altar anytime.<br/>
                     • Tap <strong>🧭 Guide</strong> in the header whenever you wish to replay this walkthrough.
                   </div>
                 </div>
@@ -10138,7 +10203,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
-                    • Sau khi trải bài ở Lần 2, bấm <strong>Chụp hình thẻ bài</strong> trên thanh đầu trang để tải ảnh PNG sắc nét, hoặc cuộn xuống dưới để <strong>Lưu Quẻ / Xem Quẻ Tạm</strong>.<br/>
+                    • Sau khi trải bài ở Lần 2, bấm <strong>Chụp hình thẻ bài</strong> trên thanh đầu trang để tải ảnh PNG sắc nét, hoặc dùng cụm <strong>Giữ nguyên / Lưu Quẻ / Mở Quẻ / Quẻ Tạm</strong> ngay tại Hương Án đầu trang.<br/>
                     • Bạn có thể bấm nút <strong>🧭 Hướng dẫn</strong> trên đầu trang bất cứ lúc nào để xem lại.
                   </div>
                 </div>
@@ -10849,6 +10914,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           const isPreviewingPulledCard = isHeroFanActive && heroPulledIdx !== null && Boolean(cards[heroPulledIdx]);
           const featuredCard = isPreviewingPulledCard ? cards[heroPulledIdx!] : defaultFeaturedCard;
           const featuredDisp = featuredCard ? getCardDisplay(featuredCard) : null;
+          const orbitDrawnCards: CelestialOrbitDrawnCard[] | null =
+            hasActiveSpread && cards.length > 0
+              ? cards.map((c, idx) => {
+                  const disp = getCardDisplay(c);
+                  const isRev =
+                    (mode === "thap_tinh" && idx === 1 && isCard2Reversed) ||
+                    (mode === "thap_nhat" &&
+                      ((idx === 1 && isCard2AReversed) || (idx === 2 && isCard2BReversed)));
+                  const total = cards.length;
+                  const posPrefixVi = total > 1 ? `Lá ${idx + 1}/${total} · ` : "";
+                  const posPrefixEn = total > 1 ? `Card ${idx + 1}/${total} · ` : "";
+                  return {
+                    id: `${c.id}-${idx}-${selectedDeckId || "default"}-${isRev ? "r" : "u"}`,
+                    index: idx,
+                    hexNumber: c.hexNumber,
+                    yaoNumber: c.type === "yao" ? c.yaoNumber : null,
+                    symbol: c.symbol || "☯",
+                    nameVi: `${posPrefixVi}${disp.name}`,
+                    nameEn: `${posPrefixEn}${disp.name}`,
+                    frontUrl: disp.front,
+                    isYao: c.type === "yao",
+                    isReversed: isRev,
+                  };
+                })
+              : null;
           return (
         <section
           ref={heroSectionRef}
@@ -11063,6 +11153,107 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     {spreadLiveStatus}
                   </p>
 
+                  {/* CỤM QUẢN TRỊ BÀN QUẺ: GIỮ NGUYÊN · LƯU QUẺ · MỞ QUẺ · QUẺ TẠM */}
+                  <div className="cuunhi-reading-controls-scope w-full border-t border-[#C9A55A]/22 pt-2.5">
+                    <div
+                      ref={readingControlsToolbarRef}
+                      id="cuunhi-hero-reading-controls"
+                      role="toolbar"
+                      aria-label={t(
+                        "Quản lý bàn quẻ: giữ nguyên, lưu quẻ, mở quẻ đã lưu và quẻ tạm",
+                        "Reading controls: keep cards, save, saved readings, and recent spreads"
+                      )}
+                      aria-controls="destiny-cards"
+                      {...({ focusgroup: "toolbar wrap" } as Record<string, string>)}
+                      className="cuunhi-reading-controls-grid grid gap-1.5"
+                    >
+                      {/* Nút Khóa / Giữ nguyên */}
+                      <RitualHoldButton
+                        id="hero-action-keep-cards"
+                        active={isKeepCards}
+                        onClick={(isRitual) => handleToggleKeepCards(isRitual)}
+                        wrapperClassName="w-full"
+                        className="cuunhi-reading-ctrl-btn sm:w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11.5px] font-serif font-semibold cursor-pointer select-none"
+                        title={t(
+                          "Ô giữ nguyên: Bật/Tắt giữ nguyên các lá bài hiện tại khi đổi trận pháp",
+                          "Toggle Keep Cards to preserve or redraw cards"
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`cuunhi-reading-ctrl-check w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] font-bold shrink-0 border ${
+                            isKeepCards
+                              ? "bg-[#1C1610] border-[#1C1610] text-[#F3E4BC]"
+                              : "border-[#C9A55A]/65 bg-[#0F0C09]/85 text-transparent"
+                          }`}
+                        >
+                          ✓
+                        </span>
+                        <span className="truncate">{t("Giữ nguyên", "Keep Cards")}</span>
+                      </RitualHoldButton>
+
+                      {/* Nút Lưu Quẻ */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!hasActiveSpread) {
+                            setCopiedToast(
+                              isEn
+                                ? "🕯️ Please draw a spread first before saving!"
+                                : "🕯️ Bạn chưa khởi trận pháp! Hãy bấm “☯ Bắt Đầu Bốc Quẻ” hoặc chọn một Trận Pháp để rút bài trước."
+                            );
+                            setTimeout(() => setCopiedToast(null), 3500);
+                            return;
+                          }
+                          setIsSaveDialogOpen(true);
+                        }}
+                        className="cuunhi-reading-ctrl-btn inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11.5px] font-serif font-semibold cursor-pointer select-none"
+                        title={t("Lưu trải bài hiện tại kèm Câu hỏi AI và Đáp án tự điền", "Save this reading with your question and notes")}
+                      >
+                        <Bookmark className="w-3.5 h-3.5 text-[#D6B97A] shrink-0" aria-hidden="true" />
+                        <span className="truncate">{t("Lưu Quẻ", "Save")}</span>
+                      </button>
+
+                      {/* Nút Mở Quẻ */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reloadSavedSpreads();
+                          setIsSavedSpreadsModalOpen(true);
+                        }}
+                        className="cuunhi-reading-ctrl-btn inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11.5px] font-serif font-semibold cursor-pointer select-none"
+                        title={t("Mở danh sách các quẻ đã lưu", "Open your saved readings")}
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 text-[#D6B97A] shrink-0" aria-hidden="true" />
+                        <span className="truncate">{t("Mở Quẻ", "Saved")}</span>
+                        {savedSpreads.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-sans font-bold leading-none bg-[#E6D3A3] text-[#0B0A08] shrink-0">
+                            {savedSpreads.length}
+                          </span>
+                        )}
+                      </button>
+
+                      {/* Nút Quẻ Tạm Thời */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reloadTempSpreads();
+                          setIsTempSpreadsModalOpen(true);
+                        }}
+                        className="cuunhi-reading-ctrl-btn inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11.5px] font-serif font-semibold cursor-pointer select-none"
+                        title={t("Mở danh sách các quẻ tạm thời mới mở hôm nay chưa nhấn lưu", "View today's unsaved draws")}
+                      >
+                        <Clock className="w-3.5 h-3.5 text-[#D6B97A] shrink-0" aria-hidden="true" />
+                        <span className="truncate">{t("Quẻ Tạm", "Recent")}</span>
+                        {tempSpreads.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-sans font-bold leading-none bg-[#C9A55A]/22 text-[#F3E4BC] border border-[#C9A55A]/55 shrink-0">
+                            {tempSpreads.length}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
                   {/* NGHI THỨC 3 LẦN NHẤN: LẦN 1 KÍNH THIÊN -> LẦN 2 KÍNH ĐỊA -> LẦN 3 KÍNH NHÂN */}
                   <div className="border-t border-[#C9A55A]/22 pt-3">
                     {ritualStage < 3 ? (
@@ -11090,20 +11281,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           type="button"
                           id="btn-hero-start-divination"
                           onClick={handleCopyCardsForAI}
+                          data-copied={copiedAI ? "" : undefined}
+                          data-failed={copyAiFailed ? "" : undefined}
                           className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-3 font-serif text-sm font-bold transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] sm:text-[15px] ${
                             copiedAI
                               ? "border border-emerald-300 bg-emerald-700 text-white shadow-lg"
+                              : copyAiFailed
+                              ? "border border-rose-400 bg-rose-700 text-white shadow-lg"
                               : "cuunhi-gold-ingot-cta"
                           }`}
                         >
                           <span className="relative z-10 text-base leading-none" aria-hidden="true">
-                            {copiedAI ? "✓" : "⚡"}
+                            {copiedAI ? "✓" : copyAiFailed ? "!" : "⚡"}
                           </span>
                           <span className="relative z-10">
                             {copiedAI
                               ? t("Đã Sao Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI!", "Copied Full Spread & Question for AI!")
+                              : copyAiFailed
+                              ? t("Sao Chép Lỗi — Bấm Để Thử Lại", "Copy Failed — Click to Retry")
                               : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question for AI")}
                           </span>
+                          {(userIntentQuestion.trim() || userCustomAnswer.trim()) && !copiedAI && !copyAiFailed && (
+                            <span className="relative z-10 text-[10px] font-sans font-bold text-[#F3E5AB] bg-[#1C1610]/90 px-2 py-0.5 rounded-full border border-[#D4AF37]/75">
+                              {t("+Kèm Tâm Niệm", "+With Question")}
+                            </span>
+                          )}
                         </button>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
@@ -11129,6 +11331,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         </div>
                       </div>
                     )}
+                    <span
+                      role="status"
+                      className={`sr-only transition-opacity duration-150 ${
+                        copyAiLiveStatus ? "opacity-100" : "opacity-0"
+                      }`}
+                    >
+                      {copyAiLiveStatus}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -11138,19 +11348,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span className="sr-only" role="status">
                   {contactCopyLiveMsg}
                 </span>
-
-                <button
-                  type="button"
-                  onClick={handleStartUserGuideTour}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] transition hover:text-[#E6D3A3] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
-                  title={t(
-                    "Khởi chạy hướng dẫn sử dụng ban đầu 4 bước",
-                    "Launch the 4-step initial onboarding walkthrough"
-                  )}
-                >
-                  <Compass className="h-4 w-4 text-[#C9A55A]" aria-hidden="true" />
-                  <span>{t("Hướng Dẫn Sử Dụng", "Interactive Guide")}</span>
-                </button>
 
                 <a
                   href={CONTACT_LINKS.zaloLink}
@@ -11239,45 +11436,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </span>
 
                 <div className="flex items-center gap-1.5">
-                  {!hasActiveSpread ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setIsOrbitPaused((p) => !p)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#C9A55A]/30 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#CFC4B0] transition hover:border-[#E6D3A3]/75 hover:text-[#FFF4DC] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
-                        title={
-                          isOrbitPaused
-                            ? t("Tiếp tục xoay vòng 64 lá bài trên Thiên Bàn", "Resume revolving 64-card wheel")
-                            : t("Tạm dừng vòng xoay 64 lá bài để soi từng lá", "Pause revolving 64-card wheel")
-                        }
-                      >
-                        {isOrbitPaused ? (
-                          <Play className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
-                        ) : (
-                          <Pause className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
-                        )}
-                        <span>
-                          {isOrbitPaused
-                            ? t("Xoay tiếp", "Spin")
-                            : t("Tạm dừng", "Pause")}
-                        </span>
-                      </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsOrbitPaused((p) => !p)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#C9A55A]/30 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#CFC4B0] transition hover:border-[#E6D3A3]/75 hover:text-[#FFF4DC] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                    title={
+                      isOrbitPaused
+                        ? t("Tiếp tục xoay vòng các lá bài trên Thiên Bàn", "Resume revolving wheel")
+                        : t("Tạm dừng vòng xoay để soi từng lá", "Pause revolving wheel")
+                    }
+                  >
+                    {isOrbitPaused ? (
+                      <Play className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
+                    ) : (
+                      <Pause className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isOrbitPaused
+                        ? t("Xoay tiếp", "Spin")
+                        : t("Tạm dừng", "Pause")}
+                    </span>
+                  </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleStartDivinationOrShuffle(false)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6D3A3]/60 bg-[#241C13]/90 px-3 py-1 text-[11px] font-sans font-semibold text-[#FFF4DC] transition hover:border-[#FFF4DC] hover:bg-[#2F2418] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
-                        title={t("Thực hiện từng bước Kính Thiên -> Kính Địa -> Kính Nhân", "Advance 3-step ritual: Heaven -> Earth -> Human")}
-                      >
-                        <Sparkles className="h-3 w-3 text-[#E6D3A3]" aria-hidden="true" />
-                        <span>
-                          {ritualStage === 0
-                            ? t("Lần 1 · Kính Thiên", "Tap 1 · Heaven")
-                            : t("Lần 2 · Kính Địa", "Tap 2 · Earth")}
-                        </span>
-                      </button>
-                    </>
-                  ) : (
+                  {hasActiveSpread && (
                     <>
                       <button
                         type="button"
@@ -11289,29 +11470,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         <span>{t("Vòng Bộ Bài", "Deck Wheel")}</span>
                       </button>
 
-                      {ritualStage === 2 ? (
-                        <button
-                          type="button"
-                          onClick={() => handleStartDivinationOrShuffle(false)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6D3A3] bg-[#8B231E] px-3 py-1 text-[11px] font-sans font-bold text-[#FFF8E7] shadow-[0_0_14px_rgba(214,185,122,0.35)] transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
-                        >
-                          <Sparkles className="h-3 w-3 text-[#FDE68A]" aria-hidden="true" />
-                          <span>{t("Lần 3 · Kính Nhân", "Tap 3 · Human")}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleQuickShuffleInPlace}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#C9A55A]/35 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#EFE2C0] transition hover:border-[#E6D3A3]/75 hover:bg-[#241F19] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
-                          title={t("Rút thử một quẻ mới ngay trên Thiên Bàn", "Draw another hexagram right here")}
-                        >
-                          <RefreshCw
-                            className={`h-3 w-3 text-[#D6B97A] transition-transform duration-500 ${isQuickShuffling ? "rotate-180" : ""}`}
-                            aria-hidden="true"
-                          />
-                          <span>{t("Đổi Quẻ", "Redraw")}</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={handleQuickShuffleInPlace}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#C9A55A]/35 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#EFE2C0] transition hover:border-[#E6D3A3]/75 hover:bg-[#241F19] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        title={t("Rút thử một quẻ mới ngay trên Thiên Bàn", "Draw another hexagram right here")}
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 text-[#D6B97A] transition-transform duration-500 ${isQuickShuffling ? "rotate-180" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span>{t("Đổi Quẻ", "Redraw")}</span>
+                      </button>
                     </>
                   )}
                 </div>
@@ -11352,20 +11522,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {/* Vòng La Bàn chia độ bên trong xoay ngược chiều */}
                 <LuopanRing className="cuunhi-spin-ccw pointer-events-none absolute h-[250px] w-[250px] opacity-[0.22] sm:h-[290px] sm:w-[290px]" />
 
-                {/* 1 Vòng tròn lớn xoay từng lá bài một qua màn hình (khi mới vào trang chưa khởi trận pháp) */}
-                {!hasActiveSpread && (
-                  <div className="relative z-20 flex w-full flex-col items-center justify-center">
-                    <CelestialOrbitDeck
-                      isEn={isEn}
-                      isPaused={isOrbitPaused}
-                      deckId={selectedDeckId}
-                      onSelectHexagram={handleInspectOrbitHexagram}
-                      onHoverHexagram={setHoveredOrbitCard}
-                      onFrontCardChange={setFrontOrbitCard}
-                      onTriggerDraw={() => handleStartDivinationOrShuffle(false)}
-                    />
-                  </div>
-                )}
+                {/* 1 Vòng tròn lớn xoay từng lá bài: trước khi bốc xoay cả bộ bài, sau khi bốc CHỈ xoay đúng các lá vừa bốc */}
+                <div className="relative z-20 flex w-full flex-col items-center justify-center">
+                  <CelestialOrbitDeck
+                    isEn={isEn}
+                    isPaused={isOrbitPaused}
+                    deckId={selectedDeckId}
+                    drawnCards={orbitDrawnCards}
+                    onSelectHexagram={handleInspectOrbitHexagram}
+                    onSelectDrawnCard={(drawnIdx) => {
+                      const target = cards[drawnIdx];
+                      if (target) {
+                        setModalCardView("both");
+                        setSelectedCard(target);
+                      }
+                    }}
+                    onHoverHexagram={setHoveredOrbitCard}
+                    onFrontCardChange={setFrontOrbitCard}
+                    onTriggerDraw={() => handleStartDivinationOrShuffle(false)}
+                  />
+                </div>
 
                 {/* Điểm neo vật lý cho lớp bài 3D bay theo cuộn */}
                 <div
@@ -11376,103 +11552,93 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 />
               </div>
 
-              {/* Thẻ định danh trạng thái Thiên Bàn hoặc Quẻ Đang Hiển Thị */}
-              {!hasActiveSpread ? (
-                <div className="relative z-20 mb-3 flex justify-center">
-                  {(() => {
-                    const activeOrbitInfo = hoveredOrbitCard || frontOrbitCard;
-                    return (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          activeOrbitInfo
-                            ? handleInspectOrbitHexagram(
-                                activeOrbitInfo.hexNumber,
-                                activeOrbitInfo.yaoNumber ?? null,
-                                activeOrbitInfo.deckId
-                              )
-                            : handleStartDivinationOrShuffle(false)
-                        }
-                        className="group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-[#C9A55A]/45 bg-[#18140F]/92 px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/85 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
-                      >
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)] animate-pulse"
-                          aria-hidden="true"
-                        />
-                        {activeOrbitInfo ? (
-                          <>
-                            <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
-                              {activeOrbitInfo.symbol}
-                            </span>
-                            <span className="truncate font-serif font-semibold text-[#F2EBDD]">
-                              {isEn ? activeOrbitInfo.nameEn : activeOrbitInfo.nameVi}
-                            </span>
-                            <span className="inline-flex items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
-                              <span>{t("Soi thẻ", "Inspect")}</span>
-                              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
-                              ☯
-                            </span>
-                            <span className="truncate font-serif font-semibold text-[#F2EBDD]">
-                              {t(
-                                "Bộ 64 Lá Bài Đang Xoay Vòng · Chưa Mở Trận Pháp",
-                                "64-Card Deck Revolving · No Spread Drawn Yet"
-                              )}
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    );
-                  })()}
-                </div>
-              ) : (
-                featuredCard &&
-                featuredDisp && (
-                  <div className="relative z-20 mb-3 flex justify-center">
+              {/* Thẻ định danh lá bài đang xoay qua chính diện trên Thiên Bàn */}
+              <div className="relative z-20 mb-3 flex justify-center">
+                {(() => {
+                  const activeOrbitInfo = hoveredOrbitCard || frontOrbitCard;
+                  return (
                     <button
                       type="button"
                       data-hero-card-pill="true"
                       onClick={() => {
-                        setModalCardView("both");
-                        setSelectedCard(mode === "khong_minh" && cards[2] ? cards[2] : featuredCard);
+                        if (hasActiveSpread) {
+                          const targetIdx =
+                            typeof activeOrbitInfo?.drawnIndex === "number"
+                              ? activeOrbitInfo.drawnIndex
+                              : -1;
+                          const targetCard =
+                            (targetIdx >= 0 ? cards[targetIdx] : null) ||
+                            (mode === "khong_minh" && cards[2] ? cards[2] : featuredCard);
+                          if (targetCard) {
+                            setModalCardView("both");
+                            setSelectedCard(targetCard);
+                          }
+                          return;
+                        }
+                        if (activeOrbitInfo) {
+                          handleInspectOrbitHexagram(
+                            activeOrbitInfo.hexNumber,
+                            activeOrbitInfo.yaoNumber ?? null,
+                            activeOrbitInfo.deckId
+                          );
+                        } else {
+                          handleStartDivinationOrShuffle(false);
+                        }
                       }}
-                      className={`group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/80 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] ${
-                        isPreviewingPulledCard
-                          ? "border-[#E6D3A3]/80 bg-[#231C13]/95 shadow-[0_8px_24px_rgba(212,175,55,0.24)]"
-                          : "border-[#C9A55A]/38 bg-[#18140F]/92"
-                      }`}
+                      className="group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-[#C9A55A]/45 bg-[#18140F]/92 px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/85 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
                       title={t("Nhấp để mở chi tiết 2 mặt thẻ bài & Hào Từ", "Inspect both sides and line text")}
                     >
                       <span
-                        className={`h-2 w-2 shrink-0 rounded-full transition-colors ${
-                          isPreviewingPulledCard
-                            ? "bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)]"
-                            : "bg-[#C25A44] shadow-[0_0_8px_rgba(194,90,68,0.85)]"
+                        className={`h-2 w-2 shrink-0 rounded-full animate-pulse ${
+                          hasActiveSpread
+                            ? "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]"
+                            : "bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)]"
                         }`}
                         aria-hidden="true"
                       />
-                      <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
-                        {featuredCard.symbol}
-                      </span>
-                      <span className="truncate font-serif font-semibold text-[#F2EBDD]">
-                        {featuredDisp.name}
-                      </span>
-                      <span
-                        className={`items-center gap-0.5 text-[11px] font-sans text-[#C9A55A] group-hover:text-[#EFE2C0] ${
-                          isPreviewingPulledCard ? "inline-flex text-[#EFE2C0]" : "hidden sm:inline-flex"
-                        }`}
-                      >
-                        <span>{t("Soi quẻ", "Inspect")}</span>
-                        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                      </span>
+                      {activeOrbitInfo ? (
+                        <>
+                          <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                            {activeOrbitInfo.symbol}
+                          </span>
+                          <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                            {isEn ? activeOrbitInfo.nameEn : activeOrbitInfo.nameVi}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
+                            <span>{t("Soi thẻ", "Inspect")}</span>
+                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                          </span>
+                        </>
+                      ) : featuredCard && featuredDisp && hasActiveSpread ? (
+                        <>
+                          <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                            {featuredCard.symbol}
+                          </span>
+                          <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                            {featuredDisp.name}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
+                            <span>{t("Soi thẻ", "Inspect")}</span>
+                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                            ☯
+                          </span>
+                          <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                            {t(
+                              "Vòng Lá Bài Đang Xoay · Chưa Mở Trận Pháp",
+                              "Card Wheel Revolving · No Spread Drawn Yet"
+                            )}
+                          </span>
+                        </>
+                      )}
                     </button>
-                  </div>
-                )
-              )}
+                  );
+                })()}
+              </div>
 
               {/* Dải số liệu kiến trúc dưới chân Thiên Bàn */}
               <dl className="relative z-10 grid grid-cols-4 divide-x divide-[#C9A55A]/20 border-t border-[#C9A55A]/18 pt-3.5 text-center">
@@ -11645,22 +11811,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </h2>
                 <p className="mx-auto max-w-xl text-base leading-relaxed text-[#5C5346] sm:text-lg font-serif">
                   {t(
-                    "Khi mới vào trang, toàn bộ 64 lá bài đang hiện dần và xoay tròn tụ khí trên Thiên Bàn Huyền Đàn. Hãy điền câu hỏi tâm niệm ở đầu trang rồi bấm nút dưới đây (hoặc chọn một Trận Pháp ở Cửu Nhị Command Dock) để trải quẻ!",
-                    "All 64 cards are gradually emerging and revolving in orbit on the Celestial Stage above. Enter your 4-step question at the top, then click below or choose a Spread in the Command Dock to lay out your reading!"
+                    "Khi mới vào trang, toàn bộ 64 lá bài đang hiện dần và xoay tròn tụ khí trên Thiên Bàn Huyền Đàn. Hãy điền câu hỏi tâm niệm và chọn Trận Pháp ở Hương Án đầu trang để trải quẻ lên bàn bài!",
+                    "All 64 cards are gradually emerging and revolving in orbit on the Celestial Stage above. Enter your 4-step question and select a Spread in the top altar to unveil your reading here!"
                   )}
                 </p>
-                <div className="mt-6 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => handleStartDivinationOrShuffle(false)}
-                    className="cuunhi-gold-ingot-cta inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-3 font-serif text-sm sm:text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
-                  >
-                    <span className="relative z-10 text-base leading-none" aria-hidden="true">☯</span>
-                    <span className="relative z-10">
-                      {t("Bắt Đầu Bốc Quẻ & Mở Trận Pháp", "Draw & Unveil Spread Now")}
-                    </span>
-                  </button>
-                </div>
               </div>
             ) : (
             <div className="relative">
@@ -12465,7 +12619,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════
-          5. SECTION 3: FEATURES SECTION – HƯƠNG ÁN KHỞI NIỆM & CỬU NHỊ COMMAND DOCK
+          5. SECTION 3: FEATURES SECTION – GIỚI THIỆU TINH HOA CỬU NHỊ
           ══════════════════════════════════════════════════════════════════ */}
       <section
         ref={featuresSecRef}
@@ -12487,7 +12641,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
         <div className="relative z-10 max-w-2xl mx-auto">
           <div>
-            {/* Văn bản tính năng, Hương Án Khởi Niệm & Cửu Nhị Command Dock */}
+            {/* Văn bản giới thiệu tính năng */}
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16130F]/90 border border-[#C4963E]/50 mb-5 shadow-xs">
                 <span className="text-[#D4AF37] text-xs">☯</span>
@@ -12507,7 +12661,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 )}
               </p>
 
-              <div className="space-y-3.5 mb-8">
+              <div className="space-y-3.5">
                 <div className="flex items-start gap-3">
                   <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-[rgba(196,150,62,0.18)] border border-[#C4963E]/40">
                     <div className="w-2 h-2 rounded-full bg-[#C4963E]" />
@@ -12547,533 +12701,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       "12 sacred spread layouts from single-card focus to Zhuge Liang, Essence of Changes, Seven Stars, Nine Palaces, and Twelve Houses with instant Random mode"
                     )}
                   </span>
-                </div>
-              </div>
-
-              {/* MODULE: CỬU NHỊ COMMAND DOCK */}
-              <div
-                id="cuunhi-command-dock"
-                className="mt-6 w-full scroll-mt-24 rounded-2xl border border-[#C4963E]/45 p-4 sm:p-5 backdrop-blur-xl flex flex-col gap-3.5"
-                style={{
-                  background: "linear-gradient(180deg, rgba(253, 251, 247, 0.92) 0%, rgba(243, 236, 224, 0.88) 100%)",
-                  boxShadow:
-                    "0 16px 38px -10px rgba(92, 74, 44, 0.14), 0 2px 8px rgba(92, 74, 44, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
-                }}
-              >
-                {/* Header Thanh Pháp Khí */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C4963E]/25 pb-2.5">
-                  <span className="text-[11px] font-serif font-bold uppercase tracking-[0.18em] text-[#6E4E16] flex items-center gap-1.5">
-                    <span className="text-[#B8862D] text-xs" aria-hidden="true">☯</span>
-                    <span>
-                      {t("Cửu Nhị Command Dock · Chọn Trận Pháp", "Cuu Nhi Command Dock · Select Spread")}
-                    </span>
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {hasActiveSpread && isRitualCompleted && (
-                      <span className="text-[10px] font-bold text-[#F3E5AB] bg-[#1C1610] border border-[#D4AF37] px-2.5 py-0.5 rounded-full shadow-2xs">
-                        {t("✦ Đắc Pháp", "✦ Empowered")}
-                      </span>
-                    )}
-                    {hasActiveSpread && isKeepCards && (
-                      <span className="text-[10px] font-semibold text-[#7A5518] bg-[#FAF0D7] border border-[#C4963E]/55 px-2.5 py-0.5 rounded-full">
-                        {t("🔒 Đang khóa bài", "🔒 Cards Locked")}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleStartUserGuideTour}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-serif font-bold text-[#6E4E16] hover:text-[#1C1610] bg-[#FAF0D7]/90 hover:bg-[#F3E5AB] border border-[#C4963E]/60 transition cursor-pointer shadow-2xs active:scale-95"
-                      title={t(
-                        "Mở hướng dẫn sử dụng tương tác 4 bước",
-                        "Open 4-step interactive guide"
-                      )}
-                    >
-                      <Compass className="w-3 h-3 text-[#B8862D]" aria-hidden="true" />
-                      <span>{t("Hướng dẫn", "Guide")}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* CỤM 1: BẢNG CHỌN 12 TRẬN PHÁP & NÚT RANDOM (MỞ TỰ DO TRÊN TRANG CHỦ) */}
-                <SpreadSelectorToolbar
-                  idPrefix="cmd-dock-mode"
-                  containerId="cuunhi-spread-selector-grid"
-                  variant="xuan-dock"
-                  isEn={isEn}
-                  hasActiveSpread={hasActiveSpread}
-                  activeMode={mode}
-                  spreadChoice={spreadChoice}
-                  ritualStage={ritualStage}
-                  isRandomRolling={isRandomRolling}
-                  ariaControls="destiny-cards"
-                  onSelectSpread={(spMode) => handleSelectSpreadOption(spMode, true)}
-                  onSelectRandom={() => handleSelectRandomOption(true)}
-                />
-
-                {/* Nút Đổi Chiều Lá 2 khi đang ở Thập Tinh Trận (10 Lá) */}
-                {hasActiveSpread && mode === "thap_tinh" && (
-                  <button
-                    type="button"
-                    onClick={handleToggleCard2Reversed}
-                    className={`inline-flex items-center justify-center gap-1.5 w-full px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-xs active:scale-95 ${
-                      isCard2Reversed
-                        ? "bg-rose-50/95 text-rose-900 border border-rose-400/70"
-                        : "bg-emerald-50/95 text-emerald-900 border border-emerald-400/70"
-                    }`}
-                    title={t(
-                      "Bấm để đổi thế Lá thứ 2: Chiều Xuôi (Hỗ Trợ) ↔ Chiều Ngược (Trở Ngại)",
-                      "Click to flip Card 2: Upright (Support) ↔ Reversed (Obstacle)"
-                    )}
-                  >
-                    <span>🔄</span>
-                    <span>
-                      {isCard2Reversed
-                        ? t("Thế Lá Thứ 2: Chiều Ngược (Trở Ngại)", "Card 2 Orientation: Reversed (Obstacle)")
-                        : t("Thế Lá Thứ 2: Chiều Xuôi (Hỗ Trợ)", "Card 2 Orientation: Upright (Support)")}
-                    </span>
-                  </button>
-                )}
-
-                {/* Cụm Đổi Chiều Lá 2A & 2B khi đang ở Thập Tinh Mở Rộng (11 Lá) */}
-                {hasActiveSpread && mode === "thap_nhat" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleToggleCard2AReversed}
-                      className={`inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-xs active:scale-95 ${
-                        isCard2AReversed
-                          ? "bg-rose-50/95 text-rose-900 border border-rose-400/70"
-                          : "bg-emerald-50/95 text-emerald-900 border border-emerald-400/70"
-                      }`}
-                      title={t(
-                        "Đổi chiều Lá 2A: Chiều Xuôi (Bổ Trợ Tích Cực) ↔ Chiều Ngược (Bổ Trợ Suy Yếu)",
-                        "Flip Card 2A: Upright (Strong Support) ↔ Reversed (Weakened Support)"
-                      )}
-                    >
-                      <span>🔄</span>
-                      <span>
-                        {isCard2AReversed
-                          ? t("Lá 2A: Ngược (Bổ Trợ Suy)", "Card 2A: Reversed (Weak Support)")
-                          : t("Lá 2A: Xuôi (Bổ Trợ)", "Card 2A: Upright (Support)")}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleToggleCard2BReversed}
-                      className={`inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-xs active:scale-95 ${
-                        isCard2BReversed
-                          ? "bg-emerald-50/95 text-emerald-900 border border-emerald-400/70"
-                          : "bg-rose-50/95 text-rose-900 border border-rose-400/70"
-                      }`}
-                      title={t(
-                        "Đổi chiều Lá 2B: Chiều Xuôi (Thách Thức Trở Ngại) ↔ Chiều Ngược (Áp Lực Giảm Nhẹ)",
-                        "Flip Card 2B: Upright (Challenge) ↔ Reversed (Easing Pressure)"
-                      )}
-                    >
-                      <span>🔄</span>
-                      <span>
-                        {isCard2BReversed
-                          ? t("Lá 2B: Ngược (Áp Lực Giảm)", "Card 2B: Reversed (Easing)")
-                          : t("Lá 2B: Xuôi (Thách Thức)", "Card 2B: Upright (Challenge)")}
-                      </span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Thanh hiển thị ★ Lá 3 Quẻ Khổng Minh & Gieo lại Hào Động khi đang ở Quẻ Khổng Minh (3 Lá) */}
-                {hasActiveSpread && mode === "khong_minh" && cards[2] && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/70 text-xs font-serif text-[#5C3D0E] shadow-2xs">
-                    <span className="font-bold flex flex-wrap items-center gap-1.5">
-                      <span className="text-[#B8862D]">★</span>
-                      <span>
-                        {isEn ? (
-                          <>
-                            Card 3 (Zhuge Liang Oracle #{cards[2].khongMinhOracleNum || 1}):{" "}
-                            {getHexagramEn(cards[2].hexNumber)?.name || cards[2].name} · Moving Line{" "}
-                            {cards[2].khongMinhLine || 1}{" "}
-                            <span className="font-normal text-[#7A5518]">
-                              ({cards[2].khongMinhFromMain64 ? "64 Main Cards ➔ Random Line" : "384 Moving-Line Deck"})
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            Lá 3 (Quẻ Khổng Minh #{cards[2].khongMinhOracleNum || 1}): {cards[2].name} · Động Hào {cards[2].khongMinhLine || 1}{" "}
-                            <span className="font-normal text-[#7A5518]">
-                              ({cards[2].khongMinhFromMain64 ? "64 Lá Chính ➔ Random Hào" : "Bộ 384 Hào"})
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    {cards[2].khongMinhFromMain64 && (
-                      <button
-                        type="button"
-                        onClick={handleRerollKhongMinhLine}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1C1610] hover:brightness-125 text-[#F3E5AB] text-[11px] font-bold border border-[#D4AF37]/80 transition cursor-pointer active:scale-95"
-                        title={t("Random sang 1 hào động khác (1–6) cho lá Quẻ Chính thứ 3", "Randomize another moving line (1–6) for Card 3")}
-                      >
-                        <span>🎲</span>
-                        <span>{t("Random Hào Động", "Reroll Line")}</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Thanh hiển thị ★ Lá 3 Đoán Dịch Tinh Túy (Xí Ngầu Tự Gieo & Can Ngày Xem Tự Động) */}
-                {hasActiveSpread && mode === "ngu_che" && cards[2] && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/70 text-xs font-serif text-[#5C3D0E] shadow-2xs">
-                    <span className="font-bold flex flex-wrap items-center gap-1.5">
-                      <span className="text-[#B8862D]">★</span>
-                      <span>
-                        {isEn ? (
-                          <>
-                            Card 3 (Imperial Essence of Changes): #{cards[2].hexNumber}{" "}
-                            {getHexagramEn(cards[2].hexNumber)?.name || cards[2].name} · Auto-Rolled Die #{nguCheDice}/12 (
-                            {NGU_CHE_DICE_EN[nguCheDice]?.short || "Yang Judgment"}) ·{" "}
-                            {NGU_CHE_DAY_STEMS_EN[getTodayNguCheDayMeta(nguCheCastTimestamp).activeCanIdx]?.stem || "Jia Day"}
-                          </>
-                        ) : (
-                          <>
-                            Lá 3 (Quẻ Chủ Đoán Dịch Tinh Túy): #{cards[2].hexNumber} {cards[2].name} · Xí Ngầu Tự Gieo #{nguCheDice}/12 (
-                            {NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === nguCheDice)?.shortLabel || "Thoán Dương"}) · Ngày{" "}
-                            {getTodayNguCheDayMeta(nguCheCastTimestamp).dayStem.canVi}
-                          </>
-                        )}
-                      </span>
-                    </span>
-                  </div>
-                )}
-
-                {/* Thanh hiển thị & Gieo lại ★ Cung Mệnh ngẫu nhiên khi đang ở Thập Nhị Cung (12 Lá) */}
-                {hasActiveSpread && mode === "thap_nhi" && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/70 text-xs font-serif text-[#5C3D0E] shadow-2xs">
-                    <span className="font-bold flex items-center gap-1.5">
-                      <span className="text-[#B8862D]">★</span>
-                      <span>
-                        {isEn ? (
-                          <>
-                            Auto Life Palace: {TWELVE_BRANCHES_EN[menhBranchNumber]?.name || "Tiger (Yin)"} (
-                            {TWELVE_BRANCHES_EN[menhBranchNumber]?.lunarMonth || "Lunar Month 1"})
-                          </>
-                        ) : (
-                          <>
-                            Cung Mệnh tự động: Địa Chi{" "}
-                            {TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNumber)?.name || "Dần"} (
-                            {TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNumber)?.lunarMonth || "Tháng Giêng"})
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleRerollMenhBranch}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1C1610] hover:brightness-125 text-[#F3E5AB] text-[11px] font-bold border border-[#D4AF37]/80 transition cursor-pointer active:scale-95"
-                      title={t("Random sang vị trí Địa Chi khác làm ★ Cung Mệnh", "Reroll the ★ Life Palace branch")}
-                    >
-                      <span>🎲</span>
-                      <span>{t("Random Cung Mệnh", "Reroll Life Palace")}</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* CỤM 2 & 3: QUẢN TRỊ BÀN QUẺ & NÚT CHÉP TOÀN THƯ AI */}
-                <div className="flex flex-col gap-2.5">
-                  <div id="cuunhi-command-dock-controls" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
-                    {/* Nút Khóa / Giữ nguyên */}
-                    <RitualHoldButton
-                      id="hero-action-keep-cards"
-                      active={isKeepCards}
-                      onClick={(isRitual) => handleToggleKeepCards(isRitual)}
-                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer select-none ${
-                        isKeepCards
-                          ? "bg-[#F5E8C7] text-[#5C3D0E] border border-[#C4963E] font-bold shadow-2xs"
-                          : "bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] border border-[#C4963E]/30"
-                      }`}
-                      title={t(
-                        "Ô giữ nguyên: Bật/Tắt giữ nguyên các lá bài hiện tại khi đổi trận pháp",
-                        "Toggle Keep Cards to preserve or redraw cards"
-                      )}
-                    >
-                      <span
-                        className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                          isKeepCards
-                            ? "bg-[#B8862D] text-white"
-                            : "border border-[#9E8A68] bg-white/80 text-transparent"
-                        }`}
-                      >
-                        ✓
-                      </span>
-                      <span className="truncate">{t("Giữ nguyên", "Keep Cards")}</span>
-                    </RitualHoldButton>
-
-                    {/* Nút Lưu Quẻ */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!hasActiveSpread) {
-                          setCopiedToast(
-                            isEn
-                              ? "🕯️ Please draw a spread first before saving!"
-                              : "🕯️ Bạn chưa khởi trận pháp! Hãy bấm “☯ Bắt Đầu Bốc Quẻ” hoặc chọn một Trận Pháp để rút bài trước."
-                          );
-                          setTimeout(() => setCopiedToast(null), 3500);
-                          return;
-                        }
-                        setIsSaveDialogOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
-                      title={t("Lưu trải bài hiện tại kèm Câu hỏi AI và Đáp án tự điền", "Save this reading with your question and notes")}
-                    >
-                      <Bookmark className="w-3.5 h-3.5 text-[#B8862D]" />
-                      <span>{t("Lưu Quẻ", "Save")}</span>
-                    </button>
-
-                    {/* Nút Mở Quẻ */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        reloadSavedSpreads();
-                        setIsSavedSpreadsModalOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
-                      title={t("Mở danh sách các quẻ đã lưu", "Open your saved readings")}
-                    >
-                      <FolderOpen className="w-3.5 h-3.5 text-[#B8862D]" />
-                      <span>{t("Mở Quẻ", "Saved")}</span>
-                      {savedSpreads.length > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#1C1610] text-[#F3E5AB]">
-                          {savedSpreads.length}
-                        </span>
-                      )}
-                    </button>
-
-                    {/* Nút Quẻ Tạm Thời */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        reloadTempSpreads();
-                        setIsTempSpreadsModalOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
-                      title={t("Mở danh sách các quẻ tạm thời mới mở hôm nay chưa nhấn lưu", "View today's unsaved draws")}
-                    >
-                      <Clock className="w-3.5 h-3.5 text-[#B8862D]" />
-                      <span className="truncate">{t("Quẻ Tạm", "Recent")}</span>
-                      {tempSpreads.length > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#F3E5AB] text-[#5C3D0E] border border-[#C4963E]/60">
-                          {tempSpreads.length}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* CỤM 3: HERO CTA - MỞ RA SAU LẦN NHẤN 3 (KÍNH NHÂN) */}
-                  <div className="relative w-full">
-                    {ritualStage < 3 ? (
-                      <button
-                        type="button"
-                        onClick={() => handleStartDivinationOrShuffle(false)}
-                        className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8862D]/70 bg-[#FAF2DF] px-4 py-3 text-xs sm:text-sm font-serif font-bold text-[#5C3D0E] transition hover:border-[#9E2A2B] hover:bg-[#F5E6C4] active:scale-[0.99]"
-                      >
-                        <span aria-hidden="true">☯</span>
-                        <span>
-                          {ritualStage === 0
-                            ? t("Bắt Đầu Bốc Quẻ (Lần 1 · Kính Thiên)", "Start Divination (Tap 1 · Heaven)")
-                            : ritualStage === 1
-                            ? t("Bắt Đầu Bốc Quẻ (Lần 2 · Kính Địa)", "Start Divination (Tap 2 · Earth)")
-                            : t("Bắt Đầu Bốc Quẻ (Lần 3 · Kính Nhân)", "Start Divination (Tap 3 · Human)")}
-                        </span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        id="btn-copy-all-for-ai"
-                        onClick={handleCopyCardsForAI}
-                        data-copied={copiedAI ? "" : undefined}
-                        data-failed={copyAiFailed ? "" : undefined}
-                        className={`min-w-[24px] min-h-[24px] inline-flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl text-xs sm:text-sm font-serif font-bold transition shadow-md select-none ${
-                          copiedAI
-                            ? "bg-emerald-700 text-white border border-emerald-400 cursor-pointer active:scale-[0.99]"
-                            : copyAiFailed
-                            ? "bg-rose-700 text-white border border-rose-400 cursor-pointer active:scale-[0.99]"
-                            : "text-[#F5E6C4] border border-[#D4AF37]/85 hover:brightness-110 cursor-pointer active:scale-[0.99]"
-                        }`}
-                        style={
-                          copiedAI || copyAiFailed
-                            ? undefined
-                            : {
-                                background: "linear-gradient(135deg, #2A2118 0%, #1C1610 55%, #261D14 100%)",
-                                boxShadow: "0 10px 24px -4px rgba(28, 22, 16, 0.28), inset 0 1px 0 rgba(212, 175, 55, 0.35)",
-                              }
-                        }
-                        title={t(
-                          "Sao chép toàn bộ quẻ bài & câu hỏi cho AI luận giải",
-                          "Copy the full spread, moving lines & your question for deep reading"
-                        )}
-                      >
-                        <span className="text-base text-[#E5C158] shrink-0" aria-hidden="true">
-                          {copiedAI ? "✓" : copyAiFailed ? "!" : "⚡"}
-                        </span>
-                        <span>
-                          {copiedAI
-                            ? t("Đã Sao Chép Toàn Bộ Quẻ Cho AI!", "Copied Full Spread to Clipboard!")
-                            : copyAiFailed
-                            ? t("Sao Chép Lỗi — Bấm Để Thử Lại", "Copy Failed — Click to Retry")
-                            : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question for AI")}
-                        </span>
-                        {(userIntentQuestion.trim() || userCustomAnswer.trim()) && !copiedAI && !copyAiFailed && (
-                          <span className="text-[10px] font-sans font-bold text-[#1C1610] bg-[#F3E5AB] px-2 py-0.5 rounded-full border border-[#D4AF37]">
-                            {t("+Kèm Tâm Niệm", "+With Question")}
-                          </span>
-                        )}
-                      </button>
-                    )}
-                    <span
-                      role="status"
-                      className={`sr-only transition-opacity duration-150 ${
-                        copyAiLiveStatus ? "opacity-100" : "opacity-0"
-                      }`}
-                    >
-                      {copyAiLiveStatus}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* KHỐI 3: CỤM NÚT DONATE & NGÔN NGỮ / ĐĂNG NHẬP */}
-              <div className="mt-5 w-full flex flex-wrap items-center justify-between gap-3">
-                {/* Nút Donate Ủng Hộ Dự Án */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onOpenDonateModal) onOpenDonateModal();
-                    else window.dispatchEvent(new CustomEvent("open-donate-modal"));
-                  }}
-                  className="group inline-flex h-11 items-center gap-2 px-4 rounded-full text-amber-900 font-serif text-xs sm:text-sm font-bold cursor-pointer transition-all hover:-translate-y-0.5 active:scale-[0.98]"
-                  style={{
-                    background: "linear-gradient(180deg, #FFFDF8 0%, #F9F0DF 100%)",
-                    border: "1px solid rgba(212, 175, 55, 0.75)",
-                    boxShadow: "0 6px 18px rgba(184, 134, 45, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
-                  }}
-                  title={t("Quét mã QR donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi I Ching project")}
-                >
-                  <Heart className="w-4 h-4 text-rose-500 fill-rose-500/20 group-hover:scale-110 transition-transform" />
-                  <span>{t("Donate Ủng Hộ", "Support Project")}</span>
-                  <QrCode className="w-3.5 h-3.5 text-amber-600" />
-                </button>
-
-                {/* Ngôn ngữ & Đăng nhập / Tài khoản Cửu Nhị */}
-                <div
-                  className="inline-flex h-11 items-center gap-2 rounded-full px-1.5 pl-3 backdrop-blur-md"
-                  style={{
-                    background: "linear-gradient(180deg, #FDFBF7 0%, #F2EAE0 100%)",
-                    border: "1px solid rgba(196, 150, 62, 0.55)",
-                    boxShadow: "0 6px 18px rgba(110, 90, 55, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
-                  }}
-                >
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-                      aria-expanded={isLangMenuOpen}
-                      aria-haspopup="true"
-                      className="flex h-8 min-w-[44px] cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-serif font-bold text-[#4A3B28] transition hover:text-[#1C1610] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
-                      aria-label={t("Chuyển đổi ngôn ngữ", "Switch language")}
-                      title={t("Chuyển đổi ngôn ngữ", "Switch language")}
-                    >
-                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" className="text-[#996515]">
-                        <path d="M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20" stroke="currentColor" strokeWidth="1.6" />
-                        <path d="M12 2a15 15 0 000 20M12 2a15 15 0 010 20" stroke="currentColor" strokeWidth="1.6" />
-                      </svg>
-                      <span className="uppercase tracking-wider text-[11px]">{lang.toUpperCase()}</span>
-                    </button>
-                    {isLangMenuOpen && (
-                      <div
-                        className="absolute bottom-full left-0 z-[120] mb-2 min-w-[11rem] rounded-xl border border-[#C4963E]/45 bg-[#FDFBF7] py-1 shadow-xl text-left"
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") setIsLangMenuOpen(false);
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLang("vi");
-                            setIsLangMenuOpen(false);
-                          }}
-                          aria-current={lang === "vi" ? "true" : undefined}
-                          className={`w-full text-left flex items-center justify-between px-3 py-2 text-sm transition cursor-pointer ${
-                            lang === "vi"
-                              ? "bg-[#F5E8C7]/80 text-[#5C3D0E] font-bold"
-                              : "text-[#4A3B28] hover:bg-[#FAF3E3]"
-                          }`}
-                        >
-                          <span>🇻🇳 Tiếng Việt</span>
-                          {lang === "vi" && <span aria-hidden="true">✓</span>}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLang("en");
-                            setIsLangMenuOpen(false);
-                          }}
-                          aria-current={lang === "en" ? "true" : undefined}
-                          className={`w-full text-left flex items-center justify-between px-3 py-2 text-sm transition cursor-pointer ${
-                            lang === "en"
-                              ? "bg-[#F5E8C7]/80 text-[#5C3D0E] font-bold"
-                              : "text-[#4A3B28] hover:bg-[#FAF3E3]"
-                          }`}
-                        >
-                          <span>🇬🇧 English</span>
-                          {lang === "en" && <span aria-hidden="true">✓</span>}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Vạch ngăn cách Chỉ Vàng 2800K */}
-                  <span className="h-4 w-[1px] bg-[#C4963E]/35" />
-
-                  {currentUser ? (
-                    <div className="flex items-center gap-1 sm:gap-1.5">
-                      <button
-                        type="button"
-                        id="btn-user-cuunhi-badge"
-                        onClick={() => onEnterApp("yilore")}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#2A2118] to-[#1C1610] border border-[#D4AF37]/75 px-3.5 text-xs font-serif font-bold text-[#F3E5AB] transition hover:brightness-110 shadow-2xs cursor-pointer"
-                        title={t("Nhấn để vào ứng dụng Cửu Nhị", "Open the Cuu Nhi App Suite")}
-                      >
-                        <span className="text-[#D4AF37]">☯</span>
-                        <span className="max-w-[100px] truncate">{currentUser.name}</span>
-                        {currentUser.isAdmin && (
-                          <span className="text-[10px] bg-[#D4AF37] text-[#1C1610] font-bold px-1.5 py-0.5 rounded-full">Admin</span>
-                        )}
-                      </button>
-                      {onLogout && (
-                        <button
-                          type="button"
-                          onClick={onLogout}
-                          className="inline-flex h-8 items-center justify-center rounded-full px-2.5 text-xs font-semibold text-[#6E5D47] hover:text-[#9E2A2B] hover:bg-[#EFE6D5] transition cursor-pointer"
-                          title={t("Đăng xuất tài khoản Cửu Nhị", "Sign out of your account")}
-                        >
-                          {t("Thoát", "Sign Out")}
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      id="btn-web-signin"
-                      onClick={() => onOpenAuthModal?.("login")}
-                      className="inline-flex h-8 min-w-[5rem] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-4 text-xs font-serif font-bold text-[#F3E5AB] transition hover:brightness-110 cursor-pointer"
-                      style={{
-                        background: "linear-gradient(135deg, #2A2118 0%, #1C1610 100%)",
-                        border: "1px solid rgba(212, 175, 55, 0.72)",
-                        boxShadow: "0 4px 10px rgba(28, 22, 16, 0.22)",
-                      }}
-                    >
-                      {t("Đăng nhập", "Sign In")}
-                    </button>
-                  )}
                 </div>
               </div>
             </div>

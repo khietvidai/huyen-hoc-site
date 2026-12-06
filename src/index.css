@@ -1704,6 +1704,89 @@ dialog.bazi-mwg-dialog::backdrop {
   }
 }
 
+/* ── Cụm Quản Trị Bàn Quẻ trên Hương Án Đầu Trang (Giữ nguyên / Lưu Quẻ / Mở Quẻ / Quẻ Tạm) ── */
+.cuunhi-reading-controls-scope {
+  container: reading-controls / inline-size;
+}
+
+.cuunhi-reading-controls-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container reading-controls (inline-size >= 26rem) {
+  .cuunhi-reading-controls-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cuunhi-reading-ctrl-btn {
+  min-block-size: 34px;
+  min-inline-size: 24px;
+  background: rgba(24, 19, 14, 0.92);
+  border-color: rgba(201, 165, 90, 0.34);
+  color: #efe2c0;
+}
+
+.cuunhi-reading-ctrl-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #f3e4bc 0%, #cfa95c 100%);
+  border-color: #fff4dc;
+  color: #0b0a08;
+  font-weight: 700;
+  box-shadow:
+    0 4px 14px rgba(212, 175, 55, 0.34),
+    inset 0 1px 0 rgba(255, 253, 245, 0.7);
+}
+
+.cuunhi-reading-ctrl-btn[aria-pressed="true"] .cuunhi-reading-ctrl-check {
+  background: #1c1610;
+  border-color: #1c1610;
+  color: #f3e4bc;
+}
+
+@media (pointer: coarse) {
+  .cuunhi-reading-ctrl-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cuunhi-reading-ctrl-btn {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+      box-shadow 160ms ease, transform 140ms ease;
+  }
+}
+
+@media (hover: hover) {
+  .cuunhi-reading-ctrl-btn:not([aria-pressed="true"]):hover {
+    background: rgba(42, 33, 23, 0.96);
+    border-color: rgba(230, 211, 163, 0.72);
+    color: #fff8e7;
+  }
+}
+
+.cuunhi-reading-ctrl-btn:active {
+  transform: scale(0.98);
+}
+
+.cuunhi-reading-ctrl-btn:focus-visible {
+  outline: 2px solid #fff4dc;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .cuunhi-reading-ctrl-btn {
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .cuunhi-reading-ctrl-btn[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+}
+
 
 
 
