@@ -19,6 +19,7 @@ import {
   deleteSavedSpreadItem,
 } from "../services/savedSpreadsService";
 import { useLanguage } from "../i18n/LanguageContext";
+import { StructuredQuestionDisplay } from "./StructuredQuestionInput";
 
 interface SavedSpreadsModalProps {
   isOpen: boolean;
@@ -41,7 +42,7 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
   onOpenTempSpreadsModal,
   tempSpreadsCount = 0,
 }) => {
-  const { t } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingAnswerText, setEditingAnswerText] = useState("");
@@ -231,9 +232,14 @@ export const SavedSpreadsModal: React.FC<SavedSpreadsModalProps> = ({
                   <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider block font-bold">
                     🕊️ 1. Câu Hỏi / Tâm Niệm:
                   </span>
-                  <p className="text-xs text-stone-200 italic font-serif">
-                    &quot;{item.question || "Không ghi nội dung tâm niệm"}&quot;
-                  </p>
+                  <div className="text-xs text-stone-200 italic font-serif">
+                    <StructuredQuestionDisplay
+                      question={item.question}
+                      fallbackText={t("Không ghi nội dung tâm niệm", "No question recorded")}
+                      isEn={isEn}
+                      tone="dark-stone"
+                    />
+                  </div>
                 </div>
 
                 {/* 2. Dự đoán của quẻ ở giữa */}

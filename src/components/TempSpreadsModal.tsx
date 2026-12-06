@@ -18,6 +18,7 @@ import {
   clearTodayTempSpreads,
 } from "../services/savedSpreadsService";
 import { useLanguage } from "../i18n/LanguageContext";
+import { StructuredQuestionDisplay } from "./StructuredQuestionInput";
 
 interface TempSpreadsModalProps {
   isOpen: boolean;
@@ -42,7 +43,7 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
   onOpenSavedSpreadsModal,
   savedSpreadsCount = 0,
 }) => {
-  const { t } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -249,9 +250,13 @@ export const TempSpreadsModal: React.FC<TempSpreadsModalProps> = ({
                     <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider block font-bold">
                       🕊️ Câu Hỏi / Tâm Niệm:
                     </span>
-                    <p className="text-xs text-stone-200 italic font-serif">
-                      &quot;{item.question}&quot;
-                    </p>
+                    <div className="text-xs text-stone-200 italic font-serif">
+                      <StructuredQuestionDisplay
+                        question={item.question}
+                        isEn={isEn}
+                        tone="dark-stone"
+                      />
+                    </div>
                   </div>
                 ) : null}
 

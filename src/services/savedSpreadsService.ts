@@ -9,6 +9,7 @@ export interface SavedSpreadItem {
   isCard2AReversed?: boolean;
   isCard2BReversed?: boolean;
   menhBranchNumber?: number;
+  nguCheDice?: number;
   question: string; // Câu hỏi gửi AI
   hexagramPrediction?: string; // Dự đoán của quẻ / Điềm báo ở giữa
   userAnswer?: string; // Đáp án tự điền / Chiêm nghiệm thực tế
@@ -37,6 +38,7 @@ export function saveSpreadItem(data: {
   isCard2AReversed?: boolean;
   isCard2BReversed?: boolean;
   menhBranchNumber?: number;
+  nguCheDice?: number;
   question: string;
   hexagramPrediction?: string;
   userAnswer?: string;
@@ -63,6 +65,7 @@ export function saveSpreadItem(data: {
     isCard2AReversed: data.isCard2AReversed,
     isCard2BReversed: data.isCard2BReversed,
     menhBranchNumber: data.menhBranchNumber,
+    nguCheDice: data.nguCheDice,
     question: data.question || "",
     hexagramPrediction: data.hexagramPrediction || "",
     userAnswer: data.userAnswer || "",
@@ -127,6 +130,7 @@ export interface TempSpreadItem {
   isCard2AReversed?: boolean;
   isCard2BReversed?: boolean;
   menhBranchNumber?: number;
+  nguCheDice?: number;
   question: string;
   hexagramPrediction?: string;
   userAnswer?: string;
@@ -182,6 +186,7 @@ export function addTempSpreadItem(data: {
   isCard2AReversed?: boolean;
   isCard2BReversed?: boolean;
   menhBranchNumber?: number;
+  nguCheDice?: number;
   question?: string;
   hexagramPrediction?: string;
   userAnswer?: string;
@@ -226,6 +231,7 @@ export function addTempSpreadItem(data: {
     isCard2AReversed: data.isCard2AReversed,
     isCard2BReversed: data.isCard2BReversed,
     menhBranchNumber: data.menhBranchNumber,
+    nguCheDice: data.nguCheDice,
     question: data.question || "",
     hexagramPrediction: data.hexagramPrediction || "",
     userAnswer: data.userAnswer || "",

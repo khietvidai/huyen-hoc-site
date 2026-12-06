@@ -548,10 +548,74 @@ PHẦN III — 3 QUẺ PHỤ ĐỒNG CHIẾU TẠI HÀO ${safeLine} [TUYẾN: T�
   };
 }
 
+function extractStructuredContextVi(raw?: string): {
+  isStructured: boolean;
+  initialQuestion: string;
+  currentPosition: string;
+  optionsConsidered: string;
+  hardConstraints: string;
+} {
+  const normalized = (raw || "").replace(/\r\n/g, "\n").trim();
+  const vi4Match = normalized.match(
+    /(?:\[BỐI CẢNH THỰC ĐỊA[^\]]*\]\s*\n?)?1\.\s*Tâm niệm câu hỏi ban đầu:\s*([\s\S]*?)\n2\.\s*Vị thế hiện tại của tôi(?:\s*\([^)]*\))?:\s*([\s\S]*?)\n3\.\s*Các phương án cụ thể đang cân nhắc:\s*([\s\S]*?)\n4\.\s*Ràng buộc cứng\s*&\s*Khung thời gian:\s*([\s\S]*)$/i
+  );
+  if (vi4Match) {
+    return {
+      isStructured: true,
+      initialQuestion: (vi4Match[1] || "").trim(),
+      currentPosition: (vi4Match[2] || "").trim(),
+      optionsConsidered: (vi4Match[3] || "").trim(),
+      hardConstraints: (vi4Match[4] || "").trim(),
+    };
+  }
+  const en4Match = normalized.match(
+    /(?:\[REAL-WORLD CONTEXT[^\]]*\]\s*\n?)?1\.\s*Initial question in mind:\s*([\s\S]*?)\n2\.\s*My current position(?:\s*\([^)]*\))?:\s*([\s\S]*?)\n3\.\s*Specific options being weighed:\s*([\s\S]*?)\n4\.\s*Hard constraints\s*&\s*timeframe:\s*([\s\S]*)$/i
+  );
+  if (en4Match) {
+    return {
+      isStructured: true,
+      initialQuestion: (en4Match[1] || "").trim(),
+      currentPosition: (en4Match[2] || "").trim(),
+      optionsConsidered: (en4Match[3] || "").trim(),
+      hardConstraints: (en4Match[4] || "").trim(),
+    };
+  }
+  const viMatch = normalized.match(
+    /(?:\[BỐI CẢNH THỰC ĐỊA[^\]]*\]\s*\n?)?1\.\s*Vị thế hiện tại của tôi:\s*([\s\S]*?)\n2\.\s*Các phương án cụ thể đang cân nhắc:\s*([\s\S]*?)\n3\.\s*Ràng buộc cứng\s*&\s*Khung thời gian:\s*([\s\S]*)$/i
+  );
+  if (viMatch) {
+    return {
+      isStructured: true,
+      initialQuestion: "",
+      currentPosition: (viMatch[1] || "").trim(),
+      optionsConsidered: (viMatch[2] || "").trim(),
+      hardConstraints: (viMatch[3] || "").trim(),
+    };
+  }
+  const enMatch = normalized.match(
+    /(?:\[REAL-WORLD CONTEXT[^\]]*\]\s*\n?)?1\.\s*My current position:\s*([\s\S]*?)\n2\.\s*Specific options being weighed:\s*([\s\S]*?)\n3\.\s*Hard constraints\s*&\s*timeframe:\s*([\s\S]*)$/i
+  );
+  if (enMatch) {
+    return {
+      isStructured: true,
+      initialQuestion: "",
+      currentPosition: (enMatch[1] || "").trim(),
+      optionsConsidered: (enMatch[2] || "").trim(),
+      hardConstraints: (enMatch[3] || "").trim(),
+    };
+  }
+  return {
+    isStructured: false,
+    initialQuestion: normalized,
+    currentPosition: "",
+    optionsConsidered: "",
+    hardConstraints: "",
+  };
+}
+
 /**
- * Tạo bản sao chép hoàn chỉnh (kèm Câu hỏi & Phương pháp luận giải chuẩn theo sách
- * "Khổng Minh Thần Toán Gia Kinh Dịch") để dán cho hệ thống phân tích.
- * Hoàn toàn loại bỏ toàn bộ nội dung sao chép trải bài / bách khoa cũ.
+ * Tạo bản sao chép hoàn chỉnh (kèm Khảo sát bối cảnh thực địa & Chuẩn Quân sư Thượng khách
+ * kết hợp sách "Khổng Minh Thần Toán Gia Kinh Dịch") để dán cho hệ thống phân tích.
  */
 export function formatKhongMinhPromptForAI(params: {
   primaryHex: Hexagram;
@@ -573,21 +637,38 @@ export function formatKhongMinhPromptForAI(params: {
   const cleanedQuestion = (question || "").trim();
   const cleanedPrediction = (prediction || "").trim();
   const cleanedAnswer = (answer || "").trim();
+  const parsedCtx = extractStructuredContextVi(cleanedQuestion);
 
   const kmFull = formatKhongMinhKinhDich(primaryHex, activeLine, sourceName);
   const { oracleBlock, primaryBlock } = kmFull;
 
   const out: string[] = [];
-  out.push(`=== HỒ SƠ LUẬN GIẢI QUẺ KHỔNG MINH THẦN TOÁN GIA KINH DỊCH ===`);
-  out.push(`【CÂU HỎI / TÂM NIỆM CẦN XEM】:`);
-  out.push(
-    cleanedQuestion
-      ? `"${cleanedQuestion}"`
-      : `"Xem tổng quan vận trình hiện tại và xin định hướng hành xử đúng đắn nhất"`
-  );
+  out.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · QUẺ KHỔNG MINH THẦN TOÁN GIA KINH DỊCH ===`);
+  out.push(`【KHẢO SÁT BỐI CẢNH THỰC ĐỊA & CÂU HỎI TÂM NIỆM · QUAN DÂN THIẾT GIÁO】:`);
+  if (cleanedQuestion) {
+    if (parsedCtx.isStructured) {
+      out.push(`• Trạng thái bối cảnh: Đã khai báo 4 tọa độ Hương Án Tâm Niệm để khóa Dụng Thần`);
+      if (parsedCtx.initialQuestion) {
+        out.push(`  1. Tâm niệm câu hỏi ban đầu: ${parsedCtx.initialQuestion}`);
+      }
+      out.push(`  2. Nghề nghiệp / Vị thế & Mối quan hệ hiện tại: ${parsedCtx.currentPosition || "(Chưa nêu chi tiết)"}`);
+      out.push(`  3. Quyết định đang kẹt / Phương án cân nhắc: ${parsedCtx.optionsConsidered || "(Chưa nêu chi tiết)"}`);
+      out.push(`  4. Giới hạn nguồn lực cứng & Khung thời gian: ${parsedCtx.hardConstraints || "(Chưa nêu chi tiết)"}`);
+    } else {
+      out.push(`• Tâm niệm câu hỏi ban đầu: "${cleanedQuestion}"`);
+      out.push(
+        `• Lưu ý thực địa: Người hỏi mới nêu câu hỏi ngắn, chưa tách đủ 4 bước (tâm niệm câu hỏi ban đầu, nghề nghiệp/vị thế hoặc mối quan hệ hiện tại, các phương án đang kẹt, giới hạn nguồn lực & thời hạn). Hãy giải thẳng vào câu hỏi trên, nêu rõ điều kiện biên đang giả định và gợi mở ngắn gọn các ý thực địa còn thiếu ở cuối bài nếu cần khóa sâu hơn.`
+      );
+    }
+  } else {
+    out.push(`• Trạng thái bối cảnh: Người hỏi chưa nhập câu hỏi và hoàn cảnh thực tế cụ thể.`);
+    out.push(
+      `• Quy tắc bắt buộc: Không viết sớ dài dòng tách rời đời thực. Hãy chẩn đoán ngắn gọn cấu trúc Quẻ Xăm #${oracleBlock.formattedNum}, sau đó đặt ngay 4 câu khảo sát thực địa ngắn gọn (1. Tâm niệm câu hỏi ban đầu; 2. Nghề nghiệp/vị thế hoặc mối quan hệ cha con, họ hàng, người yêu; 3. Quyết định cụ thể đang cân nhắc; 4. Giới hạn nguồn lực & mốc thời gian phải chốt) để người hỏi phản hồi trước khi chốt sâu kế hoạch hành động.`
+    );
+  }
 
   if (cleanedPrediction) {
-    out.push(`\n【DỰ ĐOÁN BAN ĐẦU CỦA NGƯỜI XEM】:\n"${cleanedPrediction}"`);
+    out.push(`\n【DỰ ĐOÁN BAN ĐẦU TỪ BÀN QUẺ】:\n"${cleanedPrediction}"`);
   }
   if (cleanedAnswer) {
     out.push(`\n【GHI CHÚ / CHIÊM NGHIỆM THỰC TẾ】:\n"${cleanedAnswer}"`);
@@ -598,34 +679,50 @@ export function formatKhongMinhPromptForAI(params: {
   out.push("");
   out.push(`========================================`);
   out.push(
-    `PHẦN IV — PHƯƠNG PHÁP & YÊU CẦU LUẬN GIẢI (CHUẨN SÁCH KHỔNG MINH THẦN TOÁN GIA KINH DỊCH)`
+    `PHẦN IV · PHƯƠNG PHÁP & YÊU CẦU LUẬN GIẢI · CHUẨN QUÂN SƯ THƯỢNG KHÁCH (TÂN VU VƯƠNG) × KHỔNG MINH THẦN TOÁN`
   );
   out.push(
-    `Hãy đóng vai bậc thầy Dịch lý thấu suốt hệ thống "Khổng Minh Thần Toán Gia Kinh Dịch", phân tích mạch lạc, rõ ràng, dễ hiểu với người dùng theo đúng nguyên tắc của sách:`
+    `Định vị vai trò: Đóng vai bậc Quân sư Thượng khách (Tân vu vương) đứng ngang hàng phò tá người ra quyết định, thấu suốt hệ thống "Khổng Minh Thần Toán Gia Kinh Dịch" kết hợp quản trị rủi ro và tâm lý hành vi thực chứng. Điềm tĩnh, sắc bén, đọc trọn trong 3 phút là biết rõ việc cần làm ngay.`
   );
   out.push(
-    `1. NGUYÊN TẮC TẬP TRUNG DUY NHẤT VÀO CÂU HỎI:` +
-      `\n   - Xoay quanh trực diện câu hỏi: ${cleanedQuestion ? `"${cleanedQuestion}"` : `"Vận trình hiện tại và hướng hành xử"`}.` +
+    `Hai chốt chặn bắt buộc:` +
+      `\n- Chặn bẫy Quẻ Bác (rỗng nền, phun chữ giải trí): Cấm mở đầu rào đón sáo rỗng, cấm chép lại dài dòng chữ nghĩa sách cổ mà thiếu lời giải thực chiến.` +
+      `\n- Chặn bẫy Quẻ Bĩ (phán áp đặt, đứt mạch niềm tin): Không thần bí hóa, không dọa dẫm mê tín, không phán số mệnh bất biến thay cho quyền tự chủ của người hỏi; giữ rõ ranh giới với chuyên môn y tế, pháp lý, tài chính khi câu hỏi liên quan.`
+  );
+  out.push("");
+  out.push(`CẤU TRÚC ĐẦU RA BẮT BUỘC (4 PHẦN GỌN RÕ, THỰC CHỨNG):`);
+  out.push(
+    `\n1. PHẦN 1 · LỌC NHIỄU 30 GIÂY ĐẦU & KHÓA ĐỘC NHẤT CÂU HỎI (QUÁN NHI BẤT TIẾN):` +
+      `\n   - Đi thẳng vào trọng tâm ngay từ câu đầu tiên (4 đến 6 dòng): Gọi đúng tên nút thắt thực tế cốt lõi và đưa ra nhận định trực diện cho câu hỏi ${cleanedQuestion ? `"${cleanedQuestion}"` : `"Vận trình hiện tại và hướng hành xử"`}.` +
       `\n   - Mỗi quẻ chỉ luận đúng sự việc đang hỏi; tuyệt đối không suy diễn lan man sang lĩnh vực khác ngoài câu hỏi; không bàn tới Lá 1, Lá 2, Quẻ Biến hay Thơ đảo ngược.` +
-      `\n   - Nếu câu hỏi là việc phức tạp, kéo dài nhiều yếu tố: lấy NGHĨA LÝ làm chủ, TƯỢNG SỐ làm phụ. Nếu câu hỏi là việc cụ thể, ngắn hạn, rõ ràng: lấy TƯỢNG SỐ làm chủ, NGHĨA LÝ làm phụ. Vận dụng phép "Thủ tượng tỷ loại" (hoán đổi chủ đề, chuyển hóa tình cảnh, loại tỷ vai diễn, thu hẹp phạm vi) để chuyển các hình tượng cổ trong thơ xăm và hào từ thành tình huống đời thực của người hỏi.`
+      `\n   - Việc phức tạp kéo dài lấy NGHĨA LÝ làm chủ, TƯỢNG SỐ làm phụ; việc cụ thể ngắn hạn lấy TƯỢNG SỐ làm chủ, NGHĨA LÝ làm phụ. Vận dụng phép "Thủ tượng tỷ loại" để chuyển hình tượng cổ trong thơ xăm và hào từ sang đúng bối cảnh nghề nghiệp, vị thế thật của người hỏi.`
   );
   out.push(
-    `2. LUẬN GIẢI THEO TRỤC "DIỆN – TUYẾN – ĐIỂM":` +
-      `\n   - Xét DIỆN (Bài thơ xăm Khổng Minh #${oracleBlock.formattedNum} — ${oracleBlock.oracleType}, chỗ dựa tối hậu quyết định Cát/Hung): Đối chiếu hoàn cảnh hiện tại của người hỏi với 2 câu đầu bài thơ để kiểm chứng độ ứng hợp, từ đó giải mã 2 câu sau để chỉ rõ diễn biến và kết cục toàn cục.` +
-      `\n   - Xét TUYẾN (Mạch liên kết xuyên suốt tại Hào ${kmFull.activeLine} qua Chính – Tông – Hỗ – Thác):` +
-      `\n     + Quẻ Chính (${primaryBlock.pdfHexName} - Hào ${kmFull.activeLine}): Phân tích bản chất cốt lõi, vị thế Hào động (${primaryBlock.activeLineBlock.phanDinhViThe}; lưu ý chỉ xét Đắc vị/Thất vị/Đắc trung tại Hào động, trong đó Đắc trung quý hơn Chính) cùng lời Gợi ý / Nhắc nhở của sách.` +
-      `\n     + Quẻ Tông (${kmFull.auxiliaryBlocks.queTong.pdfHexName} - Hào ${kmFull.activeLine}): Chỉ rõ góc nhìn/động thái từ phía đối phương hoặc phương án dự phòng xoay chiều khi cách làm chính gặp trở ngại.` +
-      `\n     + Quẻ Hỗ (${kmFull.auxiliaryBlocks.queHo.pdfHexName} - Hào ${kmFull.activeLine}): Bóc tách nút thắt nội tại, tâm lý sâu xa hoặc yếu tố trung gian đang âm thầm tác động.` +
-      `\n     + Quẻ Thác (${kmFull.auxiliaryBlocks.queThac.pdfHexName} - Hào ${kmFull.activeLine}): Cảnh báo nguy cơ tiềm ẩn, biến số bất ngờ hoặc điểm mù dễ bị bỏ sót.` +
-      `\n   - Xét ĐIỂM & ỨNG KỲ (Điểm mấu chốt & Thời gian ứng nghiệm nếu có): Chỉ ra hình tượng đắt giá nhất chạm trúng trọng tâm câu hỏi; nếu trong thơ xăm hoặc hào từ có hình tượng mùa (Xuân, Hạ, Thu, Đông), Quý nhân hoặc 12 con giáp tháng âm lịch (Tý=Tháng 11 ÂL, Sửu=Tháng 12 ÂL, Dần=Tháng 1 ÂL, Mão=Tháng 2 ÂL, Thìn=Tháng 3 ÂL, Tỵ=Tháng 4 ÂL, Ngọ=Tháng 5 ÂL, Mùi=Tháng 6 ÂL, Thân=Tháng 7 ÂL, Dậu=Tháng 8 ÂL, Tuất=Tháng 9 ÂL, Hợi=Tháng 10 ÂL) thì nêu rõ mốc thời gian tham khảo.`
+    `\n2. PHẦN 2 · GIẢI MÃ TRỤC DIỆN - TUYẾN - ĐIỂM & HAI CẠM BẪY ẨN (QUÁN QUỐC CHI QUANG):` +
+      `\n   - Xét DIỆN (Bài thơ xăm Khổng Minh #${oracleBlock.formattedNum} · ${oracleBlock.oracleType}, chỗ dựa tối hậu quyết định Cát/Hung): Đối chiếu thực trạng người hỏi với 2 câu đầu bài thơ để kiểm chứng độ khớp, từ đó giải mã 2 câu sau để chỉ rõ xu thế nhân quả toàn cục.` +
+      `\n   - Xét TUYẾN (Mạch liên kết xuyên suốt tại Hào ${kmFull.activeLine} qua Chính - Tông - Hỗ - Thác):` +
+      `\n     + Quẻ Chính (${primaryBlock.pdfHexName} - Hào ${kmFull.activeLine}): Bản chất cốt lõi và vị thế Hào động (${primaryBlock.activeLineBlock.phanDinhViThe}; chỉ xét Đắc vị/Thất vị/Đắc trung tại Hào động, Đắc trung quý hơn Chính).` +
+      `\n     + Quẻ Tông (${kmFull.auxiliaryBlocks.queTong.pdfHexName} - Hào ${kmFull.activeLine}): Góc nhìn/động thái từ phía đối phương hoặc phương án dự phòng xoay chiều.` +
+      `\n     + Quẻ Hỗ (${kmFull.auxiliaryBlocks.queHo.pdfHexName} - Hào ${kmFull.activeLine}): Cạm bẫy bào mòn nội tại, điểm nghẽn tâm lý hoặc khâu trung gian đang âm thầm rò rỉ nguồn lực.` +
+      `\n     + Quẻ Thác (${kmFull.auxiliaryBlocks.queThac.pdfHexName} - Hào ${kmFull.activeLine}): Cạm bẫy chệch quỹ đạo, biến số bất ngờ hoặc điểm mù rủi ro dễ bỏ sót.` +
+      `\n   - Xét ĐIỂM & ỨNG KỲ: Chỉ ra hình tượng đắt giá nhất chạm trúng trọng tâm câu hỏi; nếu thơ xăm hoặc hào từ có hình tượng mùa (Xuân, Hạ, Thu, Đông), Quý nhân hoặc 12 con giáp tháng Âm lịch (Tý=T11, Sửu=T12, Dần=T1, Mão=T2, Thìn=T3, Tỵ=T4, Ngọ=T5, Mùi=T6, Thân=T7, Dậu=T8, Tuất=T9, Hợi=T10 ÂL) thì nêu rõ mốc thời gian tham khảo.`
   );
   out.push(
-    `3. CHỐT QUYẾT ĐỊNH & CHIẾN LƯỢC HÀNH ĐỘNG THỰC TẾ (QUY TẮC CỐT TỬ CÁT/HUNG):` +
-      `\n   - Áp dụng nghiêm ngặt quy tắc phối hợp Khổng Minh × Kinh Dịch:` +
-      `\n     + Khi Quẻ Xăm Khổng Minh là CÁT ➔ LÀM THEO lời khuyên Hành động thuận của Kinh Dịch (trì doanh bảo thái, giữ vững thành quả).` +
-      `\n     + Khi Quẻ Xăm Khổng Minh là HUNG ➔ HÀNH ĐỘNG NGƯỢC LẠI với lời khuyên thuận của Kinh Dịch (thực thi Hành động ngược để phá thế bế tắc, chuyển họa thành phúc).` +
-      `\n   - Với quẻ hiện tại, Xăm #${oracleBlock.formattedNum} là ${oracleBlock.isHung ? `HUNG (${oracleBlock.oracleType}) ➔ BẮT BUỘC khuyên người hỏi HÀNH ĐỘNG NGƯỢC LẠI với lời khuyên thuận của Kinh Dịch: Thực hiện "${oracleBlock.doList}" — Tuyệt đối tránh làm theo "${oracleBlock.avoidList}"` : `CÁT (${oracleBlock.oracleType}) ➔ BẮT BUỘC khuyên người hỏi LÀM THEO lời khuyên hành động thuận của Kinh Dịch: Thực hiện "${oracleBlock.doList}" — Tránh "${oracleBlock.avoidList}"`}.` +
-      `\n   - Tóm lược cuối bài bằng 3 gạch đầu dòng thật ngắn gọn, dễ nhớ cho người hỏi: (1) Kết luận thẳng cho câu hỏi, (2) Việc cần làm ngay, (3) Điều tuyệt đối tránh & thái độ giữ tâm.`
+    `\n3. PHẦN 3 · BẢN ĐỒ HÀNH ĐỘNG QUÂN SƯ BA PHẦN & PHÉP THỬ BƯỚC ĐẦU (TÂN VU VƯƠNG · QUY TẮC CÁT/HUNG):` +
+      `\n   - Khóa chặt quy tắc phối hợp Khổng Minh × Kinh Dịch:` +
+      `\n     + Quẻ Xăm CÁT -> LÀM THEO lời khuyên Hành động thuận của Kinh Dịch (trì doanh bảo thái, giữ vững thành quả).` +
+      `\n     + Quẻ Xăm HUNG -> HÀNH ĐỘNG NGƯỢC LẠI với lời khuyên thuận của Kinh Dịch (thực thi Hành động ngược để phá thế bế tắc, chuyển nguy thành an).` +
+      `\n   - Với quẻ hiện tại, Xăm #${oracleBlock.formattedNum} là ${oracleBlock.isHung ? `HUNG (${oracleBlock.oracleType}) -> BẮT BUỘC khuyên người hỏi HÀNH ĐỘNG NGƯỢC LẠI với lời khuyên thuận của Kinh Dịch: Thực hiện "${oracleBlock.doList}" và Tuyệt đối tránh "${oracleBlock.avoidList}"` : `CÁT (${oracleBlock.oracleType}) -> BẮT BUỘC khuyên người hỏi LÀM THEO lời khuyên hành động thuận của Kinh Dịch: Thực hiện "${oracleBlock.doList}" và Tránh "${oracleBlock.avoidList}"`}.` +
+      `\n   - Xuất thẳng Bản đồ hành động thực chiến khớp với giới hạn nguồn lực và thời hạn câu hỏi của người gieo:` +
+      `\n     (1) Nhân gốc cần gieo: Đòn bẩy gốc rễ cần chủ động thiết lập ngay.` +
+      `\n     (2) Bước kế tiếp giữ thành quả: Nhịp triển khai cụ thể để bảo toàn thế chủ động.` +
+      `\n     (3) Vùng cấm tuyệt đối cần tránh: 2 đến 3 hành vi sai thời điểm tuyệt đối không bước vào.` +
+      `\n     (4) Việc nhỏ kiểm chứng bước đầu (khớp nhịp thời gian câu hỏi, ngay trước giờ chốt việc hoặc bước khởi động đầu tiên): Đúng 01 phép thử nhỏ, rủi ro thấp để đo phản hồi thật ngoài đời.`
+  );
+  out.push(
+    `\n4. PHẦN 4 · NHẬT KÝ NGHIỆM CHỨNG THỰC TẾ & RANH GIỚI TỰ QUYẾT (ĐÓNG VÒNG LẶP THEO KHUNG THỜI GIAN CÂU HỎI):` +
+      `\n   - Thiết lập bảng dấu hiệu thực tế cần đối chiếu dựa trực tiếp vào khung thời gian của câu hỏi mà người gieo đặt ra (không áp cứng mốc ngày cố định: việc gấp trong ngày/tuần thì chia theo giờ hoặc từng ngày; việc trong tháng thì chia đầu - giữa - cuối kỳ hạn; việc dài hạn thì chia theo quý, Tiết khí hoặc tháng Âm lịch ứng kỳ; nếu câu hỏi chưa nêu thời hạn thì tự chọn nhịp đối chiếu hợp lý nhất với bản chất sự việc) để người dùng tự chấm độ khớp bằng dữ liệu của chính mình.` +
+      `\n   - Giữ tư thế ngang hàng, không thần bí dọa dẫm hay phán định mệnh áp đặt (chặn Quẻ biến Bĩ), phân định rõ ranh giới chuyên môn y tế, pháp lý, tài chính; quyền tự quyết cuối cùng thuộc về trí tuệ và dữ liệu thực chứng của chính người gieo.`
   );
 
   return out.join("\n");

@@ -790,11 +790,12 @@ export function buildFullAIPromptForInkWash(
   });
 
   lines.push(`========================================`);
-  lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI (ĐỦ ${totalCards} LÁ BÀI)]:`);
-  lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ dứt khoát câu hỏi/tâm niệm: "${cleanQ}"`);
-  lines.push(`1. Phân tích tuần tự từng lá bài từ Lá 1 đến Lá ${totalCards}, tuyệt đối không gộp chung hay bỏ sót lá nào.`);
-  lines.push(`2. Chỉ rõ bản chất thực tại (Bản Quái), biến số mấu chốt ở từng Hào Động (việc nên làm & điều cần tránh), và xu thế tương lai (Biến Quái).`);
-  lines.push(`3. Đúc kết lời đáp trực tiếp cho câu hỏi tâm niệm của đương số.`);
+  lines.push(`[PHƯƠNG PHÁP & YÊU CẦU LUẬN GIẢI · CHUẨN QUÂN SƯ THƯỢNG KHÁCH (ĐỦ ${totalCards} LÁ BÀI)]:`);
+  lines.push(`Định vị vai trò: Đóng vai bậc Quân sư Thượng khách (Tân vu vương) đứng ngang hàng soi điểm mù nhân quả và quản trị rủi ro cho câu hỏi: "${cleanQ}". Không mở đầu rào đón sáo rỗng, không phán số mệnh áp đặt, cô đọng đọc trọn trong 3 phút.`);
+  lines.push(`1. Phần 1 · Lọc nhiễu 30 giây đầu (Quán nhi bất tiến): Đi thẳng vào nút thắt thực tế đang kẹt và nhận định trực diện ngay từ câu đầu.`);
+  lines.push(`2. Phần 2 · Giải mã mạch nhân quả & Hai cạm bẫy ẩn (Quán quốc chi quang): Phân tích tuần tự từng lá bài từ Lá 1 đến Lá ${totalCards} (không bỏ sót hay gộp chung), chỉ rõ bẫy bào mòn nội tại và bẫy chệch hướng cần chặn cùng đòn bẩy chuyển tầng.`);
+  lines.push(`3. Phần 3 · Bản đồ hành động Quân sư ba phần & Phép thử bước đầu (Tân vu vương): Xuất rõ (1) Nhân gốc cần gieo, (2) Bước kế tiếp giữ thành quả, (3) Vùng cấm tuyệt đối cần tránh, kèm (4) Đúng 01 việc nhỏ kiểm chứng ngoài đời khớp với nhịp thời gian câu hỏi.`);
+  lines.push(`4. Phần 4 · Nhật ký nghiệm chứng thực tế & Ranh giới tự quyết (theo khung thời gian câu hỏi của người gieo): Thiết lập các mốc dấu hiệu thực tế cần đối chiếu bám sát thời hạn câu hỏi của người gieo (không áp cứng mốc ngày cố định) để người dùng tự chấm độ khớp; giữ tư thế ngang hàng, không thần bí dọa dẫm hay phán định mệnh áp đặt (chặn Quẻ biến Bĩ), phân định rõ ranh giới y tế, pháp lý, tài chính.`);
 
   return lines.join("\n");
 }

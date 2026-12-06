@@ -92,7 +92,9 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
   const [viewMode, setViewMode] = useState<"detail" | "full_image" | "grid" | "sounds" | "hexagrams">("detail");
   const [activeWorkspace, setActiveWorkspace] = useState<"jiazi" | "bazi" | "lucnham" | "tables">("jiazi");
   const [tableSubTab, setTableSubTab] = useState<"hexagrams" | "sounds">("hexagrams");
-  const [detailSectionTab, setDetailSectionTab] = useState<"part1" | "part2" | "sound_hex" | "all">("part1");
+  const [detailSectionTab, setDetailSectionTab] = useState<
+    "part1" | "part2" | "sound_hex" | "bazi_combat" | "all"
+  >("part1");
   const [isQuickMatrixOpen, setIsQuickMatrixOpen] = useState<boolean>(false);
   const [isStorageDrawerOpen, setIsStorageDrawerOpen] = useState<boolean>(false);
   const [birthYearInput, setBirthYearInput] = useState<string>("");
@@ -266,6 +268,11 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
       const matchHexNature = item.hexagramLink?.natureMeaning.toLowerCase().includes(q);
       const matchHexAnalysis = item.hexagramLink?.linkAnalysis.toLowerCase().includes(q);
       const matchHexSymbol = item.hexagramLink?.symbol === q;
+      const matchCombat =
+        Boolean(item.combatEntry?.coreSymbolism.toLowerCase().includes(q)) ||
+        Boolean(item.combatEntry?.combatHighlights.toLowerCase().includes(q)) ||
+        Boolean(item.combatEntry?.lamCungForward.toLowerCase().includes(q)) ||
+        Boolean(item.canChiDetail?.combatAnalysis.toLowerCase().includes(q));
 
       return (
         matchName ||
@@ -286,7 +293,8 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
         matchLowerTrigram ||
         matchHexNature ||
         matchHexAnalysis ||
-        matchHexSymbol
+        matchHexSymbol ||
+        matchCombat
       );
     });
   }, [selectedBranch, selectedCan, selectedHexagram, imageFilter, searchQuery, images]);
@@ -1134,6 +1142,7 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
                 setSelectedId(id);
                 setActiveWorkspace("jiazi");
                 setViewMode("detail");
+                setDetailSectionTab("all");
                 const detailContainer = document.getElementById("jiazi-detail-container");
                 if (detailContainer) {
                   detailContainer.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2332,8 +2341,8 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
                 </div>
               </div>
 
-              {/* 4-TAB READING NAVIGATION BAR (Giúp đọc từng phần gọn gàng không phải cuộn trang dài) */}
-              <div className="bg-lacquer-900 border border-gold-800 rounded-sm p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5 shadow-md">
+              {/* 5-TAB READING NAVIGATION BAR (Giúp đọc từng phần gọn gàng không phải cuộn trang dài) */}
+              <div className="bg-lacquer-900 border border-gold-800 rounded-sm p-1.5 grid grid-cols-2 sm:grid-cols-5 gap-1.5 shadow-md">
                 <button
                   type="button"
                   onClick={() => setDetailSectionTab("part1")}
@@ -2343,7 +2352,7 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
                       : "bg-lacquer-800/70 text-ivory-300 hover:text-gold-300 hover:bg-lacquer-800"
                   }`}
                 >
-                  <Trees className="w-3.5 h-3.5 shrink-0" />
+                  <Trees className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">1. Phối Tượng ({selectedEntry.part1.items.length})</span>
                 </button>
 
@@ -2356,7 +2365,7 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
                       : "bg-lacquer-800/70 text-ivory-300 hover:text-gold-300 hover:bg-lacquer-800"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">2. Triết Lý ({selectedEntry.part2.items.length})</span>
                 </button>
 
@@ -2369,20 +2378,33 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
                       : "bg-lacquer-800/70 text-ivory-300 hover:text-gold-300 hover:bg-lacquer-800"
                   }`}
                 >
-                  <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">3. Âm Tượng & Quẻ #{selectedEntry.hexagramLink?.hexagramNumber}</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setDetailSectionTab("all")}
+                  onClick={() => setDetailSectionTab("bazi_combat")}
                   className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-sm text-xs font-bold transition-all cursor-pointer ${
+                    detailSectionTab === "bazi_combat"
+                      ? "bg-gold-500 text-lacquer-950 shadow"
+                      : "bg-lacquer-800/70 text-ivory-300 hover:text-gold-300 hover:bg-lacquer-800"
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">4. Bát Tự Thực Chiến</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDetailSectionTab("all")}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-sm text-xs font-bold transition-all cursor-pointer col-span-2 sm:col-span-1 ${
                     detailSectionTab === "all"
                       ? "bg-gold-500 text-lacquer-950 shadow"
                       : "bg-lacquer-800/70 text-ivory-300 hover:text-gold-300 hover:bg-lacquer-800"
                   }`}
                 >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">Đọc Toàn Văn</span>
                 </button>
               </div>
@@ -2851,8 +2873,130 @@ export const JiaziSection: React.FC<JiaziSectionProps> = ({
                       </div>
                     </div>
                   )}
+
+                  {detailSectionTab === "sound_hex" && (
+                    <div className="pt-2 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setDetailSectionTab("part2")}
+                        className="text-xs text-ivory-500 hover:text-gold-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Phần 2: Triết Lý Nhân Sinh</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDetailSectionTab("bazi_combat")}
+                        className="px-3.5 py-1.5 rounded-sm bg-lacquer-700 hover:bg-gold-500 text-gold-300 hover:text-lacquer-950 border border-gold-700 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      >
+                        <span>Xem tiếp Phần 4: Bát Tự Thực Chiến</span>
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
+
+              {/* PART 4: BÁT TỰ THỰC CHIẾN & PHỐI TƯỢNG CAN × CHI ĐỒNG TRỤ */}
+              {(detailSectionTab === "bazi_combat" || detailSectionTab === "all") &&
+                (selectedEntry.combatEntry || selectedEntry.canChiDetail) && (
+                  <div className="bg-lacquer-800 border border-gold-800 rounded-md p-5 sm:p-6 shadow-xl space-y-4 animate-in fade-in">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gold-800 pb-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-sm bg-lacquer-700 border border-gold-800 flex items-center justify-center text-gold-400">
+                          <Layers className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <h3 className="text-lg sm:text-xl font-display font-semibold text-ivory-100">
+                            Thực Chiến Bát Tự & Phối Tượng Đồng Trụ {selectedEntry.name} ({selectedEntry.chinese})
+                          </h3>
+                          <div className="text-xs text-ivory-500">
+                            12 Lâm Cung Dương Gian đếm thuận • Tàng Can định lượng • Luận đoán thực chiến trên Lá Số
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveWorkspace("bazi")}
+                        className="px-3.5 py-1.5 rounded-sm bg-gold-500 hover:bg-gold-400 text-lacquer-950 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                      >
+                        <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Mở Phần Lá Số Bát Tự</span>
+                      </button>
+                    </div>
+
+                    {selectedEntry.combatEntry && (
+                      <div className="space-y-3.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="bg-lacquer-900 border border-lacquer-700 rounded-md p-3.5">
+                            <div className="text-[11px] font-bold text-gold-400 uppercase tracking-wider mb-1">
+                              12 Lâm Cung Dương Gian (Đếm Thuận)
+                            </div>
+                            <p className="text-xs sm:text-sm font-semibold text-ivory-100 leading-relaxed">
+                              {selectedEntry.combatEntry.lamCungForward}
+                            </p>
+                          </div>
+                          <div className="bg-lacquer-900 border border-lacquer-700 rounded-md p-3.5">
+                            <div className="text-[11px] font-bold text-gold-400 uppercase tracking-wider mb-1">
+                              Nạp Âm & Khí Âm Động Thực Chiến
+                            </div>
+                            <p className="text-xs sm:text-sm font-semibold text-ivory-100 leading-relaxed">
+                              {selectedEntry.combatEntry.napAm} — {selectedEntry.combatEntry.napAmDynamicSound}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="bg-lacquer-900 border border-lacquer-700 rounded-md p-4">
+                          <div className="text-[11px] font-bold text-gold-400 uppercase tracking-wider mb-1.5">
+                            Vật Tượng Cốt Lõi Khi Nhập Trụ Lá Số
+                          </div>
+                          <p className="text-xs sm:text-sm text-ivory-200 leading-relaxed">
+                            {selectedEntry.combatEntry.coreSymbolism}
+                          </p>
+                        </div>
+
+                        <div className="bg-lacquer-900 border border-gold-700/70 rounded-md p-4">
+                          <div className="text-[11px] font-bold text-gold-300 uppercase tracking-wider mb-1.5">
+                            Điểm Mấu Chốt Thực Chiến Luận Mệnh
+                          </div>
+                          <p className="text-xs sm:text-sm text-ivory-200 leading-relaxed">
+                            {selectedEntry.combatEntry.combatHighlights}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedEntry.canChiDetail && (
+                      <details className="bazi-mwg-details bg-lacquer-900 border border-lacquer-700 rounded-md overflow-hidden">
+                        <summary className="px-4 py-3 text-xs sm:text-sm font-bold text-gold-300 cursor-pointer hover:bg-lacquer-800/70 select-none">
+                          Chi Tiết Phối Tượng Can {selectedEntry.can} × Chi {selectedEntry.chi} • Tàng Can & Thần Tướng Lục Nhâm
+                        </summary>
+                        <div className="px-4 pb-4 pt-2 border-t border-lacquer-700 space-y-2.5 text-xs sm:text-sm text-ivory-300 leading-relaxed">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="bg-lacquer-800/80 border border-lacquer-700 rounded p-2.5">
+                              <span className="text-[11px] font-bold text-gold-400 block mb-0.5">
+                                Tàng Can & Thập Thần Đồng Trụ:
+                              </span>
+                              <span>{selectedEntry.canChiDetail.hiddenStemsAndGods}</span>
+                            </div>
+                            <div className="bg-lacquer-800/80 border border-lacquer-700 rounded p-2.5">
+                              <span className="text-[11px] font-bold text-gold-400 block mb-0.5">
+                                Thần Tướng & Trụ Kết Hợp:
+                              </span>
+                              <span>
+                                {selectedEntry.canChiDetail.lucNhamGeneral} • {selectedEntry.canChiDetail.pillarOrCombo}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-ivory-200 leading-relaxed pt-1">
+                            {selectedEntry.canChiDetail.combatAnalysis}
+                          </p>
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                )}
             </div>
           </div>
         )}

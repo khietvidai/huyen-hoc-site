@@ -68,6 +68,7 @@ import { IChingChatbot } from "./IChingChatbot";
 import Markdown from "react-markdown";
 import { useLanguage } from "../i18n/LanguageContext";
 import { CATEGORIES_EN } from "../i18n/translations";
+import { StructuredQuestionDisplay, isStructuredQuestion } from "./StructuredQuestionInput";
 import { localizeHexagram } from "../data/hexagramsEn";
 
 interface HexagramDetailProps {
@@ -904,9 +905,19 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="royal-title italic mt-3 text-2xl sm:text-3xl">
-              “{question || t("Xem tổng quan thời vận và định hướng hành sự", "General outlook and guidance for action")}”
-            </h2>
+            {isStructuredQuestion(question) ? (
+              <div className="mt-3 rounded-xl border border-gold-800/70 bg-obsidian-950/60 p-4">
+                <StructuredQuestionDisplay
+                  question={question}
+                  isEn={isEn}
+                  tone="dark-gold"
+                />
+              </div>
+            ) : (
+              <h2 className="royal-title italic mt-3 text-2xl sm:text-3xl whitespace-pre-line">
+                “{question || t("Xem tổng quan thời vận và định hướng hành sự", "General outlook and guidance for action")}”
+              </h2>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">

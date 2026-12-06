@@ -4,6 +4,12 @@ import { JIAZI_GROUP_2 } from "./jiaziGroup2";
 import { JIAZI_GROUP_3 } from "./jiaziGroup3";
 import { getJiaziSoundSymbolism, NAP_AM_SOUND_RECORDS } from "./soundSymbolism";
 import { JIAZI_HEXAGRAM_LINKS, getJiaziHexagramLink } from "./jiaziHexagramMap";
+import {
+  HOA_GIAP_COMBAT_BY_ID,
+  getCanChiAnalysis,
+  HoaGiapCombatEntry,
+  CanChiEntry,
+} from "../baziCanChiPhoiTuong";
 
 export * from "./types";
 export * from "./soundSymbolism";
@@ -12,6 +18,8 @@ export * from "./jiaziHexagramMap";
 export type JiaziEnrichedEntry = JiaziEntry & {
   soundSymbolism: JiaziSoundSymbolism;
   hexagramLink: JiaziHexagramLink;
+  combatEntry?: HoaGiapCombatEntry;
+  canChiDetail?: CanChiEntry;
 };
 
 export const SIXTY_JIAZI: JiaziEnrichedEntry[] = [
@@ -23,6 +31,8 @@ export const SIXTY_JIAZI: JiaziEnrichedEntry[] = [
     ...item,
     soundSymbolism: getJiaziSoundSymbolism(item.id),
     hexagramLink: getJiaziHexagramLink(item.order) || JIAZI_HEXAGRAM_LINKS[item.order - 1],
+    combatEntry: HOA_GIAP_COMBAT_BY_ID[item.id],
+    canChiDetail: getCanChiAnalysis(item.can, item.chi),
   }))
   .sort((a, b) => a.order - b.order);
 

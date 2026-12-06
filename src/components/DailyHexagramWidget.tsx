@@ -50,7 +50,7 @@ export const DailyHexagramWidget: React.FC<DailyHexagramWidgetProps> = ({
             </div>
           ) : (
             <div className="w-12 h-14 shrink-0 border border-gold-600 bg-lacquer-950 flex flex-col items-center justify-center">
-              <span className="font-serif text-lg text-gold-400 leading-none">卦</span>
+              <span className="font-serif text-lg text-gold-400 leading-none">{isEn ? "☯" : "卦"}</span>
               <span className="text-[10px] font-mono text-gold-600 leading-none mt-1.5">#{hexNumber}</span>
             </div>
           )}

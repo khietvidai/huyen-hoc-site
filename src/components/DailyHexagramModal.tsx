@@ -232,10 +232,10 @@ ${thongThuData.gioHoangDao.filter((g) => g.isHoangDao).map((g) => `• Giờ ${g
         {/* HEADER MODAL */}
         <div className="px-4 py-5 sm:px-8 sm:py-6 border-b border-gold-800 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 sm:gap-4">
-            <span className="royal-seal w-11 h-11 text-lg shrink-0 mt-0.5">卦</span>
+            <span className="royal-seal w-11 h-11 text-lg shrink-0 mt-0.5">{isEn ? "☯" : "卦"}</span>
             <div>
               <div className="text-[10.5px] font-medium uppercase tracking-[0.22em] text-gold-500">
-                {isCustomRandom ? t("Quẻ rút cá nhân", "Personal Draw") : t("Tương hợp lịch dương", "Solar Calendar Alignment")} · 今日一卦
+                {isCustomRandom ? t("Quẻ rút cá nhân", "Personal Draw") : t("Tương hợp lịch dương", "Solar Calendar Alignment")} · {t("今日一卦", "Daily Oracle")}
               </div>
               <h2 className="royal-title mt-1.5 text-2xl sm:text-3xl">
                 {t("Quẻ ngày Kinh Dịch", "Daily I Ching Hexagram")}{" "}

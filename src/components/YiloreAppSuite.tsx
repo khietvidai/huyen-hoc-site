@@ -349,8 +349,8 @@ export const YiloreAppSuite: React.FC<YiloreAppSuiteProps> = ({
       dailyGuidanceVi: bookHex?.destiny || hex.overview || hex.judgment,
       keywords: ["Tĩnh Tâm", "Quan Sát Thời Cơ", "Hành Động Tỉnh Thức"],
       dayBadge: dayBadges[hex.number % dayBadges.length],
-      frontImageUrl: getYiloreCardUrl(hex.number, "a", "hant"),
-      backImageUrl: getYiloreCardUrl(hex.number, "b", "hant"),
+      frontImageUrl: getYiloreCardUrl(hex.number, "a", lang === "en" ? "en" : "vi"),
+      backImageUrl: getYiloreCardUrl(hex.number, "b", lang === "en" ? "en" : "vi"),
       followupHistory: [],
     };
     setDailyRecords((prev) => [newRec, ...prev]);
@@ -522,8 +522,8 @@ export const YiloreAppSuite: React.FC<YiloreAppSuiteProps> = ({
           guaCi: benBook?.poemHan || benHex.judgment,
           brief: benBook?.poemMeaning || benHex.judgment,
           detailExplain: benBook?.bigImage || benHex.image,
-          frontUrl: getYiloreCardUrl(benHex.number, "a", "hant"),
-          backUrl: getYiloreCardUrl(benHex.number, "b", "hant"),
+          frontUrl: getYiloreCardUrl(benHex.number, "a", lang === "en" ? "en" : "vi"),
+          backUrl: getYiloreCardUrl(benHex.number, "b", lang === "en" ? "en" : "vi"),
           lines,
         },
         zhiGua: {
@@ -534,8 +534,8 @@ export const YiloreAppSuite: React.FC<YiloreAppSuiteProps> = ({
           guaCi: zhiBook?.poemHan || zhiHex.judgment,
           brief: zhiBook?.poemMeaning || zhiHex.judgment,
           detailExplain: zhiBook?.bigImage || zhiHex.image,
-          frontUrl: getYiloreCardUrl(zhiHex.number, "a", "hant"),
-          backUrl: getYiloreCardUrl(zhiHex.number, "b", "hant"),
+          frontUrl: getYiloreCardUrl(zhiHex.number, "a", lang === "en" ? "en" : "vi"),
+          backUrl: getYiloreCardUrl(zhiHex.number, "b", lang === "en" ? "en" : "vi"),
         },
         yaoList: [
           {
@@ -1624,7 +1624,7 @@ export const YiloreAppSuite: React.FC<YiloreAppSuiteProps> = ({
               className="mx-auto mt-4 aspect-[3/4.3] w-56 cursor-pointer overflow-hidden rounded-2xl border border-stone-300 shadow-lg transition hover:scale-[1.02]"
             >
               <img
-                src={getYiloreCardUrl(quickLotHexNumber, isQuickLotFlipped ? "b" : "a", "hant")}
+                src={getYiloreCardUrl(quickLotHexNumber, isQuickLotFlipped ? "b" : "a", lang === "en" ? "en" : "vi")}
                 alt="Thẻ Xâm Kinh Dịch Cửu Nhị"
                 className="h-full w-full object-cover"
               />

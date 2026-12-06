@@ -509,9 +509,46 @@ function generateFallbackQuestionRefinement(rawQuestion: string, category: strin
     };
   }
 
+  // Chuẩn hóa về định dạng 4 bước [BỐI CẢNH THỰC ĐỊA ĐỂ KHÓA DỤNG THẦN] (giữ lại thông tin người hỏi đã nhập nếu có)
+  const existingInitMatch = q.match(/1\.\s*Tâm niệm câu hỏi ban đầu:\s*([\s\S]*?)(?:\n2\.|$)/i);
+  const existingPosMatch =
+    q.match(/2\.\s*Vị thế hiện tại của tôi(?:\s*\([^)]*\))?:\s*([\s\S]*?)(?:\n3\.|$)/i) ||
+    q.match(/1\.\s*Vị thế hiện tại của tôi:\s*([\s\S]*?)(?:\n2\.|$)/i);
+  const existingConMatch =
+    q.match(/4\.\s*Ràng buộc cứng\s*&\s*Khung thời gian:\s*([\s\S]*)$/i) ||
+    q.match(/3\.\s*Ràng buộc cứng\s*&\s*Khung thời gian:\s*([\s\S]*)$/i);
+
+  const plainSingleLine =
+    !q.includes("[BỐI CẢNH THỰC ĐỊA") && !q.includes("Vị thế hiện tại của tôi:") ? q.trim() : "";
+
+  const initLine =
+    (existingInitMatch?.[1] || "").trim() ||
+    plainSingleLine ||
+    refined;
+  const posLine =
+    (existingPosMatch?.[1] || "").trim() ||
+    (isLove
+      ? "Nghề nghiệp: Đang đi làm ổn định — mối quan hệ người yêu / gia đạo (cha con, họ hàng) đang cần nhìn rõ tâm ý hai bên"
+      : isFinance
+      ? "Nghề nghiệp: Đang đi làm / kinh doanh tự cân đối vốn liếng hiện có trước khi ra quyết định"
+      : "Nghề nghiệp: Nhân viên văn phòng / Làm tự do — đang đứng trước bước chuyển trong công việc và cuộc sống hiện tại");
+  const conLine =
+    (existingConMatch?.[1] || "").trim() ||
+    (isYearlyOrTwelveHouses || isFourSeasons
+      ? "Giữ mức an toàn tài chính và hòa khí gia đình hiện tại, xem trọn khung 12 tháng tới"
+      : "Không vượt quá khả năng chi trả hiện có, cần rõ hướng đi trong 1 - 3 tháng tới");
+
+  const structuredRefined = [
+    "[BỐI CẢNH THỰC ĐỊA ĐỂ KHÓA DỤNG THẦN]",
+    `1. Tâm niệm câu hỏi ban đầu: ${initLine}`,
+    `2. Vị thế hiện tại của tôi: ${posLine}`,
+    `3. Các phương án cụ thể đang cân nhắc: ${refined}`,
+    `4. Ràng buộc cứng & Khung thời gian: ${conLine}`,
+  ].join("\n");
+
   return {
     originalQuestion: rawQuestion,
-    refinedQuestion: refined,
+    refinedQuestion: structuredRefined,
     analysis: {
       timeFactor: "Đã tối ưu vào khung thời gian vàng 1 - 6 tháng (tránh hỏi quá dài nhiều năm vì Dịch lý là biến dịch tức thì).",
       locationFactor: "Đã gắn với địa điểm, môi trường hoạt động thực tế (cơ quan, thị trường, nơi cư trú).",
@@ -1663,9 +1700,21 @@ app.post("/api/iching/ai-refine-question", async (req: Request, res: Response) =
 
     const makeEnFallbackRefine = () => ({
       originalQuestion: rawQ,
-      refinedQuestion: rawQ
-        ? `Over the next 1 to 3 months, how will "${rawQ}" unfold, and what balanced action should I take?`
-        : "Over the next 1 to 3 months, what key opportunities and cautions should guide my career and daily decisions?",
+      refinedQuestion: [
+        "[REAL-WORLD CONTEXT FOR FOCUS LOCK]",
+        `1. Initial question in mind: ${
+          rawQ
+            ? rawQ.replace(/\[REAL-WORLD CONTEXT[^\]]*\]/gi, "").split("\n")[0].trim() || "Seeking timely clarity for my upcoming decision"
+            : "What is the wisest direction for my situation over the next 1 to 3 months?"
+        }`,
+        "2. My current position: Occupation / current work role & key relationship context (weighing my next practical step)",
+        `3. Specific options being weighed: ${
+          rawQ
+            ? `How will "${rawQ.replace(/\[REAL-WORLD CONTEXT[^\]]*\]/gi, "").trim()}" unfold, and which concrete option is safest and wisest?`
+            : "Option A: Maintain current stability — Option B: Step into the new path carefully"
+        }`,
+        "4. Hard constraints & timeframe: Stay within current budget/family limits and decide within the next 1 to 3 months",
+      ].join("\n"),
       analysis: {
         timeFactor: "Focused on the optimal 1–6 month window for dynamic I Ching timing.",
         locationFactor: "Grounded in your real-world workplace, relationship, or project context.",
@@ -1750,13 +1799,18 @@ LỜI DẶN TÂM THẾ TỪ TÁC GIẢ ALBERT:
 - Quy tắc tiên quyết: Xác định rõ số lá và mục đích của từng lá trước khi rút bài.
 
 NHIỆM VỤ CỦA BẠN:
-1. Đọc câu hỏi ban đầu: "${rawQ || "(Chưa nhập câu hỏi cụ thể, muốn thỉnh vấn về " + (category || "vận thế") + ")"}" thuộc Lĩnh vực: "${category || "Tổng quát"}".
-2. Tinh chỉnh câu hỏi đắc linh khí theo 3 nguyên tắc: Rõ thời gian (1-6 tháng, hoặc năm tới nếu dùng 4 lá/12 lá), rõ địa điểm môi trường, rõ nhân vật chủ thể.
+1. Đọc câu hỏi / bối cảnh ban đầu: "${rawQ || "(Chưa nhập câu hỏi cụ thể, muốn thỉnh vấn về " + (category || "vận thế") + ")"}" thuộc Lĩnh vực: "${category || "Tổng quát"}".
+2. Tinh chỉnh thành đúng khung 4 bước Hương Án Tâm Niệm (ngôn từ bình dân, đời thường, rõ ràng, dễ hiểu; ở bước 2 nêu rõ ví dụ nghề nghiệp hiện tại và/hoặc mối quan hệ như cha con, họ hàng, người yêu, đối tác; giữ nguyên năm sinh/niên mệnh nếu người hỏi đã ghi):
+[BỐI CẢNH THỰC ĐỊA ĐỂ KHÓA DỤNG THẦN]
+1. Tâm niệm câu hỏi ban đầu: ...
+2. Vị thế hiện tại của tôi: ...
+3. Các phương án cụ thể đang cân nhắc: ...
+4. Ràng buộc cứng & Khung thời gian: ...
 3. Chọn chính xác số lá và trận pháp chuẩn Albert.
 4. Trả về JSON hợp lệ theo cấu trúc:
 {
-  "originalQuestion": "${rawQ}",
-  "refinedQuestion": "Câu hỏi đã được tinh chỉnh sắc bén theo tôn chỉ",
+  "originalQuestion": ${JSON.stringify(rawQ)},
+  "refinedQuestion": "[BỐI CẢNH THỰC ĐỊA ĐỂ KHÓA DỤNG THẦN]\\n1. Tâm niệm câu hỏi ban đầu: ...\\n2. Vị thế hiện tại của tôi: ...\\n3. Các phương án cụ thể đang cân nhắc: ...\\n4. Ràng buộc cứng & Khung thời gian: ...",
   "analysis": {
     "timeFactor": "Đánh giá chi tiết về yếu tố thời gian",
     "locationFactor": "Đánh giá về địa điểm / môi trường thực tế",

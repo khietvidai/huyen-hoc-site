@@ -272,8 +272,8 @@ export const CardVisual: React.FC<CardVisualProps> = ({
             className={`w-full h-full ${isTiny ? "p-1" : isSmall ? "p-1.5" : "p-2 sm:p-3"} flex flex-col items-center justify-between border border-[#3A2F22] rounded-lg sm:rounded-xl m-0.5`}
           >
             <div className={`w-full flex justify-between items-center text-[#8C7652] opacity-80 ${isTiny ? "text-[7px]" : "text-[9px] sm:text-[10px]"} font-serif`}>
-              <span>周易</span>
-              <span>神卦</span>
+              <span>{t("周易", "I CHING")}</span>
+              <span>{t("神卦", "ORACLE")}</span>
             </div>
 
             {/* Mystic Center Symbol */}
@@ -693,12 +693,12 @@ export const CardVisual: React.FC<CardVisualProps> = ({
                     ) : (
                       <div className="w-full h-full min-w-[280px] min-h-[400px] p-6 flex flex-col items-center justify-between text-center select-none">
                         <div className="w-full flex justify-between items-center text-[#C9A55A] font-serif text-sm font-bold tracking-wider opacity-90 border-b border-[#3B2C1A] pb-2">
-                          <span>周易</span>
+                          <span>{t("周易", "I CHING")}</span>
                           <span className="text-xs tracking-widest text-[#E6C98A] flex items-center gap-1">
                             <Sparkles className="w-3 h-3 text-[#C9A55A]" />
-                            KINH DỊCH
+                            {t("KINH DỊCH", "CUU NHI")}
                           </span>
-                          <span>神卦</span>
+                          <span>{t("神卦", "ORACLE")}</span>
                         </div>
 
                         <div className="relative my-auto flex items-center justify-center py-6">

@@ -1440,6 +1440,76 @@ dialog.bazi-mwg-dialog::backdrop {
   animation: cuunhiScrollDrop 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+/* ── Vòng xoay 64 lá bài trên Thiên Bàn Huyền Đàn (Compositor-only 60fps) ── */
+@keyframes cuunhiOrbitSpinCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cuunhiOrbitSpinCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes cuunhiOrbitCardBloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.32);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.cuunhi-orbit-card-bloom {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cuunhi-orbit-ring-outer {
+    will-change: transform;
+    animation: cuunhiOrbitSpinCW 44s linear infinite;
+  }
+
+  .cuunhi-orbit-ring-mid {
+    will-change: transform;
+    animation: cuunhiOrbitSpinCCW 32s linear infinite;
+  }
+
+  .cuunhi-orbit-ring-inner {
+    will-change: transform;
+    animation: cuunhiOrbitSpinCW 22s linear infinite;
+  }
+
+  [data-orbit-paused="true"] .cuunhi-orbit-ring-outer,
+  [data-orbit-paused="true"] .cuunhi-orbit-ring-mid,
+  [data-orbit-paused="true"] .cuunhi-orbit-ring-inner {
+    animation-play-state: paused;
+  }
+
+  .cuunhi-orbit-card-bloom {
+    animation-name: cuunhiOrbitCardBloom;
+    animation-duration: 760ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-fill-mode: backwards;
+    animation-delay: var(--bloom-delay, 0ms);
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .cuunhi-obsidian-glass {
     background: #12100d;
@@ -1461,6 +1531,176 @@ dialog.bazi-mwg-dialog::backdrop {
   }
   .cuunhi-gold-ingot-cta {
     transition: none;
+  }
+}
+
+/* ── Cụm chọn 12 Trận Pháp & nút Random (Container Query + ARIA-driven state + WCAG touch targets) ── */
+.cuunhi-spread-selector-scope {
+  container: spread-selector / inline-size;
+}
+
+.cuunhi-spread-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container spread-selector (inline-size >= 22.5rem) {
+  .cuunhi-spread-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container spread-selector (inline-size >= 29rem) {
+  .cuunhi-spread-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container spread-selector (inline-size >= 52rem) {
+  .cuunhi-spread-grid-xuan {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.cuunhi-spread-btn,
+.cuunhi-spread-random-btn {
+  min-block-size: 30px;
+  min-inline-size: 24px;
+}
+
+@media (pointer: coarse) {
+  .cuunhi-spread-btn,
+  .cuunhi-spread-random-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cuunhi-spread-btn,
+  .cuunhi-spread-random-btn {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+      box-shadow 160ms ease, transform 140ms ease;
+  }
+}
+
+/* Variant: Obsidian Hero (Nền kính sơn mài đen) */
+.cuunhi-spread-btn-obsidian {
+  background: rgba(24, 19, 14, 0.92);
+  border-color: rgba(201, 165, 90, 0.3);
+  color: #e6dac4;
+}
+
+.cuunhi-spread-btn-obsidian[aria-pressed="true"] {
+  background: linear-gradient(180deg, #f3e4bc 0%, #cfa95c 100%);
+  border-color: #fff4dc;
+  color: #0b0a08;
+  font-weight: 700;
+  box-shadow:
+    0 4px 14px rgba(212, 175, 55, 0.34),
+    inset 0 1px 0 rgba(255, 253, 245, 0.7);
+}
+
+.cuunhi-spread-random-obsidian {
+  background: linear-gradient(180deg, #8b231e 0%, #681713 100%);
+  border-color: rgba(230, 211, 163, 0.72);
+  color: #fff6e0;
+  box-shadow: 0 3px 12px rgba(139, 35, 30, 0.35);
+}
+
+.cuunhi-spread-random-obsidian[aria-pressed="true"] {
+  background: linear-gradient(180deg, #f3e4bc 0%, #cfa95c 100%);
+  border-color: #fff4dc;
+  color: #0b0a08;
+  box-shadow:
+    0 0 16px rgba(230, 211, 163, 0.45),
+    inset 0 1px 0 rgba(255, 253, 245, 0.75);
+}
+
+/* Variant: Xuan Dock (Nền giấy Tuyên Thành sáng) */
+.cuunhi-spread-btn-xuan {
+  background: rgba(250, 246, 238, 0.96);
+  border-color: rgba(196, 150, 62, 0.42);
+  color: #3f311f;
+}
+
+.cuunhi-spread-btn-xuan[aria-pressed="true"] {
+  background: linear-gradient(180deg, #2a2118 0%, #16110c 100%);
+  border-color: #d4af37;
+  color: #f7e9bc;
+  font-weight: 700;
+  box-shadow:
+    0 4px 12px rgba(28, 22, 16, 0.24),
+    inset 0 0 0 1px rgba(212, 175, 55, 0.45);
+}
+
+.cuunhi-spread-random-xuan {
+  background: linear-gradient(180deg, #8b231e 0%, #681713 100%);
+  border-color: #d4af37;
+  color: #fff8e7;
+  box-shadow: 0 3px 10px rgba(139, 35, 30, 0.22);
+}
+
+.cuunhi-spread-random-xuan[aria-pressed="true"] {
+  background: linear-gradient(180deg, #2a2118 0%, #16110c 100%);
+  border-color: #d4af37;
+  color: #f7e9bc;
+  box-shadow:
+    0 4px 12px rgba(28, 22, 16, 0.28),
+    inset 0 0 0 1px rgba(212, 175, 55, 0.5);
+}
+
+@media (hover: hover) {
+  .cuunhi-spread-btn-obsidian:not([aria-pressed="true"]):hover {
+    background: rgba(42, 33, 23, 0.96);
+    border-color: rgba(230, 211, 163, 0.72);
+    color: #fff8e7;
+  }
+
+  .cuunhi-spread-random-obsidian:not([aria-pressed="true"]):hover {
+    filter: brightness(1.12);
+    border-color: #fff4dc;
+  }
+
+  .cuunhi-spread-btn-xuan:not([aria-pressed="true"]):hover {
+    background: #efe5d1;
+    border-color: rgba(168, 122, 38, 0.72);
+    color: #1c1610;
+  }
+
+  .cuunhi-spread-random-xuan:not([aria-pressed="true"]):hover {
+    filter: brightness(1.1);
+  }
+}
+
+.cuunhi-spread-btn:active,
+.cuunhi-spread-random-btn:active {
+  transform: scale(0.98);
+}
+
+.cuunhi-spread-btn-obsidian:focus-visible,
+.cuunhi-spread-random-obsidian:focus-visible {
+  outline: 2px solid #fff4dc;
+  outline-offset: 2px;
+}
+
+.cuunhi-spread-btn-xuan:focus-visible,
+.cuunhi-spread-random-xuan:focus-visible {
+  outline: 2px solid #9e2a2b;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .cuunhi-spread-btn,
+  .cuunhi-spread-random-btn {
+    border: 1px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .cuunhi-spread-btn[aria-pressed="true"],
+  .cuunhi-spread-random-btn[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
   }
 }
 

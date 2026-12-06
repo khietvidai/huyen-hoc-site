@@ -241,8 +241,9 @@ export interface YiloreStrategyItem {
   tipVi: string;
 }
 
-export function getYiloreCardUrl(hexagramNumber: number, side: "a" | "b" = "a", _lang: "en" | "hant" | "vi" = "vi"): string {
+export function getYiloreCardUrl(hexagramNumber: number, side: "a" | "b" = "a", lang: "en" | "hant" | "vi" = "vi"): string {
   const n = Math.max(1, Math.min(64, hexagramNumber || 1));
+  if (lang === "en") return `/yilore-cards/en/${n}${side}-en.webp`;
   return `/assets/oss/${n}/${n}${side}.webp`;
 }
 
@@ -251,9 +252,10 @@ export function getYiloreRizhuCardUrl(rizhuIndex: number): string {
   return `/yilore-cards/rizhu/${idx}.webp`;
 }
 
-export function getYiloreYaoCardUrl(hexagramNumber: number, yaoPosition: number, side: "a" | "b" = "a"): string {
+export function getYiloreYaoCardUrl(hexagramNumber: number, yaoPosition: number, side: "a" | "b" = "a", lang: "en" | "vi" = "vi"): string {
   const n = Math.max(1, Math.min(64, hexagramNumber || 1));
   const y = Math.max(1, Math.min(6, yaoPosition || 1));
+  if (lang === "en") return `/assets/oss_en/${n}/${n}-${y}${side}.webp`;
   return `/assets/oss/${n}/${n}-${y}${side}.webp`;
 }
 

@@ -20,10 +20,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+import cv2
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OSS_VI_DIR = ROOT / "public" / "assets" / "oss"
+YAO_RAW_DIR = ROOT / "public" / "yilore-cards" / "yao_all"
 OSS_EN_DIR = ROOT / "public" / "assets" / "oss_en"
 
 # Upper/lower trigram binary lines (bottom to top: index 0 = line 1, index 5 = line 6)
@@ -294,6 +297,91 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont
     return lines
 
 
+def clean_chinese_stroke_remnants(im_rgba: Image.Image, hex_num: int, yao_num: int, top_box: tuple, bot_box: tuple) -> Image.Image:
+    """
+    Detect and cleanly inpaint any leftover white Chinese calligraphy stroke fragments
+    that extended outside the original Vietnamese plaque erase box (e.g. on #57, #61, #64).
+    """
+    raw_path = YAO_RAW_DIR / f"{hex_num}-{yao_num}a.webp"
+    if not raw_path.exists():
+        return im_rgba
+
+    rgb = np.array(im_rgba.convert("RGB"))
+    H, W = rgb.shape[:2]
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+    raw_bgr = cv2.imread(str(raw_path))
+    if raw_bgr is None:
+        return im_rgba
+    if raw_bgr.shape[:2] != (H, W):
+        raw_bgr = cv2.resize(raw_bgr, (W, H), interpolation=cv2.INTER_LINEAR)
+
+    hsv_oss = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    hsv_raw = cv2.cvtColor(raw_bgr, cv2.COLOR_BGR2HSV)
+
+    # White calligraphy strokes have high brightness and low saturation in BOTH oss and raw yao_all
+    white_oss = (hsv_oss[:, :, 2] > 180) & (hsv_oss[:, :, 1] < 65)
+    white_raw = (hsv_raw[:, :, 2] > 180) & (hsv_raw[:, :, 1] < 65)
+
+    # Local contrast against a median blur isolates crisp text strokes from bright sky/clouds
+    k_blur = 35 if W < 1000 else 45
+    blur_raw = cv2.medianBlur(raw_bgr, k_blur)
+    contrast_raw = cv2.cvtColor(cv2.absdiff(raw_bgr, blur_raw), cv2.COLOR_BGR2GRAY) > 40
+
+    blur_oss = cv2.medianBlur(bgr, k_blur)
+    contrast_oss = cv2.cvtColor(cv2.absdiff(bgr, blur_oss), cv2.COLOR_BGR2GRAY) > 55
+    pure_white_oss = (hsv_oss[:, :, 2] > 232) & (hsv_oss[:, :, 1] < 24) & contrast_oss
+
+    # Restrict strictly to the two known calligraphy regions:
+    # Top-left hexagram name (y: 3%..19% H, x: 3%..46% W)
+    # Bottom-right line name (y: 83%..97% H, x: 66%..96% W) — avoids pond/center artwork!
+    zone_top = np.zeros((H, W), dtype=bool)
+    zone_top[int(H * 0.03):int(H * 0.19), int(W * 0.03):int(W * 0.46)] = True
+    zone_bot = np.zeros((H, W), dtype=bool)
+    zone_bot[int(H * 0.83):int(H * 0.97), int(W * 0.66):int(W * 0.96)] = True
+    zone = zone_top | zone_bot
+
+    # Exclude the interior of the existing plaques so we never disturb plaque border detection
+    plaque = np.zeros((H, W), dtype=bool)
+    for (x0, y0, x1, y1) in (top_box, bot_box):
+        plaque[max(0, y0):min(H, y1), max(0, x0):min(W, x1)] = True
+
+    remnant = ((white_oss & white_raw & contrast_raw) | pure_white_oss) & zone & (~plaque)
+    if int(remnant.sum()) < 8:
+        return im_rgba
+
+    # Dilate mask slightly to cover anti-aliased white fringes around strokes
+    mask = (remnant.astype(np.uint8)) * 255
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+    mask = cv2.dilate(mask, kernel, iterations=1)
+    # Keep mask out of plaque interior
+    mask[plaque] = 0
+
+    cleaned_bgr = cv2.inpaint(bgr, mask, inpaintRadius=7, flags=cv2.INPAINT_TELEA)
+    cleaned_rgb = cv2.cvtColor(cleaned_bgr, cv2.COLOR_BGR2RGB)
+    alpha = im_rgba.split()[3]
+    out = Image.fromarray(cleaned_rgb, mode="RGB").convert("RGBA")
+    out.putalpha(alpha)
+    return out
+
+
+def save_webp_safe(im: Image.Image, dst: Path, quality: int = 82) -> None:
+    import io, time
+    buf = io.BytesIO()
+    im.save(buf, "WEBP", quality=quality, method=4)
+    data = buf.getvalue()
+    tmp = dst.with_suffix(".tmp.webp")
+    for attempt in range(4):
+        try:
+            tmp.write_bytes(data)
+            os.replace(tmp, dst)
+            return
+        except OSError:
+            if attempt == 3:
+                raise
+            time.sleep(0.15)
+
+
 def generate_front_card(hex_num: int, yao_num: int, line_label_en: str) -> Path:
     src = OSS_VI_DIR / str(hex_num) / f"{hex_num}-{yao_num}a.webp"
     dst = OSS_EN_DIR / str(hex_num) / f"{hex_num}-{yao_num}a.webp"
@@ -307,6 +395,9 @@ def generate_front_card(hex_num: int, yao_num: int, line_label_en: str) -> Path:
     top_box = detect_plaque_box(im_rgb, 0.091)
     bot_box = detect_plaque_box(im_rgb, 0.912)
 
+    # Clean any stray white Chinese calligraphy remnants outside the plaques before stamping English plaques
+    im = clean_chinese_stroke_remnants(im, hex_num, yao_num, top_box, bot_box)
+
     top_title = SHORT_PLAQUE_NAMES.get(hex_num, f"HEXAGRAM {hex_num}")
     clean_line = (line_label_en or f"Line {yao_num}").upper().strip()
     bot_title = f"LINE {yao_num} · {clean_line}"
@@ -314,7 +405,7 @@ def generate_front_card(hex_num: int, yao_num: int, line_label_en: str) -> Path:
     draw_imperial_plaque(im, top_box, top_title, int(round(38 * scale)), int(round(22 * scale)))
     draw_imperial_plaque(im, bot_box, bot_title, int(round(32 * scale)), int(round(20 * scale)))
 
-    im.save(dst, "WEBP", quality=82, method=4)
+    save_webp_safe(im, dst)
     return dst
 
 
@@ -476,6 +567,7 @@ def generate_back_card(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", type=str, default="", help="Comma-separated hexagram numbers to generate (e.g. 1,26,60)")
+    parser.add_argument("--fronts-only", action="store_true", help="Only regenerate front cards (a.webp)")
     args = parser.parse_args()
 
     catalog = load_catalog_data()
@@ -493,10 +585,11 @@ def main():
             linfo = lines.get(ynum, {"position": ynum, "positionLabelEn": f"Line {ynum}", "titleEn": "", "yaoTextEn": "", "summaryEn": ""})
             generate_front_card(hnum, ynum, linfo.get("positionLabelEn", f"Line {ynum}"))
             front_count += 1
-            generate_back_card(hnum, ynum, hinfo["nameEn"], linfo)
-            back_count += 1
+            if not args.fronts_only:
+                generate_back_card(hnum, ynum, hinfo["nameEn"], linfo)
+                back_count += 1
         if hnum % 16 == 0 or args.only:
-            print(f"  Generated hexagram #{hnum:02d} ({hinfo['nameEn']}): 6 fronts + 6 backs")
+            print(f"  Generated hexagram #{hnum:02d} ({hinfo['nameEn']}): 6 fronts" + ("" if args.fronts_only else " + 6 backs"))
 
     print(f"DONE: Generated {front_count} front + {back_count} back English Yao cards in {OSS_EN_DIR}")
 

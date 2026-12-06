@@ -47,6 +47,10 @@ import { AuthService, AppUser } from "./services/authService";
 import { useLanguage } from "./i18n/LanguageContext";
 import { CATEGORIES_EN, QUESTION_SUGGESTIONS_EN } from "./i18n/translations";
 import { localizeHexagram } from "./data/hexagramsEn";
+import {
+  StructuredQuestionFields,
+  summarizeQuestionOneLine,
+} from "./components/StructuredQuestionInput";
 
 const CardDraw = React.lazy(() => import("./components/CardDraw").then((m) => ({ default: m.CardDraw })));
 const ThapLaDivination = React.lazy(() => import("./components/ThapLaDivination").then((m) => ({ default: m.ThapLaDivination })));
@@ -1243,10 +1247,11 @@ export default function App() {
         const refined = json.data?.refinedQuestion || json.data?.originalQuestion;
         if (refined) {
           setQuestion(refined);
+          const toastPreview = summarizeQuestionOneLine(refined, refined);
           showToast(
             t(
-              `✨ Tiểu Long Cửu Nhị đã tinh chỉnh câu hỏi: "${refined}"`,
-              `✨ Little Dragon Cuu Nhi refined your question: "${refined}"`
+              `✨ Tiểu Long Cửu Nhị đã tinh chỉnh câu hỏi: "${toastPreview}"`,
+              `✨ Little Dragon Cuu Nhi refined your question: "${toastPreview}"`
             )
           );
         }
@@ -1680,7 +1685,7 @@ export default function App() {
                   <span className="royal-seal w-8 h-8 text-xs shrink-0">{isEn ? "✦" : "印"}</span>
                   <div>
                     <div className="text-[10.5px] font-sans font-bold uppercase tracking-[0.22em] text-[#8A6A2F]">
-                      {t("Hương Án Khởi Niệm · Thành Tâm Thỉnh Vấn", "Incense Altar of Intent · Sincere Inquiry")}
+                      {t("Hương Án Tâm Niệm · Thành Tâm Thỉnh Vấn", "Incense Altar of Intent · Sincere Inquiry")}
                     </div>
                     <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1C1813]">
                       {t("Nội Dung Câu Hỏi & Lĩnh Vực Chiêm Bốc", "Your Question & Area of Inquiry")}
@@ -1692,82 +1697,83 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#7A5D28] mb-2">
-                    {t("Nội dung tâm niệm / Câu hỏi cần thỉnh vấn", "Your intention / Question for the Oracle")}
-                  </label>
-                  <input
-                    type="text"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder={t(
-                      "VD: Định hướng công việc và tài vận trong năm nay...",
-                      "e.g., How should I navigate my career & finances over the next 3 months?"
-                    )}
-                    className="w-full bg-[#FDFBF7] border border-[#C4963E]/55 focus:border-[#9E2A2B] rounded-lg px-4 py-3 text-sm font-serif text-[#1C1813] placeholder:text-[#786B59]/75 outline-none transition-colors shadow-[inset_0_1px_2px_rgba(24,18,10,0.05)]"
-                  />
-                </div>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#7A5D28]">
+                      {t(
+                        "Nội dung tâm niệm / Câu hỏi cần thỉnh vấn (Chia 4 bước thực địa)",
+                        "Your Intention / Question for the Oracle (4 Real-World Steps)"
+                      )}
+                    </div>
+                  </div>
 
-                <div>
-                  <label className="block text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#7A5D28] mb-2">
-                    {t("Lĩnh vực thỉnh vấn", "Inquiry Category")}
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full bg-[#FDFBF7] border border-[#C4963E]/55 focus:border-[#9E2A2B] rounded-lg px-3.5 py-3 text-sm font-serif font-semibold text-[#1C1813] outline-none cursor-pointer transition-colors shadow-[inset_0_1px_2px_rgba(24,18,10,0.05)]"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat} className="bg-[#FDFBF7] text-[#1C1813]">
-                        {isEn ? CATEGORIES_EN[cat] || cat : cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor="divination-category-select"
+                        className="text-[11px] font-sans font-bold uppercase tracking-[0.14em] text-[#7A5D28] whitespace-nowrap"
+                      >
+                        {t("Lĩnh vực:", "Category:")}
+                      </label>
+                      <select
+                        id="divination-category-select"
+                        name="inquiryCategory"
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        className="bg-[#FDFBF7] border border-[#C4963E]/65 focus-visible:border-[#9E2A2B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B] rounded-lg px-3 py-1.5 text-sm font-serif font-semibold text-[#1C1813] cursor-pointer transition-colors shadow-[inset_0_1px_2px_rgba(24,18,10,0.05)]"
+                      >
+                        {CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat} className="bg-[#FDFBF7] text-[#1C1813]">
+                            {isEn ? CATEGORIES_EN[cat] || cat : cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-              {/* Quick suggestions */}
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-[11px] font-sans font-bold uppercase tracking-[0.18em] text-[#6E5D47] flex items-center gap-1.5">
-                    <HelpCircle className="w-3.5 h-3.5 text-[#9E2A2B]" /> {t("Gợi ý câu hỏi chuẩn cổ pháp", "Classical Question Prompts")}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={handleAiRefineQuestion}
-                    disabled={isRefiningQuestion}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-600/15 via-amber-700/25 to-amber-600/15 hover:from-amber-600/30 hover:to-amber-700/40 border border-amber-600/50 text-[#7A5D28] hover:text-[#523B15] font-serif font-bold text-[11px] transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
-                    title={t(
-                      "Dùng Trí Tuệ Tiểu Long Cửu Nhị phân tích câu hỏi và gợi ý trận pháp phù hợp",
-                      "Let Little Dragon Cuu Nhi refine your question and suggest the best spread"
-                    )}
-                  >
-                    {isRefiningQuestion ? (
-                      <Loader2 className="w-3 h-3 animate-spin text-amber-700" />
-                    ) : (
-                      <Sparkles className="w-3 h-3 text-amber-700 animate-pulse" />
-                    )}
-                    <span>
-                      {isRefiningQuestion
-                        ? t("Đang tinh chỉnh câu hỏi...", "Refining your question...")
-                        : t("✨ Tinh chỉnh câu hỏi cùng Tiểu Long Cửu Nhị", "✨ Refine Question with Little Dragon Cuu Nhi")}
-                    </span>
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {(isEn ? QUESTION_SUGGESTIONS_EN : QUESTION_SUGGESTIONS).map((sug, i) => (
                     <button
-                      key={i}
                       type="button"
-                      onClick={() => setQuestion(sug)}
-                      className="text-left text-[12px] font-serif text-[#2B2218] hover:text-[#9E2A2B] bg-[#FAF5E8] hover:bg-[#F3E9D2] border border-[#C4963E]/45 hover:border-[#9E2A2B]/60 rounded-full px-3.5 py-1.5 transition-colors cursor-pointer"
+                      onClick={handleAiRefineQuestion}
+                      disabled={isRefiningQuestion}
+                      className="inline-flex min-h-8 items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-600/15 via-amber-700/25 to-amber-600/15 hover:from-amber-600/30 hover:to-amber-700/40 border border-amber-600/50 text-[#7A5D28] hover:text-[#523B15] font-serif font-bold text-[11px] transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                      title={t(
+                        "Dùng Trí Tuệ Tiểu Long Cửu Nhị phân tích câu hỏi và gợi ý trận pháp phù hợp",
+                        "Let Little Dragon Cuu Nhi refine your question and suggest the best spread"
+                      )}
                     >
-                      {sug}
+                      {isRefiningQuestion ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-amber-700" />
+                      ) : (
+                        <Sparkles className="w-3 h-3 text-amber-700 animate-pulse" />
+                      )}
+                      <span>
+                        {isRefiningQuestion
+                          ? t("Đang tinh chỉnh câu hỏi...", "Refining your question...")
+                          : t("✨ Tinh chỉnh cùng Tiểu Long Cửu Nhị", "✨ Refine with Little Dragon Cuu Nhi")}
+                      </span>
                     </button>
-                  ))}
+
+                    {question.trim().length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setQuestion("")}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#C4963E]/45 bg-[#FAF4E4] px-2.5 py-1 text-[11px] font-semibold text-[#5C3D0E] hover:border-[#9E2A2B]/60 hover:text-[#9E2A2B] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                      >
+                        <X className="w-3 h-3" aria-hidden="true" />
+                        <span>{t("Xóa tất cả", "Clear All")}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                <StructuredQuestionFields
+                  value={question}
+                  onChange={setQuestion}
+                  isEn={isEn}
+                  variant="xuan-silk"
+                  showSamples={true}
+                  showHeaderBadge={true}
+                />
               </div>
             </div>
           </section>
@@ -2124,6 +2130,8 @@ export default function App() {
                     cardImages={cardImages}
                     cardVideos={cardVideos}
                     cardBackImage={cardBackImage}
+                    externalQuestion={question}
+                    onExternalQuestionChange={setQuestion}
                     onComplete={handleDivinationComplete}
                     onShowToast={showToast}
                     onNavigateToDetail={() => setCurrentTab("detail")}
@@ -2374,7 +2382,7 @@ export default function App() {
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-amber-400 font-bold shrink-0">Tâm niệm:</span>
                         <span className="text-[#F5EAD4] font-serif italic font-medium truncate">
-                          "{question || "Chiêm đoán thời vận, công việc, tài lộc và sự vụ..."}"
+                          "{summarizeQuestionOneLine(question, "Chiêm đoán thời vận, công việc, tài lộc và sự vụ...")}"
                         </span>
                       </div>
                       <span className="text-[11px] text-[#C9A55A] bg-[#241A10] px-2 py-0.5 rounded border border-[#48341E] whitespace-nowrap shrink-0">

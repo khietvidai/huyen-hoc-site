@@ -9,7 +9,7 @@
  * - Interactive modals: Card Detail Inspector, Coin Toss Divination Studio, Life Config Thermal Receipt
  */
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Camera, Bookmark, FolderOpen, Clock, Heart, QrCode, Compass, Lock, User, MessageCircle, Sparkles, X, RefreshCw, ArrowUpRight, Check } from "lucide-react";
+import { Camera, Bookmark, FolderOpen, Clock, Heart, QrCode, Compass, User, MessageCircle, Sparkles, X, RefreshCw, ArrowUpRight, Check, Pause, Play, Dices, ZoomIn } from "lucide-react";
 import { CONTACT_LINKS } from "../utils/contactLinks";
 import { useCopyFeedback } from "../utils/useCopyFeedback";
 import { WhatsAppIcon, PayPalIcon } from "./ContactIcons";
@@ -18,6 +18,25 @@ import "driver.js/dist/driver.css";
 import { SaveSpreadDialog } from "./SaveSpreadDialog";
 import { SavedSpreadsModal } from "./SavedSpreadsModal";
 import { TempSpreadsModal } from "./TempSpreadsModal";
+import {
+  StructuredQuestionFields,
+  StructuredFieldKey,
+  StructuredQuestionParts,
+  parseStructuredQuestion,
+  composeStructuredQuestion,
+  isStructuredQuestion,
+} from "./StructuredQuestionInput";
+import {
+  CelestialOrbitDeck,
+  CelestialOrbitCardInfo,
+  RITUAL_DECK_CATALOG,
+  RitualDeckId,
+  getRitualDeckMeta,
+} from "./CelestialOrbitDeck";
+import {
+  SpreadSelectorToolbar,
+  SpreadSelectionPreference,
+} from "./SpreadSelectorToolbar";
 import {
   getSavedSpreads,
   saveSpreadItem,
@@ -35,10 +54,23 @@ import { downloadDataUrlAsPng, getCaptureFontEmbedCSS } from "../utils/captureHe
 import { ExportImageModal } from "./ExportImageModal";
 import { BrandMark, LuopanRing } from "./BrandMark";
 import { NavTab } from "./Header";
-import { HEXAGRAMS, getTransformedHexagram } from "../data/hexagrams";
+import { HEXAGRAMS, findHexagramByLines, getTransformedHexagram } from "../data/hexagrams";
 import { BOOK_HEXAGRAMS } from "../data/bookHexagrams";
 import { getKhongMinhForHexagram } from "../data/khongMinhBridgeData";
 import { formatKhongMinhKinhDich, formatKhongMinhPromptForAI } from "../utils/khongMinhKinhDichFormatter";
+import {
+  NGU_CHE_DICE_ITEMS,
+  NGU_CHE_DAY_STEMS,
+  LUC_THAN_VI_MAP,
+  CUNG_HAN_VI_MAP,
+  NGU_HANH_VI_MAP,
+  translateCanChiNguHanh,
+  stripNguHanhFromCanChiHan,
+  loadNguCheHexagram,
+  type NguCheHexagramData,
+  type NguCheSection,
+} from "../data/nguCheTinhTuyData";
+import { getJulianDay, getDayCanChi, convertSolarToLunar } from "../utils/lunarCalendar";
 import {
   NINE_PALACES_POSITIONS,
   TEN_STARS_EXPANDED_POSITIONS,
@@ -48,7 +80,7 @@ import {
 import { AppUser } from "../services/authService";
 import { useLanguage } from "../i18n/LanguageContext";
 import { getHexagramEn, getCardImageUrls } from "../data/hexagramsEn";
-import { SPREAD_MODE_EN, TWELVE_BRANCHES_EN, translatePositionLabel } from "../i18n/translations";
+import { SPREAD_MODE_EN, TWELVE_BRANCHES_EN, NGU_CHE_DICE_EN, NGU_CHE_DAY_STEMS_EN, translatePositionLabel } from "../i18n/translations";
 import { formatSpreadForAIEn, formatSingleCardForAIEn } from "../i18n/englishPromptHelper";
 import {
   InkWashRenderer,
@@ -216,6 +248,7 @@ export type SpreadMode =
   | "1_to_2"
   | "1_to_3"
   | "khong_minh"
+  | "ngu_che"
   | "3_to_5"
   | "that_tinh"
   | "cuu_cung"
@@ -248,6 +281,7 @@ export interface DynamicCardItem {
   khongMinhLine?: number;
   khongMinhOracleNum?: number;
   khongMinhFromMain64?: boolean;
+  nguCheDice?: number;
 }
 
 export const SINGLE_POSITIONS = [
@@ -328,6 +362,124 @@ export const THAP_TINH_POSITIONS = [
   { index: 8, label: "9. Kết Quả Cuối Cùng", sub: "Hồi kết đại định", desc: "Đích đến chung cuộc của toàn bộ tiến trình nếu mọi việc duy trì theo quỹ đạo hiện thời." },
   { index: 9, label: "10. Lá Bài Khuyên Bảo", sub: "Minh triết tối hậu", desc: "Lời chỉ dẫn thấu đáo nhất từ Kinh Dịch giúp bạn định hình vận mệnh và làm chủ tương lai." },
 ];
+
+export const NGU_CHE_POSITIONS = [
+  {
+    index: 0,
+    label: "1. Thiên Thời (Khởi Cơ)",
+    sub: "Đạo Trời · Khí vận khởi nguồn",
+    desc: "Đại diện đạo Trời, thời vận khách quan và khí số mở đầu của sự việc.",
+  },
+  {
+    index: 1,
+    label: "2. Địa Lợi (Nền Tảng)",
+    sub: "Đạo Đất · Bối cảnh thực địa",
+    desc: "Đại diện đạo Đất, hoàn cảnh thực địa, nội tình và môi trường trung gian.",
+  },
+  {
+    index: 2,
+    label: "★ 3. Đoán Dịch Tinh Túy",
+    sub: "Quẻ Chủ Ngự Chế Cố Cung · Xí Ngầu 12 Mặt",
+    desc: "Lá cuối cùng định vị Quẻ Chủ Ngự Chế Tân Tập Đoán Dịch Tinh Túy (1482), kết hợp Xí Ngầu 12 Mặt và Ca Đoán Thiên Can Ngày để trích xuất tranh lụa Cố Cung & thơ đoán.",
+  },
+];
+
+export function rollRandomNguCheDice(): number {
+  return Math.floor(Math.random() * 12) + 1;
+}
+
+export function getTodayNguCheDayMeta(targetTimestamp?: number | null) {
+  const refDate =
+    typeof targetTimestamp === "number" && Number.isFinite(targetTimestamp) && targetTimestamp > 0
+      ? new Date(targetTimestamp)
+      : new Date();
+  const yy = refDate.getFullYear();
+  const mm = refDate.getMonth() + 1;
+  const dd = refDate.getDate();
+  const jdn = getJulianDay(yy, mm, dd);
+  const dayCC = getDayCanChi(jdn);
+  const lunar = convertSolarToLunar(dd, mm, yy);
+  const activeCanIdx = dayCC.canIdx;
+  const dayStem = NGU_CHE_DAY_STEMS[activeCanIdx] || NGU_CHE_DAY_STEMS[0];
+  return { yy, mm, dd, dayCC, lunar, activeCanIdx, dayStem };
+}
+
+export function extractNguCheSectionPoem(sec: NguCheSection | null) {
+  if (!sec) return { headerHan: "", headerHv: "", headerVi: "", poemSegs: [] as Array<{ han: string; hv: string; vi: string }>, dichTho: "", notes: [] as string[] };
+  const stripNH = (txt?: string) =>
+    (txt || "")
+      .replace(/([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])[金木水火土]/g, "$1")
+      .replace(/\b(Giáp|Ất|Bính|Đinh|Mậu|Kỷ|Canh|Tân|Nhâm|Quý)\s+(Tý|Sửu|Dần|Mão|Thìn|Tỵ|Tị|Ngọ|Mùi|Thân|Dậu|Tuất|Hợi)\s+(Kim|Mộc|Thủy|Hỏa|Thổ)\b/gi, "$1 $2")
+      .trim();
+  const chuBlock = sec.blocks.find((b) => b.loai === "chu") || sec.blocks[0];
+  const doan = chuBlock?.doan || [];
+  const isShiYue = (h?: string) => /^詩\s*[曰日][：:\s]*$/.test((h || "").trim());
+  const syIdx = doan.findIndex((sg) => isShiYue(sg.han));
+  const headerItems = syIdx > 0 ? doan.slice(0, syIdx) : doan.slice(0, 1);
+  const rawPoemItems = syIdx >= 0 ? doan.slice(syIdx + 1) : doan.slice(1);
+
+  const poemSegs = rawPoemItems
+    .filter((sg) => !isShiYue(sg.han))
+    .map((sg) => ({
+      han: (sg.han || "").replace(/^詩\s*[曰日][：:\s]*/, "").trim(),
+      hv: (sg.hv || "").replace(/^(Thi\s*viết|Thơ\s*rằng)[：:\s]*/i, "").trim(),
+      vi: (sg.vi || "").replace(/^(Thơ\s*(đoán\s*)?rằng|Thi\s*viết)[：:\s]*/i, "").trim(),
+    }))
+    .filter((sg) => sg.han || sg.vi);
+
+  return {
+    headerHan: stripNH(headerItems.map((x) => x.han || "").filter(Boolean).join(" ")),
+    headerHv: stripNH(headerItems.map((x) => x.hv || "").filter(Boolean).join(" · ")),
+    headerVi: stripNH(headerItems.map((x) => x.vi || "").filter(Boolean).join(" — ")),
+    poemSegs,
+    dichTho: chuBlock?.dichTho || "",
+    notes: [...(chuBlock?.ghiChu || []), ...(sec.notes || [])],
+  };
+}
+
+export function applyNguCheToThreeCards(
+  rawCards: DynamicCardItem[],
+  diceNumber?: number,
+  targetTimestamp?: number | null
+): DynamicCardItem[] {
+  const validDice =
+    diceNumber && diceNumber >= 1 && diceNumber <= 12
+      ? diceNumber
+      : rawCards[2]?.nguCheDice && rawCards[2].nguCheDice >= 1 && rawCards[2].nguCheDice <= 12
+      ? rawCards[2].nguCheDice
+      : rollRandomNguCheDice();
+  const diceItem = NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === validDice) || NGU_CHE_DICE_ITEMS[8];
+  const { dayStem } = getTodayNguCheDayMeta(targetTimestamp);
+
+  return rawCards.slice(0, 3).map((card, idx) => {
+    const pos = NGU_CHE_POSITIONS[idx] || NGU_CHE_POSITIONS[0];
+    const hex = HEXAGRAMS.find((h) => h.number === card.hexNumber) || HEXAGRAMS[0];
+    if (idx < 2) {
+      return {
+        ...card,
+        slotIndex: idx,
+        deckNumber: card.deckNumber || idx + 1,
+        shortBadgeLabel: idx === 0 ? "1. Thiên Thời" : "2. Địa Lợi",
+        positionLabel: pos.label,
+        positionDesc: pos.desc,
+        sub: `${hex.vietnameseName || hex.name} · ${pos.sub}`,
+        desc: `【${pos.label}】Thoán từ: "${hex.judgment}" — ${hex.overview || hex.advice}`,
+      };
+    }
+
+    return {
+      ...card,
+      slotIndex: idx,
+      deckNumber: card.deckNumber || idx + 1,
+      nguCheDice: validDice,
+      shortBadgeLabel: `★ Đoán Dịch Tinh Túy · Xí Ngầu #${validDice} (${diceItem.shortLabel})`,
+      positionLabel: `★ Lá 3 (Quẻ Chủ · Đoán Dịch Tinh Túy): Nhân Hòa · Xí Ngầu Mặt #${validDice}/12 (${diceItem.titleVi})`,
+      positionDesc: pos.desc,
+      sub: `${hex.vietnameseName || hex.name} · Xí Ngầu #${validDice}/12 (${diceItem.titleVi}) · Ngày ${dayStem.canVi} (${dayStem.canHan}日)`,
+      desc: `【Ngự Chế Đoán Dịch Tinh Túy (1482) · Quẻ Chủ #${hex.number} ${hex.name}】Xí ngầu 12 mặt: Mặt #${validDice}/12 — ${diceItem.titleVi} (${diceItem.titleHan}): ${diceItem.description} | Ca đoán Thiên Can ngày xem: ${dayStem.titleVi} (${dayStem.titleHan}) | Thoán từ: "${hex.judgment}" — ${hex.advice || hex.overview}`,
+    };
+  });
+}
 
 export function rollRandomMenhBranch(): number {
   return Math.floor(Math.random() * 12) + 1;
@@ -454,9 +606,60 @@ function getCombined448DeckPool(): CombinedDeckBlueprint[] {
   return pool;
 }
 
-/* ─── Helper: Rút 1 lá độc lập từ 1 bộ bài riêng 448 lá (384 Hào Từ + 64 Quẻ Chính chia đều tỷ lệ 1/448 cho từng lá) tại vị trí slotIndex ─── */
-function drawRandomCardFromSeparateDeck(slotIndex: number = 0): DynamicCardItem {
+/* ─── Helper: Rút 1 lá bài theo đúng Bộ Bài đang dùng:
+   - Bộ Cửu Nhị (`deck_cuu_nhi_vi`): Rút từ trọn bộ 448 lá (64 Quẻ gốc + 384 Hào tượng)
+   - Bộ 1 (`deck_bo_1`): Chỉ rút từ đúng 64 lá quẻ gốc (không dùng 384 lá hào) ─── */
+function drawRandomCardFromSeparateDeck(
+  slotIndex: number = 0,
+  deckId?: RitualDeckId | null,
+  usedHexNumbers?: Set<number>
+): DynamicCardItem {
   const deckNumber = slotIndex + 1;
+  const isBo1Only64 = deckId === "deck_bo_1";
+
+  if (isBo1Only64) {
+    if (!HEXAGRAMS || HEXAGRAMS.length === 0) {
+      return {
+        id: `deck${deckNumber}-bo1-1`,
+        type: "hexagram",
+        hexNumber: 1,
+        symbol: "䷀",
+        hanzi: "乾",
+        name: "Thuần Càn",
+        sub: "Càn Vi Thiên (Trời cương kiện)",
+        desc: "Khởi đầu lớn lao, hanh thông suôn sẻ, thu được lợi ích chính đáng.",
+        img: "/decks/deck_bo_1/1.png",
+        backImg: "/decks/deck_bo_1/back.jpg",
+        deckNumber,
+        slotIndex,
+      };
+    }
+
+    const available64 = usedHexNumbers
+      ? HEXAGRAMS.filter((h) => !usedHexNumbers.has(h.number))
+      : HEXAGRAMS;
+    const source64 = available64.length > 0 ? available64 : HEXAGRAMS;
+    const hex = source64[Math.floor(Math.random() * source64.length)] || HEXAGRAMS[0];
+    if (usedHexNumbers) {
+      usedHexNumbers.add(hex.number);
+    }
+
+    return {
+      id: `deck${deckNumber}-bo1-${hex.number}`,
+      type: "hexagram",
+      hexNumber: hex.number,
+      symbol: hex.symbol,
+      hanzi: hex.upperTrigram && hex.lowerTrigram ? `${hex.upperTrigram}${hex.lowerTrigram}` : hex.name,
+      name: hex.name,
+      sub: hex.vietnameseName || `${hex.upperTrigram} trên ${hex.lowerTrigram}`,
+      desc: hex.overview || hex.judgment || hex.image,
+      img: `/decks/deck_bo_1/${hex.number}.png`,
+      backImg: `/decks/deck_bo_1/back.jpg`,
+      deckNumber,
+      slotIndex,
+    };
+  }
+
   const pool = getCombined448DeckPool();
   if (!HEXAGRAMS || HEXAGRAMS.length === 0 || pool.length === 0) {
     return {
@@ -475,7 +678,7 @@ function drawRandomCardFromSeparateDeck(slotIndex: number = 0): DynamicCardItem 
     };
   }
 
-  // Rút ngẫu nhiên đồng nhất trên tổng 448 lá (64 Quẻ + 384 Hào = 448 lá, mỗi lá đúng 1/448 xác suất)
+  // Bộ Cửu Nhị: Rút ngẫu nhiên đồng nhất trên tổng 448 lá (64 Quẻ + 384 Hào = 448 lá)
   const picked = pool[Math.floor(Math.random() * pool.length)];
   const hex = HEXAGRAMS[picked.hexIndex] || HEXAGRAMS[0];
 
@@ -519,8 +722,16 @@ function drawRandomCardFromSeparateDeck(slotIndex: number = 0): DynamicCardItem 
   };
 }
 
-/* ─── Helper: Rút danh sách bài cho từng cấu hình (Mỗi vị trí là 1 bộ bài riêng độc lập) ─── */
-function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicCardItem[] {
+/* ─── Helper: Rút danh sách bài cho từng cấu hình (Bộ Cửu Nhị = 448 lá, Bộ 1 = 64 lá gốc) ─── */
+function drawCardsForMode(
+  mode: SpreadMode,
+  customMenhBranch?: number,
+  deckId?: RitualDeckId | null,
+  customNguCheDice?: number
+): DynamicCardItem[] {
+  const isBo1Only64 = deckId === "deck_bo_1";
+  const usedBo1Hex = isBo1Only64 ? new Set<number>() : undefined;
+
   if (mode === "thap_la") {
     // 1. Quẻ Chủ (Bản Quái): Đầu tiên là bốc lá Quẻ Chủ từ 64 quẻ
     const priHex = HEXAGRAMS[Math.floor(Math.random() * HEXAGRAMS.length)];
@@ -562,8 +773,8 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
       name: `Quẻ Chủ: ${priHex.name}`,
       sub: `Bản Quái • Định vị bối cảnh (#${priHex.number})`,
       desc: `【Bản Quái: Định Vị Bối Cảnh】Thoán từ: "${priHex.judgment}" | Đại Tượng: "${priHex.image}" — ${priHex.overview || priHex.advice}`,
-      img: `/assets/oss/${priHex.number}/${priHex.number}a.webp`,
-      backImg: `/assets/oss/${priHex.number}/${priHex.number}b.webp`,
+      img: isBo1Only64 ? `/decks/deck_bo_1/${priHex.number}.png` : `/assets/oss/${priHex.number}/${priHex.number}a.webp`,
+      backImg: isBo1Only64 ? `/decks/deck_bo_1/back.jpg` : `/assets/oss/${priHex.number}/${priHex.number}b.webp`,
       positionLabel: "Quẻ Chủ (Bản Quái)",
       positionDesc: "Định vị hiện trạng và bức tranh nền tảng tổng quan",
       deckNumber: 1,
@@ -579,13 +790,17 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
       name: isSameHex ? `Quẻ Biến (Đồng Quẻ Chủ): ${transHex.name}` : `Quẻ Biến: ${transHex.name}`,
       sub: isSameHex ? `Biến Quái • Đồng Bản Quái (#${transHex.number})` : `Biến Quái • Định hướng tương lai (#${transHex.number})`,
       desc: `【Biến Quái: Định Hướng Tương Lai】Quái từ: "${transHex.judgment}" | Đại Tượng: "${transHex.image}" — ${transHex.overview || transHex.advice}`,
-      img: `/assets/oss/${transHex.number}/${transHex.number}a.webp`,
-      backImg: `/assets/oss/${transHex.number}/${transHex.number}b.webp`,
+      img: isBo1Only64 ? `/decks/deck_bo_1/${transHex.number}.png` : `/assets/oss/${transHex.number}/${transHex.number}a.webp`,
+      backImg: isBo1Only64 ? `/decks/deck_bo_1/back.jpg` : `/assets/oss/${transHex.number}/${transHex.number}b.webp`,
       positionLabel: isSameHex ? "Quẻ Biến (Đồng Quẻ Chủ)" : "Quẻ Biến (Biến Quái)",
       positionDesc: isSameHex ? "Quẻ Tĩnh: Quẻ biến giữ nguyên quẻ chủ, lấy tĩnh chế động" : "Định hướng xu thế phát triển và kết quả chuyển dịch",
       deckNumber: 2,
       slotIndex: 1,
     };
+
+    if (isBo1Only64) {
+      return [primaryCard, transformedCard];
+    }
 
     const changingYaoCards: DynamicCardItem[] = [];
     if (!isSameHex) {
@@ -618,7 +833,7 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
 
   if (mode === "that_tinh") {
     return Array.from({ length: 7 }, (_, idx) => {
-      const c = drawRandomCardFromSeparateDeck(idx);
+      const c = drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex);
       const pos = THAT_TINH_POSITIONS[idx];
       return {
         ...c,
@@ -630,7 +845,7 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
 
   if (mode === "cuu_cung") {
     return Array.from({ length: 9 }, (_, idx) => {
-      const c = drawRandomCardFromSeparateDeck(idx);
+      const c = drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex);
       const pos = NINE_PALACES_POSITIONS[idx];
       return {
         ...c,
@@ -643,7 +858,7 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
 
   if (mode === "thap_tinh") {
     return Array.from({ length: 10 }, (_, idx) => {
-      const c = drawRandomCardFromSeparateDeck(idx);
+      const c = drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex);
       const pos = THAP_TINH_POSITIONS[idx];
       return {
         ...c,
@@ -655,7 +870,7 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
 
   if (mode === "thap_nhat") {
     return Array.from({ length: 11 }, (_, idx) => {
-      const c = drawRandomCardFromSeparateDeck(idx);
+      const c = drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex);
       const pos = TEN_STARS_EXPANDED_POSITIONS[idx];
       return {
         ...c,
@@ -670,13 +885,46 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
       customMenhBranch && customMenhBranch >= 1 && customMenhBranch <= 12
         ? customMenhBranch
         : rollRandomMenhBranch();
-    const rawTwelve = Array.from({ length: 12 }, (_, idx) => drawRandomCardFromSeparateDeck(idx));
+    const rawTwelve = Array.from({ length: 12 }, (_, idx) =>
+      drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex)
+    );
     return applyTwelveHousesToCards(rawTwelve, menhBranch);
   }
 
   if (mode === "khong_minh") {
-    const rawThree = Array.from({ length: 3 }, (_, idx) => drawRandomCardFromSeparateDeck(idx));
+    const rawThree = Array.from({ length: 3 }, (_, idx) =>
+      drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex)
+    );
     return applyKhongMinhToThreeCards(rawThree);
+  }
+
+  if (mode === "ngu_che") {
+    const usedNguCheHex = new Set<number>();
+    const rawThree: DynamicCardItem[] = Array.from({ length: 3 }, (_, idx) => {
+      const pool = HEXAGRAMS.filter((h) => !usedNguCheHex.has(h.number));
+      const source = pool.length > 0 ? pool : HEXAGRAMS;
+      const hex = source[Math.floor(Math.random() * source.length)] || HEXAGRAMS[0];
+      usedNguCheHex.add(hex.number);
+      return {
+        id: `deck${idx + 1}-nguche-${hex.number}`,
+        type: "hexagram",
+        hexNumber: hex.number,
+        symbol: hex.symbol,
+        hanzi: hex.upperTrigram && hex.lowerTrigram ? `${hex.upperTrigram}${hex.lowerTrigram}` : hex.name,
+        name: hex.name,
+        sub: hex.vietnameseName || `${hex.upperTrigram} trên ${hex.lowerTrigram}`,
+        desc: hex.overview || hex.judgment || hex.image,
+        img: isBo1Only64 ? `/decks/deck_bo_1/${hex.number}.png` : `/assets/oss/${hex.number}/${hex.number}a.webp`,
+        backImg: isBo1Only64 ? `/decks/deck_bo_1/back.jpg` : `/assets/oss/${hex.number}/${hex.number}b.webp`,
+        deckNumber: idx + 1,
+        slotIndex: idx,
+      };
+    });
+    const activeDice =
+      customNguCheDice && customNguCheDice >= 1 && customNguCheDice <= 12
+        ? customNguCheDice
+        : rollRandomNguCheDice();
+    return applyNguCheToThreeCards(rawThree, activeDice);
   }
 
   const count = mode === "1_single" ? 1 : mode === "1_to_2" ? 2 : mode === "1_to_3" ? 3 : 5;
@@ -690,7 +938,7 @@ function drawCardsForMode(mode: SpreadMode, customMenhBranch?: number): DynamicC
       : NGU_HANH_POSITIONS;
 
   return Array.from({ length: count }, (_, idx) => {
-    const c = drawRandomCardFromSeparateDeck(idx);
+    const c = drawRandomCardFromSeparateDeck(idx, deckId, usedBo1Hex);
     const pos = positions[idx];
     return {
       ...c,
@@ -709,6 +957,7 @@ export const SPREAD_MODES: SpreadMode[] = [
   "thap_la",
   "3_to_5",
   "khong_minh",
+  "ngu_che",
   "1_to_3",
   "1_to_2",
   "1_single",
@@ -719,6 +968,7 @@ export const SPREAD_MODE_NAMES: Record<SpreadMode, string> = {
   "1_to_2": "Trận Pháp Âm Dương (2 Lá)",
   "1_to_3": "Trận Pháp Tam Tài (3 Lá)",
   "khong_minh": "Quẻ Khổng Minh (3 Lá · Gia Cát Thần Toán)",
+  "ngu_che": "Đoán Dịch Tinh Túy (3 Lá · Xí Ngầu 12 Mặt Cố Cung)",
   "3_to_5": "Trận Pháp Ngũ Hành (5 Lá)",
   "that_tinh": "Trận Pháp Thất Tinh (7 Lá)",
   "cuu_cung": "Trận Pháp Cửu Cung (9 Lá · Phi Tinh Lạc Thư)",
@@ -862,6 +1112,78 @@ async function fetchCardArticleSections(card: DynamicCardItem, lang: "vi" | "en"
   }
 }
 
+/* ─── Helper: Tính Quẻ Hỗ (Hỗ Quái từ Hào 2-3-4 làm Nội quái, Hào 3-4-5 làm Ngoại quái) ─── */
+function getMutualHexagram(hex: (typeof HEXAGRAMS)[0]): (typeof HEXAGRAMS)[0] {
+  if (!hex?.lines || hex.lines.length < 6) return hex;
+  const mutualLines = [
+    hex.lines[1],
+    hex.lines[2],
+    hex.lines[3],
+    hex.lines[2],
+    hex.lines[3],
+    hex.lines[4],
+  ];
+  return findHexagramByLines(mutualLines);
+}
+
+/* ─── Helper: Trích xuất dòng cấu trúc Quẻ Hỗ (bẫy nội tại) & Quẻ Biến (khi là Lá Hào) ─── */
+function buildHexStructuralTrapLines(
+  hex: (typeof HEXAGRAMS)[0],
+  activeYaoNumber?: number
+): string[] {
+  const out: string[] = [];
+  const mutualHex = getMutualHexagram(hex);
+  if (mutualHex) {
+    out.push(
+      `• Quẻ Hỗ (Hỗ Quái ẩn bên trong · Hào 2–5): #${mutualHex.number} ${mutualHex.name} (${mutualHex.hanzi || mutualHex.name}) [Thượng ${mutualHex.upperTrigram} • Hạ ${mutualHex.lowerTrigram} · ${mutualHex.omen}] -> Cơ chế / điểm nghẽn nội tại cần soi kỹ: ${mutualHex.overview || mutualHex.judgment}`
+    );
+  }
+  if (activeYaoNumber && activeYaoNumber >= 1 && activeYaoNumber <= 6) {
+    const transHex = getTransformedHexagram(hex, [activeYaoNumber]);
+    if (transHex) {
+      const wasYang = hex.lines?.[activeYaoNumber - 1] === 1;
+      out.push(
+        `• Quẻ Biến (khi Hào ${activeYaoNumber} chuyển ${wasYang ? "Dương -> Âm" : "Âm -> Dương"}): #${transHex.number} ${transHex.name} (${transHex.hanzi || transHex.name}) [Thượng ${transHex.upperTrigram} • Hạ ${transHex.lowerTrigram} · ${transHex.omen}] -> Hệ quả chuyển dịch / nguy cơ nếu lệch nhịp tại hào này: ${transHex.overview || transHex.judgment}`
+      );
+    }
+  }
+  return out;
+}
+
+/* ─── Helper: Định dạng thông tin tinh gọn chuẩn cấu trúc Dịch lý (chế độ cơ bản) ─── */
+function formatBasicCardInfoVi(
+  c: DynamicCardItem,
+  posHeader?: string,
+  extraBadge?: string
+): string[] {
+  const lines: string[] = [];
+  if (posHeader) {
+    lines.push(`▶ ${posHeader}${extraBadge ? ` ${extraBadge}` : ""}`);
+  }
+  const hex = HEXAGRAMS.find((h) => h.number === c.hexNumber);
+  lines.push(`• Quẻ tượng & Tên lá bài: ${c.symbol} ${c.name}`);
+  if (hex) {
+    lines.push(
+      `• Cấu trúc quẻ gốc: #${hex.number} ${hex.name} (${hex.hanzi || hex.name}) | Thượng [${hex.upperTrigram}] • Hạ [${hex.lowerTrigram}] | Ngũ hành: ${hex.element} | Khí số: ${hex.omen}`
+    );
+    lines.push(`• Thoán Từ (Quái Từ): "${hex.judgment}"`);
+    lines.push(`• Đại Tượng Truyện: "${hex.image}"`);
+    if (c.type === "yao" && c.yaoNumber) {
+      const lm = hex.lineMeanings?.find((m) => m.line === c.yaoNumber);
+      const isYang = hex.lines?.[c.yaoNumber - 1] === 1;
+      lines.push(
+        `• Hào vị trọng tâm: Hào thứ ${c.yaoNumber}/6 (${lm?.name || `Hào ${c.yaoNumber}`} · ${isYang ? "⚊ Dương" : "⚏ Âm"})`
+      );
+      if (lm?.text) lines.push(`• Hào Từ: "${lm.text}"`);
+      if (lm?.meaning) lines.push(`• Ý nghĩa hào vị: ${lm.meaning}`);
+    }
+    lines.push(...buildHexStructuralTrapLines(hex, c.type === "yao" ? c.yaoNumber : undefined));
+  }
+  if (c.sub) lines.push(`• Ý nghĩa thẻ bài: ${c.sub}`);
+  if (c.desc) lines.push(`• Lời giải cốt lõi: ${c.desc}`);
+  return lines;
+}
+
 /* ─── Helper: Lấy toàn bộ thông tin chi tiết đầy đủ từ Hexagram cho lá bài (Quẻ hoặc Hào) ─── */
 function formatCardFullInfoFromHexagram(
   c: DynamicCardItem,
@@ -907,6 +1229,7 @@ function formatCardFullInfoFromHexagram(
     lines.push(`• Cấu trúc 6 hào quẻ gốc (từ Hào 1 lên Hào 6): ${hex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
     lines.push(`• Thoán Từ (Quái Từ) quẻ gốc: "${hex.judgment}"`);
     lines.push(`• Đại Tượng Truyện quẻ gốc: "${hex.image}"`);
+    lines.push(...buildHexStructuralTrapLines(hex, lineNum));
     if (hex.overview) lines.push(`• Tổng quan thời vận quẻ: ${hex.overview}`);
     if (hex.career) lines.push(`• Vận trình sự nghiệp: ${hex.career}`);
     if (hex.wealth) lines.push(`• Vận trình tài lộc: ${hex.wealth}`);
@@ -921,6 +1244,7 @@ function formatCardFullInfoFromHexagram(
     lines.push(`• Cấu trúc 6 vạch âm dương (từ Hào 1 dưới lên Hào 6 trên): ${hex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
     lines.push(`• Thoán Từ (Quái Từ): "${hex.judgment}"`);
     lines.push(`• Đại Tượng Truyện: "${hex.image}"`);
+    lines.push(...buildHexStructuralTrapLines(hex));
     if (hex.overview) lines.push(`• Tổng quan thời vận: ${hex.overview}`);
     if (hex.career) lines.push(`• Vận trình sự nghiệp: ${hex.career}`);
     if (hex.wealth) lines.push(`• Vận trình tài lộc: ${hex.wealth}`);
@@ -1069,6 +1393,8 @@ function generateHexagramPrediction(
     isCard2AReversed?: boolean;
     isCard2BReversed?: boolean;
     menhBranchNumber?: number;
+    nguCheDice?: number;
+    nguCheTimestamp?: number;
   }
 ): string {
   if (!cardsList || cardsList.length === 0) return "";
@@ -1179,6 +1505,34 @@ function generateHexagramPrediction(
 • Chiêm đoán theo ${domainLabel}: ${insight2 || lineMeaning?.meaning || c2?.desc}
 • Dự đoán viễn cảnh: ${omenOutlook}
 • ⚡ Phương châm hành động (Khi Quẻ Khổng Minh Cát thì làm theo lời khuyên Kinh Dịch, khi Hung thì làm ngược lại lời khuyên Kinh Dịch): ${actionRuleSummary}`;
+  }
+
+  if (currentMode === "ngu_che") {
+    const c0 = cardsList[0];
+    const c1 = cardsList[1];
+    const c2 = cardsList[2] || cardsList[cardsList.length - 1];
+    const hex2 = HEXAGRAMS.find((h) => h.number === c2?.hexNumber) || HEXAGRAMS[0];
+    const activeDice = extraOpts?.nguCheDice || c2?.nguCheDice || 9;
+    const diceItem = NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === activeDice) || NGU_CHE_DICE_ITEMS[8];
+    const { dayStem } = getTodayNguCheDayMeta();
+    const activeLine = activeDice >= 1 && activeDice <= 6 ? activeDice : undefined;
+    const lineMeaning = activeLine ? hex2.lineMeanings?.find((m) => m.line === activeLine) : undefined;
+    const omen2 = hex2.omen ? `[${hex2.omen}] ` : "";
+
+    if (isQuestionEmpty) {
+      return `★ Đoán Dịch Tinh Túy (Lá 3 Quẻ Chủ: #${hex2.number} ${hex2.name} ${omen2}| Thiên: ${c0?.name || ""} · Địa: ${c1?.name || ""}) · Xí ngầu 12 mặt: Mặt #${activeDice}/12 (${diceItem.titleVi}) · Ca đoán ${dayStem.titleVi}. Chỉ dẫn: ${lineMeaning?.meaning || hex2.advice || hex2.overview}.${EMPTY_QUESTION_REMINDER}`;
+    }
+
+    const insight2 = getHexDomainInsight(hex2, domain);
+    const omenOutlook = getOmenOutlookText(hex2.omen);
+
+    return `🕊️ Tâm niệm / Câu hỏi: "${cleanedQuestion}"
+• ★ Đoán Dịch Tinh Túy (Tam Tài: Thiên ${c0?.name || ""} · Địa ${c1?.name || ""} ➔ Nhân Hòa Quẻ Chủ #${hex2.number} ${hex2.name} ${omen2}):
+  - Xí Ngầu 12 Mặt Cố Cung: Mặt #${activeDice}/12 — ${diceItem.titleVi} (${diceItem.titleHan}): ${diceItem.description}
+  - Ca Đoán Thiên Can Ngày: ${dayStem.titleVi} (${dayStem.titleHan})
+• Chiêm đoán theo ${domainLabel}: ${insight2 || lineMeaning?.meaning || hex2.overview}
+• Dự đoán viễn cảnh: ${omenOutlook}
+• Phương châm hành động: ${lineMeaning?.detailedExplanation || hex2.advice || "Thuận theo tượng họa & thi đoán Ngự Chế, giữ tâm trung chính để đón cát tránh hung."}`;
   }
 
   if (currentMode === "3_to_5") {
@@ -1442,8 +1796,124 @@ ${allTwelveLines}
 }
 
 
+/* ─── Helper: Khối khảo sát bối cảnh thực địa (Quan dân thiết giáo) cho Prompt ─── */
+function buildContextSurveyHeaderVi(
+  cleanedQuestion?: string,
+  cleanedPrediction?: string,
+  cleanedAnswer?: string
+): string[] {
+  const out: string[] = [];
+  out.push(`【KHẢO SÁT BỐI CẢNH THỰC ĐỊA & CÂU HỎI TÂM NIỆM · QUAN DÂN THIẾT GIÁO】:`);
+  if (cleanedQuestion) {
+    if (isStructuredQuestion(cleanedQuestion)) {
+      const parts = parseStructuredQuestion(cleanedQuestion);
+      out.push(`• Trạng thái bối cảnh: Đã khai báo 4 tọa độ Hương Án Tâm Niệm để khóa Dụng Thần`);
+      if (parts.initialQuestion.trim()) {
+        out.push(`  1. Tâm niệm câu hỏi ban đầu: ${parts.initialQuestion.trim()}`);
+      }
+      out.push(`  2. Nghề nghiệp / Vị thế & Mối quan hệ hiện tại: ${parts.currentPosition.trim() || "(Chưa nêu chi tiết)"}`);
+      out.push(`  3. Quyết định đang kẹt / Phương án cân nhắc: ${parts.optionsConsidered.trim() || "(Chưa nêu chi tiết)"}`);
+      out.push(`  4. Giới hạn nguồn lực cứng & Khung thời gian: ${parts.hardConstraints.trim() || "(Chưa nêu chi tiết)"}`);
+    } else {
+      out.push(`• Tâm niệm câu hỏi ban đầu: "${cleanedQuestion}"`);
+      out.push(
+        `• Lưu ý thực địa: Người hỏi mới nêu câu hỏi ngắn, chưa tách đủ 4 bước (tâm niệm câu hỏi ban đầu, nghề nghiệp/vị thế hoặc mối quan hệ hiện tại, các phương án cụ thể đang kẹt, giới hạn nguồn lực & thời hạn). Hãy trả lời trực diện câu hỏi trên, nêu rõ giả định thực tế đang dùng và gợi mở ngắn gọn các ý thực địa còn thiếu ở cuối bài nếu cần khóa sâu hơn.`
+      );
+    }
+  } else {
+    out.push(`• Trạng thái bối cảnh: Người hỏi chưa nhập câu hỏi và hoàn cảnh thực tế.`);
+    out.push(
+      `• Quy tắc bắt buộc: Không viết bài đọc dài chung chung tách rời đời thực. Hãy giải mã ngắn gọn cấu trúc năng lượng của quẻ bài hiện tại, sau đó hỏi ngay 4 ý khảo sát ngắn gọn (1. Câu hỏi tâm niệm ban đầu; 2. Nghề nghiệp/vị thế hoặc mối quan hệ cha con, họ hàng, người yêu; 3. Quyết định cụ thể đang cân nhắc; 4. Giới hạn nguồn lực & mốc thời gian phải chốt) để người hỏi phản hồi trước khi chốt sâu bản đồ hành động cá nhân hóa.`
+    );
+  }
+  out.push("");
+
+  if (cleanedPrediction) {
+    out.push(`【DỰ ĐOÁN SƠ BỘ / ĐIỀM BÁO TỪ QUẺ】:`);
+    out.push(`"${cleanedPrediction}"\n`);
+  }
+  if (cleanedAnswer) {
+    out.push(`【GHI CHÚ / CHIÊM NGHIỆM THỰC TẾ TỰ ĐIỀN】:`);
+    out.push(`"${cleanedAnswer}"\n`);
+  }
+  return out;
+}
+
+/* ─── Helper: Khung yêu cầu luận giải Chuẩn Quân Sư Thượng Khách (Phong Địa Quan · Lục Tứ) ─── */
+function buildRoyalGuestPromptSectionVi(opts: {
+  cleanedQuestion?: string;
+  spreadLabel: string;
+  spreadAnalysisBullets: string[];
+  hasYao: boolean;
+  includeFullBakhKhoa: boolean;
+}): string[] {
+  const { cleanedQuestion, spreadLabel, spreadAnalysisBullets, hasYao, includeFullBakhKhoa } = opts;
+  const lines: string[] = [];
+  lines.push(`========================================`);
+  lines.push(`[PHƯƠNG PHÁP & YÊU CẦU LUẬN GIẢI · CHUẨN QUÂN SƯ THƯỢNG KHÁCH (TÂN VU VƯƠNG)]:`);
+  lines.push(
+    `Định vị vai trò: Đóng vai bậc Quân sư Thượng khách (Tân vu vương) đứng ngang hàng phò tá người ra quyết định, soi rõ điểm mù nhân quả dựa trên ${spreadLabel} và Sách Thuyết Minh 64 Quẻ Đi Kèm Bộ Bài (Thoán Từ, Đại Tượng${hasYao ? ", Hào Từ" : ""}, Ngũ Hành, Quẻ Hỗ, Quẻ Biến${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}) kết hợp quản trị rủi ro và tâm lý hành vi thực chứng.`
+  );
+  if (cleanedQuestion) {
+    lines.push(`▶ Trọng tâm giải quyết: Soi chiếu và tháo gỡ trực diện bài toán thực tế của người hỏi.`);
+  }
+  lines.push("");
+  lines.push(`NGUYÊN TẮC CỐT TỬ (BẮT BUỘC TUÂN THỦ):`);
+  lines.push(
+    `- Chặn bẫy Quẻ Bác (rỗng nền, phun chữ giải trí): Cấm mở đầu rào đón sáo rỗng, cấm chép lại nguyên văn dài dòng sách cổ hay bình luận vận hạn mơ hồ. Cô đọng, sắc bén để người hỏi đọc trọn trong 3 phút là biết rõ việc cần làm kế tiếp.`
+  );
+  lines.push(
+    `- Chặn bẫy Quẻ Bĩ (phán áp đặt, đứt mạch niềm tin): Tuyệt đối không thần bí hóa, không dọa dẫm mê tín, không phán số mệnh bất biến lấn át quyền tự chủ của người hỏi. Nếu câu hỏi liên quan tới chuyên môn y tế, pháp lý hoặc tài chính trọng yếu, giữ rõ ranh giới tham vấn tư duy quản trị rủi ro và nhắc tham khảo chuyên gia chuyên ngành.`
+  );
+  lines.push(
+    `- Khóa chặt bối cảnh thực địa (Quan dân thiết giáo): Mọi nhận định và hành động đề xuất phải bám sát nghề nghiệp, vị thế, phương án đang cân nhắc và giới hạn nguồn lực thật của người hỏi; thông tin chung chung tách rời hoàn cảnh thật có giá trị bằng không.`
+  );
+  lines.push("");
+  lines.push(`CẤU TRÚC ĐẦU RA BẮT BUỘC (4 PHẦN GỌN RÕ, THỰC CHỨNG):`);
+  lines.push("");
+  lines.push(`PHẦN 1 · LỌC NHIỄU 30 GIÂY ĐẦU (QUÁN NHI BẤT TIẾN):`);
+  lines.push(
+    `- Đi thẳng vào trọng tâm ngay từ câu đầu tiên (tối đa 4 đến 6 dòng): Lọc sạch nhiễu cảm xúc, gọi đúng tên nút thắt thực tế cốt lõi đang kẹt và trả lời trực diện câu hỏi tâm niệm.`
+  );
+  if (!cleanedQuestion || !isStructuredQuestion(cleanedQuestion)) {
+    lines.push(
+      `- Nêu rõ điều kiện biên thực tế đang giả định; nếu bối cảnh còn thiếu, đặt kèm 3 câu hỏi ngắn về nghề nghiệp/vị thế, quyết định đang kẹt và giới hạn nguồn lực để khóa chuẩn xác hơn ở lượt đối thoại kế tiếp.`
+    );
+  }
+  lines.push("");
+  lines.push(`PHẦN 2 · GIẢI MÃ DÒNG NĂNG LƯỢNG, HAI CẠM BẪY ẨN & ĐÒN BẨY CHUYỂN TẦNG (QUÁN QUỐC CHI QUANG):`);
+  spreadAnalysisBullets.forEach((b) => lines.push(b));
+  lines.push(
+    `- Chuyển hóa cấu trúc cổ học sang cơ chế nhân quả và quản trị rủi ro đời thực:`
+  );
+  lines.push(
+    `  + Hai nguy cơ tiềm ẩn cần chặn: (1) Bẫy bào mòn nội tại từ Quẻ Hỗ / điểm mù bên trong làm rò rỉ nguồn lực; (2) Bẫy chệch quỹ đạo từ Quẻ Biến / lực cản trận pháp làm đứt gãy kết quả nếu hành xử sai nhịp.`
+  );
+  lines.push(
+    `  + Hai cơ hội chuyển tầng: Chỉ rõ đòn bẩy nội lực sẵn có và điểm mở thời thế có thể kích hoạt ngay với chi phí biên thấp nhất.`
+  );
+  lines.push("");
+  lines.push(`PHẦN 3 · BẢN ĐỒ HÀNH ĐỘNG QUÂN SƯ BA PHẦN & PHÉP THỬ BƯỚC ĐẦU (TÂN VU VƯƠNG):`);
+  lines.push(`Xuất thẳng bản đồ hành động gọn rõ, vừa vặn với giới hạn nguồn lực và thời hạn thực tế của người hỏi:`);
+  lines.push(`1. Nhân gốc cần gieo: Việc căn bản nhất cần chủ động tạo dựng ngay từ gốc nhân quả trong tầm kiểm soát.`);
+  lines.push(`2. Bước kế tiếp giữ thành quả: Nhịp triển khai cụ thể để bảo toàn thế chủ động và khóa chặt kết quả.`);
+  lines.push(`3. Vùng cấm tuyệt đối cần tránh: 2 đến 3 sai lầm chí mạng hoặc hành vi ngược thời thế tuyệt đối không bước vào lúc này.`);
+  lines.push(`4. Việc nhỏ kiểm chứng bước đầu (khớp nhịp thời gian câu hỏi, ngay trước giờ chốt việc hoặc trong bước khởi động đầu tiên): Đúng 01 hành động thực địa nhỏ, rủi ro thấp, đo đếm được ngay ngoài đời thật.`);
+  lines.push("");
+  lines.push(`PHẦN 4 · NHẬT KÝ NGHIỆM CHỨNG THỰC TẾ & RANH GIỚI TỰ QUYẾT (ĐÓNG VÒNG LẶP THEO KHUNG THỜI GIAN CÂU HỎI):`);
+  lines.push(`Thiết lập bảng đối chiếu thực chứng để người gieo lưu lại và tự chấm độ khớp bằng dữ liệu của chính mình:`);
+  lines.push(`- Câu hỏi & Vùng cấm đã khóa: Tóm tắt 1 dòng bài toán đang giải và giới hạn đỏ cần giữ.`);
+  lines.push(
+    `- Bảng mốc dấu hiệu thực tế theo khung thời gian của câu hỏi (tuyệt đối không áp cứng mốc ngày cố định, mà căn cứ trực tiếp vào thời hạn trong câu hỏi của người gieo: việc gấp trong ngày/tuần thì chia mốc theo giờ hoặc từng ngày; việc trong vài tuần/tháng thì chia mốc đầu - giữa - cuối kỳ hạn; việc dài hạn thì chia theo quý, mốc Tiết khí hoặc ứng kỳ của quẻ; nếu câu hỏi chưa nêu mốc thời gian thì tự chọn nhịp đối chiếu sát nhất với bản chất sự việc): Tại mỗi mốc, chỉ rõ dấu hiệu thực tế ngoài đời báo hiệu đang đi đúng mạch quẻ so với dấu hiệu cảnh báo cần dừng lại điều chỉnh.`
+  );
+  lines.push(
+    `- Ranh giới Thượng khách & Quyền tự quyết: Giữ tư thế ngang hàng, không thần bí dọa dẫm hay phán định mệnh áp đặt (chặn Quẻ biến Bĩ), phân định rõ ranh giới chuyên môn y tế, pháp lý, tài chính; quyết định cuối cùng thuộc về trí tuệ và dữ liệu thực chứng của chính người gieo.`
+  );
+  return lines;
+}
+
 /* ─── Helper: Định dạng thông tin các lá bài để dán cho AI phân tích ─── */
-/* Nếu nhấn nhẹ / bốc quẻ thông thường -> trích thông tin cơ bản (Quẻ tượng, Tên, Ý nghĩa, Lời giải)
+/* Nếu nhấn nhẹ / bốc quẻ thông thường -> trích thông tin cấu trúc chuẩn Dịch lý (Quẻ Chủ, Quẻ Hỗ, Quẻ Biến)
    Nếu đắc pháp Kính Thiên, Kính Địa, Kính Nhân -> trích toàn bộ 100% bách khoa toàn thư */
 async function formatSpreadForAI(
   cardsList: DynamicCardItem[],
@@ -1457,6 +1927,8 @@ async function formatSpreadForAI(
     isCard2AReversed?: boolean;
     isCard2BReversed?: boolean;
     menhBranchNumber?: number;
+    nguCheDice?: number;
+    nguCheTimestamp?: number;
   }
 ): Promise<string> {
   const cleanedQuestion = userQuestion?.trim();
@@ -1481,6 +1953,134 @@ async function formatSpreadForAI(
     });
   }
 
+  if (currentMode === "ngu_che") {
+    const c0 = cardsList[0];
+    const c1 = cardsList[1];
+    const c2 = cardsList[2] || cardsList[cardsList.length - 1];
+    const hex0 = HEXAGRAMS.find((h) => h.number === c0?.hexNumber) || HEXAGRAMS[0];
+    const hex1 = HEXAGRAMS.find((h) => h.number === c1?.hexNumber) || HEXAGRAMS[0];
+    const hex2 = HEXAGRAMS.find((h) => h.number === c2?.hexNumber) || HEXAGRAMS[0];
+    const activeDice = extraOpts?.nguCheDice || c2?.nguCheDice || 9;
+    const diceItem = NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === activeDice) || NGU_CHE_DICE_ITEMS[8];
+    const { yy, mm, dd, dayCC, lunar, dayStem } = getTodayNguCheDayMeta(extraOpts?.nguCheTimestamp);
+    const hexData = await loadNguCheHexagram(hex2.number).catch(() => null);
+    const activeLine = activeDice >= 1 && activeDice <= 6 ? activeDice : undefined;
+
+    const lines: string[] = [];
+    lines.push(
+      `=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · NGỰ CHẾ TÂN TẬP ĐOÁN DỊCH TINH TÚY (1482 · TAM TÀI 3 LÁ & XÍ NGẦU 12 MẶT${includeFullBakhKhoa ? " - ĐẮC PHÁP TAM KÍNH" : ""}) ===`
+    );
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
+    lines.push(`Khẩu quyết cổ thư Cố Cung (1482): Rút 3 lá Tam Tài (Thiên — Địa — Nhân), lấy ★ Lá thứ 3 (Đạo Nhân) làm Quẻ Chủ tra quyển Ngự Chế, lắc Xí Ngầu 12 Mặt định ngôi hào/tượng đoán và đối chiếu Ca Đoán Dịch Ảnh theo Thiên Can ngày xem.`);
+    lines.push(`• Ngày xem quẻ: ${String(dd).padStart(2, "0")}/${String(mm).padStart(2, "0")}/${yy} (Âm lịch: ${lunar.day}/${lunar.month}/${lunar.year}${lunar.isLeap ? " Nhuận" : ""}) — Nhật thần: Ngày ${dayCC.fullName} (Ca đoán ${dayStem.titleVi} · ${dayStem.titleHan})\n`);
+
+    lines.push(`----------------------------------------`);
+    lines.push(`【I. TAM TÀI ĐỊNH QUẺ (3 LÁ BÀI ĐÃ RÚT — LẤY LÁ 3 LÀM QUẺ CHỦ)】`);
+    if (c0) lines.push(`• Lá 1 [Thiên Thời · Khởi Cơ]: Quẻ #${hex0.number} ${hex0.name} (${hex0.hanzi || hex0.name} ${hex0.symbol}) — ${hex0.overview || hex0.judgment}`);
+    if (c1) lines.push(`• Lá 2 [Địa Lợi · Nền Tảng]: Quẻ #${hex1.number} ${hex1.name} (${hex1.hanzi || hex1.name} ${hex1.symbol}) — ${hex1.overview || hex1.judgment}`);
+    lines.push(`• ★ Lá 3 [Nhân Hòa · QUẺ CHỦ ĐOÁN DỊCH TINH TÚY]: Quẻ #${hex2.number} ${hex2.name} (${hex2.hanzi || hex2.name} ${hex2.symbol}) — Thượng ${hex2.upperTrigram} / Hạ ${hex2.lowerTrigram} · Hành ${hex2.element} · ${hex2.omen}`);
+    lines.push(`  - Thoán Từ: "${hex2.judgment}"`);
+    lines.push(`  - Đại Tượng Truyện: "${hex2.image}"`);
+    lines.push(...buildHexStructuralTrapLines(hex2, activeLine));
+    lines.push("");
+
+    if (hexData) {
+      const cungVi = CUNG_HAN_VI_MAP[hexData.quyen.cungHan] || hexData.quyen.cungTen;
+      const nguHanhVi = NGU_HANH_VI_MAP[hexData.cungElem] || hexData.cungElem;
+      lines.push(`----------------------------------------`);
+      lines.push(`【II. QUYỂN ${hexData.quyenSo}/64 TRONG CỐ CUNG BẢN & LỤC HÀO NẠP GIÁP】`);
+      lines.push(`• Tên quyển: ${hexData.quyen.tenQue} (${hexData.quyen.chuHan}) — Cung ${cungVi} (${hexData.quyen.theQuai} · Hành ${nguHanhVi})`);
+      lines.push(`• Vị trí Thế / Ứng: Thế tại Hào ${hexData.theHao} — Ứng tại Hào ${hexData.ungHao}`);
+      if (hexData.haoRows?.length) {
+        lines.push(`• Đồ hình 6 Hào Nạp Giáp:`);
+        hexData.haoRows.forEach((hr) => {
+          const lucThanVi = LUC_THAN_VI_MAP[hr.lucThan] || hr.lucThan;
+          const canChiVi = translateCanChiNguHanh(hr.canChi);
+          const canChiHan = stripNguHanhFromCanChiHan(hr.canChi);
+          const tags: string[] = [];
+          if (hr.isThe) tags.push("THẾ");
+          if (hr.isUng) tags.push("ỨNG");
+          if ((activeDice >= 1 && activeDice <= 6 && hr.hao === activeDice) || (activeDice >= 7 && hr.hao === activeDice - 6)) {
+            tags.push("⚡ XÍ NGẦU KÍCH HOẠT");
+          }
+          lines.push(`  - Hào ${hr.hao} (${hr.isYang ? "Dương ⚊" : "Âm ⚋"}): ${lucThanVi} — ${canChiVi} (${canChiHan})${tags.length ? ` [${tags.join(" | ")}]` : ""}`);
+        });
+      }
+      const ovSec = hexData.sections[2] || null;
+      if (ovSec) {
+        const ovParsed = extractNguCheSectionPoem(ovSec);
+        if (ovParsed.dichTho) {
+          lines.push(`• Thi Đoán Tổng Quát Đầu Quyển:\n${ovParsed.dichTho.split("\n").map((l) => `  ${l}`).join("\n")}`);
+        } else if (ovParsed.poemSegs.length > 0) {
+          lines.push(`• Thi Đoán Tổng Quát Đầu Quyển: ${ovParsed.poemSegs.map((s) => `${s.hv} (${s.vi})`).join(" / ")}`);
+        }
+      }
+      lines.push("");
+
+      const diceSec = hexData.sections[diceItem.mucIdx] || null;
+      lines.push(`----------------------------------------`);
+      lines.push(`【III. KẾT QUẢ LẮC XÍ NGẦU 12 MẶT: MẶT SỐ ${activeDice}/12 — ${diceItem.titleVi.toUpperCase()} (${diceItem.titleHan})】`);
+      lines.push(`• Ý nghĩa ngôi xí ngầu: ${diceItem.description}`);
+      if (diceSec) {
+        const dParsed = extractNguCheSectionPoem(diceSec);
+        if (dParsed.headerVi || dParsed.headerHan) {
+          lines.push(`• Đề mục cổ thư: ${dParsed.headerHan} | ${dParsed.headerHv} | ${dParsed.headerVi}`);
+        }
+        if (dParsed.poemSegs.length > 0) {
+          lines.push(`• Nguyên bản chữ Hán: ${dParsed.poemSegs.map((s) => s.han).join(" ")}`);
+          lines.push(`• Phiên âm Hán-Việt: ${dParsed.poemSegs.map((s) => s.hv).filter(Boolean).join(" / ")}`);
+          if (dParsed.dichTho) {
+            lines.push(`• Dịch thơ:\n${dParsed.dichTho.split("\n").map((l) => `  ${l}`).join("\n")}`);
+          }
+          lines.push(`• Giải nghĩa từng câu thơ đoán:`);
+          dParsed.poemSegs.forEach((s, idx) => {
+            lines.push(`  (${idx + 1}) ${s.han} (${s.hv}) => ${s.vi}`);
+          });
+        }
+        if (diceSec.moTaTranh) {
+          lines.push(`• Họa cảnh tranh lụa Cố Cung (Tượng hình của Hào/Quẻ): ${diceSec.moTaTranh}`);
+        }
+      }
+      lines.push("");
+
+      const daySec = hexData.sections[dayStem.mucIdx] || null;
+      lines.push(`----------------------------------------`);
+      lines.push(`【IV. CA ĐOÁN & HỌA CẢNH THEO THIÊN CAN NGÀY XEM (${dayStem.titleVi.toUpperCase()} — ${dayStem.titleHan})】`);
+      if (daySec) {
+        const dayParsed = extractNguCheSectionPoem(daySec);
+        if (dayParsed.poemSegs.length > 0) {
+          lines.push(`• Nguyên bản chữ Hán: ${dayParsed.poemSegs.map((s) => s.han).join(" ")}`);
+          lines.push(`• Phiên âm Hán-Việt: ${dayParsed.poemSegs.map((s) => s.hv).filter(Boolean).join(" / ")}`);
+          if (dayParsed.dichTho) {
+            lines.push(`• Dịch thơ:\n${dayParsed.dichTho.split("\n").map((l) => `  ${l}`).join("\n")}`);
+          }
+          lines.push(`• Giải nghĩa từng câu ca đoán ngày ${dayStem.canVi}:`);
+          dayParsed.poemSegs.forEach((s, idx) => {
+            lines.push(`  (${idx + 1}) ${s.han} (${s.hv}) => ${s.vi}`);
+          });
+        }
+        if (daySec.moTaTranh) {
+          lines.push(`• Họa cảnh tranh lụa Cố Cung ngày ${dayStem.canVi}: ${daySec.moTaTranh}`);
+        }
+      }
+      lines.push("");
+    }
+
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: `Ngự Chế Tân Tập Đoán Dịch Tinh Túy (Quẻ Chủ #${hex2.number} ${hex2.name} · Xí Ngầu Mặt #${activeDice}/12 ${diceItem.titleVi} · ${dayStem.titleVi})`,
+        hasYao: Boolean(activeLine),
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: [
+          `- Khóa chặt trọng tâm vào ★ Lá 3 Quẻ Chủ (#${hex2.number} ${hex2.name}), giải mã sự giao thoa giữa Thơ đoán & Họa cảnh Cố Cung của Mặt Xí Ngầu #${activeDice}/12 (${diceItem.titleVi}) với Ca đoán & Họa cảnh của Ngày ${dayStem.canVi} (${dayStem.titleHan}), đồng thời đối chiếu nền Thiên Thời (Lá 1: ${hex0.name}) và Địa Lợi (Lá 2: ${hex1.name}).`,
+          `- Từ điển tích/tượng hình trong tranh lụa Cố Cung và vị trí Thế - Ứng Lục Hào Nạp Giáp, quy chiếu thẳng sang cơ chế nhân quả thực tế của bài toán người hỏi (tránh dịch chữ suông xa rời thực địa).`,
+        ],
+      })
+    );
+    return lines.join("\n");
+  }
+
   // Chỉ tải bài viết bách khoa chuyên sâu khi đã đắc pháp nghi thức (Kính Thiên, Kính Địa, Kính Nhân)
   const articles: (CardArticleData | null)[] = includeFullBakhKhoa
     ? await Promise.all(cardsList.map((c) => fetchCardArticleSections(c)))
@@ -1490,156 +2090,105 @@ async function formatSpreadForAI(
 
   if (currentMode === "that_tinh") {
     const lines: string[] = [];
-    lines.push(`=== THÔNG TIN TRẢI BÀI TRẬN PHÁP THẤT TINH (7 LÁ CHU DỊCH${bakhKhoaNotice}) ===`);
-    if (cleanedQuestion) {
-      lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-      lines.push(`"${cleanedQuestion}"\n`);
-    }
-    if (cleanedPrediction) {
-      lines.push(`【DỰ ĐOÁN CỦA QUẺ / ĐIỀM BÁO DỊCH LÝ】:`);
-      lines.push(`"${cleanedPrediction}"\n`);
-    }
-    if (cleanedAnswer) {
-      lines.push(`【ĐÁP ÁN / CHIÊM NGHIỆM TỰ ĐIỀN】:`);
-      lines.push(`"${cleanedAnswer}"\n`);
-    }
-    lines.push(`Khẩu quyết: Thất Tinh Bắc Đẩu soi chiếu 7 phương diện cuộc đời: Quá khứ, Bản thân hiện tại, Diễn biến tiếp theo, Lá gợi ý, Kết quả, Môi trường khách quan và Điểm mù thiếu sót.\n`);
+    lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · TRẬN PHÁP THẤT TINH (7 LÁ CHU DỊCH${bakhKhoaNotice}) ===`);
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
+    lines.push(`Khẩu quyết trận pháp: Thất Tinh Bắc Đẩu soi chiếu 7 phương diện nhân quả: Quá khứ (Lá 1), Bản thân hiện tại (Lá 2), Diễn biến tiếp theo (Lá 3), Lá gợi ý sách lược (Lá 4), Kết quả (Lá 5), Môi trường khách quan (Lá 6) và Điểm mù thiếu sót nội tại (Lá 7).\n`);
     cardsList.forEach((c, idx) => {
       const pos = THAT_TINH_POSITIONS[idx] || { label: `Lá ${idx + 1}`, sub: "", desc: "" };
+      const posHeader = `Vị trí ${pos.label} [${pos.sub}]: ${pos.desc}`;
       lines.push(`----------------------------------------`);
       if (!includeFullBakhKhoa) {
-        lines.push(`▶ Vị trí ${pos.label} [${pos.sub}]: ${pos.desc}`);
-        lines.push(`• Quẻ tượng: ${c.symbol}`);
-        lines.push(`• Tên: ${c.name}`);
-        lines.push(`• Ý nghĩa: ${c.sub}`);
-        lines.push(`• Lời giải: ${c.desc}`);
+        lines.push(...formatBasicCardInfoVi(c, posHeader));
       } else {
-        const cardLines = formatCardFullInfoFromHexagram(c, `Vị trí ${pos.label} [${pos.sub}]: ${pos.desc}`, undefined, articles[idx]);
-        lines.push(...cardLines);
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, undefined, articles[idx]));
       }
       lines.push("");
     });
-    lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI]:`);
-    if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
     const hasYaoInThatTinh = cardsList.some((c) => c.type === "yao" && Boolean(c.yaoNumber));
-    lines.push(`Xin hãy phân tích trải bài Trận Pháp Thất Tinh theo quan hệ nhân quả tương sinh tương khắc giữa 7 vị trí (sử dụng đầy đủ dữ liệu Thoán Từ, Đại Tượng${hasYaoInThatTinh ? ", Hào Từ" : ""}, Ngũ Hành, Thời vận${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}):`);
-    lines.push(`1. Nền tảng quá khứ (Lá 1) và thực trạng tâm thế bản thân hiện tại (Lá 2).`);
-    lines.push(`2. Chiều hướng diễn biến sắp tới (Lá 3) và tác động từ môi trường bên ngoài (Lá 6).`);
-    lines.push(`3. Nhận diện điểm mù / thiếu sót cốt lõi của bản thân (Lá 7) để khắc phục.`);
-    lines.push(`4. Triển khai phương châm hành động mấu chốt theo Lá Bài Gợi Ý (Lá 4) nhằm đạt được thành tựu kết quả viên mãn (Lá 5).`);
-    if (cleanedQuestion) {
-      lines.push(`5. Đúc kết lời khuyên và câu trả lời cụ thể, sáng rõ cho câu hỏi tâm niệm trên.`);
-    }
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: "Trận Pháp Thất Tinh (7 Lá Chu Dịch Bắc Đẩu)",
+        hasYao: hasYaoInThatTinh,
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: [
+          `- Bóc tách mạch nhân quả qua 7 vị trí Thất Tinh: từ Nền tảng quá khứ (Lá 1) & Thực lực hiện tại (Lá 2) sang Diễn biến sắp tới (Lá 3) dưới tác động của Môi trường khách quan (Lá 6).`,
+          `- Soi thẳng Điểm mù thiếu sót của bản thân tại Lá 7 kết hợp Quẻ Hỗ để vạch trần chỗ rò rỉ nội lực, sau đó dùng Lá Bài Gợi Ý (Lá 4) làm đòn bẩy dẫn tới Kết quả (Lá 5).`,
+        ],
+      })
+    );
     return lines.join("\n");
   }
 
   if (currentMode === "cuu_cung") {
     const lines: string[] = [];
-    lines.push(`=== THÔNG TIN TRẢI BÀI TRẬN PHÁP CỬU CUNG (9 LÁ · PHI TINH LẠC THƯ & BÁT QUÁI HẬU THIÊN${bakhKhoaNotice}) ===`);
-    if (cleanedQuestion) {
-      lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-      lines.push(`"${cleanedQuestion}"\n`);
-    }
-    if (cleanedPrediction) {
-      lines.push(`【DỰ ĐOÁN CỦA QUẺ / ĐIỀM BÁO DỊCH LÝ】:`);
-      lines.push(`"${cleanedPrediction}"\n`);
-    }
-    if (cleanedAnswer) {
-      lines.push(`【ĐÁP ÁN / CHIÊM NGHIỆM TỰ ĐIỀN】:`);
-      lines.push(`"${cleanedAnswer}"\n`);
-    }
-    lines.push(`Khẩu quyết: Lạc Thư Cửu Cung Phi Tinh — Lá 1 tọa ★ Trung Cung (Cung 5 · Ngũ Hoàng Thổ) làm trục tâm bản thể, 8 lá còn lại bay thuận chiều Phi Tinh Lạc Thư (5 ➔ 6 Càn Tây Bắc ➔ 7 Đoài Chính Tây ➔ 8 Cấn Đông Bắc ➔ 9 Ly Chính Nam ➔ 1 Khảm Chính Bắc ➔ 2 Khôn Tây Nam ➔ 3 Chấn Chính Đông ➔ 4 Tốn Đông Nam), mỗi cung rút từ 1 bộ bài 448 lá riêng biệt.\n`);
+    lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · TRẬN PHÁP CỬU CUNG (9 LÁ · PHI TINH LẠC THƯ${bakhKhoaNotice}) ===`);
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
+    lines.push(`Khẩu quyết trận pháp: Lạc Thư Cửu Cung Phi Tinh lấy Lá 1 tọa ★ Trung Cung (Cung 5 · Ngũ Hoàng Thổ) làm trục tâm bản thể, 8 lá còn lại bay thuận chiều Phi Tinh Lạc Thư (5 ➔ 6 Càn Tây Bắc ➔ 7 Đoài Chính Tây ➔ 8 Cấn Đông Bắc ➔ 9 Ly Chính Nam ➔ 1 Khảm Chính Bắc ➔ 2 Khôn Tây Nam ➔ 3 Chấn Chính Đông ➔ 4 Tốn Đông Nam).\n`);
     cardsList.forEach((c, idx) => {
       const pos = NINE_PALACES_POSITIONS[idx] || {
         name: `Lá ${idx + 1}`,
         subtitle: "",
         description: "",
       };
+      const posHeader = `Vị trí ${pos.name} [${pos.subtitle}]: ${pos.description}`;
       const extraBadge = idx === 0 ? "[★ TRUNG CUNG TRỌNG TÂM · BẢN THỂ]" : undefined;
       lines.push(`----------------------------------------`);
       if (!includeFullBakhKhoa) {
-        lines.push(`▶ Vị trí ${pos.name} [${pos.subtitle}]: ${pos.description}${extraBadge ? ` ${extraBadge}` : ""}`);
-        lines.push(`• Quẻ tượng: ${c.symbol}`);
-        lines.push(`• Tên: ${c.name}`);
-        lines.push(`• Ý nghĩa: ${c.sub}`);
-        lines.push(`• Lời giải: ${c.desc}`);
+        lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        const cardLines = formatCardFullInfoFromHexagram(
-          c,
-          `Vị trí ${pos.name} [${pos.subtitle}]: ${pos.description}`,
-          extraBadge,
-          articles[idx]
-        );
-        lines.push(...cardLines);
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
       }
       lines.push("");
     });
-    lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI]:`);
-    if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
     const hasYaoInCuuCung = cardsList.some((c) => c.type === "yao" && Boolean(c.yaoNumber));
-    lines.push(`Xin hãy phân tích trải bài Trận Pháp Cửu Cung (9 Lá Phi Tinh Lạc Thư) theo ma trận không gian Hậu Thiên Bát Quái và tương sinh tương khắc Ngũ Hành giữa 9 cung (sử dụng đầy đủ dữ liệu Thoán Từ, Đại Tượng${hasYaoInCuuCung ? ", Hào Từ" : ""}, Ngũ Hành, Thời vận${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}):`);
-    lines.push(`1. Phân tích ★ Trung Cung (Lá 1 - Cung 5 Ngũ Hoàng Thổ): Trục tâm bản thể, cốt lõi tình thế và nội lực chủ đạo của đương số.`);
-    lines.push(`2. Soi chiếu trục Tứ Chính: Chính Nam Ly Hỏa (Lá 5 - Danh tiếng & Trí tuệ), Chính Bắc Khảm Thủy (Lá 6 - Chiều sâu & Tiềm năng), Chính Đông Chấn Mộc (Lá 8 - Sức bật & Đột phá), Chính Tây Đoài Kim (Lá 3 - Giao đạo & Khẩu tài).`);
-    lines.push(`3. Soi chiếu trục Tứ Duy: Tây Bắc Càn Kim (Lá 2 - Quý nhân & Quyền uy), Đông Bắc Cấn Thổ (Lá 4 - Điểm dừng & Điền trạch), Tây Nam Khôn Thổ (Lá 7 - Hậu phương & Nhu thuận), Đông Nam Tốn Mộc (Lá 9 - Văn xương & Hòa hợp).`);
-    lines.push(`4. Đúc kết phương vị cát lợi cần kích hoạt, phương vị cần hóa giải và chiến lược hành động sáng rõ nhất cho câu hỏi của đương số.`);
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: "Trận Pháp Cửu Cung (9 Lá Phi Tinh Lạc Thư & Bát Quái Hậu Thiên)",
+        hasYao: hasYaoInCuuCung,
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: [
+          `- Lấy ★ Trung Cung (Lá 1 · Cung 5 Ngũ Hoàng Thổ) làm trục tâm bản thể để định vị nội lực chủ đạo của người hỏi.`,
+          `- Đối chiếu tương sinh tương khắc Ngũ Hành trên trục Tứ Chính (Nam Ly Lửa Lá 5, Bắc Khảm Nước Lá 6, Đông Chấn Mộc Lá 8, Tây Đoài Kim Lá 3) và trục Tứ Duy (Tây Bắc Càn Quý nhân Lá 2, Đông Bắc Cấn Điểm dừng Lá 4, Tây Nam Khôn Hậu phương Lá 7, Đông Nam Tốn Hòa hợp Lá 9) để chỉ ra cung vị đòn bẩy cần kích hoạt và cung vị xung khắc cần khóa rủi ro.`,
+        ],
+      })
+    );
     return lines.join("\n");
   }
 
   if (currentMode === "thap_tinh") {
     const lines: string[] = [];
-    lines.push(`=== THÔNG TIN TRẢI BÀI TRẬN PHÁP THẬP TINH (10 LÁ CELTIC CROSS CHU DỊCH${bakhKhoaNotice}) ===`);
-    if (cleanedQuestion) {
-      lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-      lines.push(`"${cleanedQuestion}"\n`);
-    }
-    if (cleanedPrediction) {
-      lines.push(`【DỰ ĐOÁN CỦA QUẺ / ĐIỀM BÁO DỊCH LÝ】:`);
-      lines.push(`"${cleanedPrediction}"\n`);
-    }
-    if (cleanedAnswer) {
-      lines.push(`【ĐÁP ÁN / CHIÊM NGHIỆM TỰ ĐIỀN】:`);
-      lines.push(`"${cleanedAnswer}"\n`);
-    }
-    lines.push(`Khẩu quyết: Tâm điểm thập tự kết hợp chuỗi thời vận 10 vị thế nhân duyên.`);
+    lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · TRẬN PHÁP THẬP TINH (10 LÁ CELTIC CROSS CHU DỊCH${bakhKhoaNotice}) ===`);
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
+    lines.push(`Khẩu quyết trận pháp: Tâm điểm thập tự kết hợp chuỗi thời vận 10 vị thế nhân duyên.`);
     lines.push(`* QUY CHUẨN ĐẶC BIỆT LÁ THỨ 2: Chiều Xuôi là HỖ TRỢ (Trợ lực tương sinh), Chiều Ngược là TRỞ NGẠI (Thử thách, rào cản chắn ngang).`);
     lines.push(`* Trạng thái Lá 2 hiện thời: [${isCard2ReversedState ? "CHIỀU NGƯỢC: TRỞ NGẠI / RÀO CẢN" : "CHIỀU XUÔI: HỖ TRỢ / TRỢ LỰC TƯƠNG SINH"}]\n`);
     cardsList.forEach((c, idx) => {
       const pos = THAP_TINH_POSITIONS[idx] || { label: `Lá ${idx + 1}`, sub: "", desc: "" };
-      const extraState = idx === 1 ? (isCard2ReversedState ? " [ĐANG Ở THẾ NGƯỢC: TRỞ NGẠI / RÀO CẢN]" : " [ĐANG Ở THẾ XUÔI: HỖ TRỢ / TRỢ LỰC]") : "";
+      const posHeader = `Vị trí ${pos.label} [${pos.sub}]: ${pos.desc}`;
+      const extraBadge = idx === 1 ? (isCard2ReversedState ? "[ĐANG Ở THẾ NGƯỢC: TRỞ NGẠI / RÀO CẢN]" : "[ĐANG Ở THẾ XUÔI: HỖ TRỢ / TRỢ LỰC]") : undefined;
       lines.push(`----------------------------------------`);
       if (!includeFullBakhKhoa) {
-        lines.push(`▶ Vị trí ${pos.label} [${pos.sub}]: ${pos.desc}${extraState}`);
-        lines.push(`• Quẻ tượng: ${c.symbol}`);
-        lines.push(`• Tên: ${c.name}`);
-        lines.push(`• Ý nghĩa: ${c.sub}`);
-        lines.push(`• Lời giải: ${c.desc}`);
+        lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        const extraBadge = idx === 1 ? (isCard2ReversedState ? "[ĐANG Ở THẾ NGƯỢC: TRỞ NGẠI / RÀO CẢN]" : "[ĐANG Ở THẾ XUÔI: HỖ TRỢ / TRỢ LỰC]") : undefined;
-        const cardLines = formatCardFullInfoFromHexagram(c, `Vị trí ${pos.label} [${pos.sub}]: ${pos.desc}`, extraBadge, articles[idx]);
-        lines.push(...cardLines);
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
       }
       lines.push("");
     });
-    lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI]:`);
-    if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
     const hasYaoInThapTinh = cardsList.some((c) => c.type === "yao" && Boolean(c.yaoNumber));
-    lines.push(`Xin hãy phân tích trải bài Trận Pháp Thập Tinh một cách sâu sắc và toàn diện (sử dụng đầy đủ dữ liệu Thoán Từ, Đại Tượng${hasYaoInThapTinh ? ", Hào Từ" : ""}, Ngũ Hành, Thời vận${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}):`);
-    lines.push(`1. Phân tích cốt lõi tâm điểm: Tình huống hiện tại (Lá 1) và lực tác động trực diện của Lá 2 (${isCard2ReversedState ? "TRỞ NGẠI: thử thách, chướng ngại vật cần vượt qua" : "HỖ TRỢ: trợ lực thuận lợi, yếu tố tương sinh thúc đẩy"}).`);
-    lines.push(`2. Mối liên hệ đa chiều: Yếu tố bên ngoài (Lá 3), Góc khuất chưa biết (Lá 4), Nguồn gốc trước đây (Lá 5), Tương lai tiếp theo (Lá 6).`);
-    lines.push(`3. Đại cục vận trình: Vận hạn năm nay (Lá 7), Góc nhìn xã hội / người ngoài (Lá 8) và Kết quả cuối cùng (Lá 9).`);
-    lines.push(`4. Đúc kết minh triết từ Lá Bài Khuyên Bảo (Lá 10) để đưa ra chiến lược hành động tối ưu nhất.`);
-    if (cleanedQuestion) {
-      lines.push(`5. Đưa ra câu trả lời dứt khoát và kết luận sáng suốt nhất cho câu hỏi/tâm niệm của đương số.`);
-    }
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: "Trận Pháp Thập Tinh (10 Lá Celtic Cross Dịch Lý)",
+        hasYao: hasYaoInThapTinh,
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: [
+          `- Mổ xẻ trục giao cắt trung tâm giữa Tình huống hiện tại (Lá 1) và lực tác động trực diện của Lá 2 (${isCard2ReversedState ? "THẾ NGƯỢC: rào cản chắn ngang cần tháo gỡ" : "THẾ XUÔI: trợ lực tương sinh cần tận dụng ngay"}).`,
+          `- Kết nối mạch nhân quả từ Gốc rễ trước đây (Lá 5), Yếu tố ngoại cảnh (Lá 3), Góc khuất chưa biết (Lá 4) sang Diễn biến ngắn hạn (Lá 6), Vận hạn chu kỳ (Lá 7), Nhãn quan người ngoài (Lá 8), Kết quả dự kiến (Lá 9) và Lá Bài Khuyên Bảo tối hậu (Lá 10).`,
+        ],
+      })
+    );
     return lines.join("\n");
   }
 
@@ -1647,28 +2196,18 @@ async function formatSpreadForAI(
     const rev2A = Boolean(extraOpts?.isCard2AReversed);
     const rev2B = Boolean(extraOpts?.isCard2BReversed);
     const lines: string[] = [];
-    lines.push(`=== THÔNG TIN TRẢI BÀI TRẬN PHÁP THẬP TINH MỞ RỘNG (11 LÁ · TÁC NHÂN KÉP 2A & 2B${bakhKhoaNotice}) ===`);
-    if (cleanedQuestion) {
-      lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-      lines.push(`"${cleanedQuestion}"\n`);
-    }
-    if (cleanedPrediction) {
-      lines.push(`【DỰ ĐOÁN CỦA QUẺ / ĐIỀM BÁO DỊCH LÝ】:`);
-      lines.push(`"${cleanedPrediction}"\n`);
-    }
-    if (cleanedAnswer) {
-      lines.push(`【ĐÁP ÁN / CHIÊM NGHIỆM TỰ ĐIỀN】:`);
-      lines.push(`"${cleanedAnswer}"\n`);
-    }
-    lines.push(`Khẩu quyết: Tâm điểm thập tự mở rộng 11 lá, tách lực tác động ngang thành 2 nhánh 2A & 2B độc lập (mỗi vị trí rút từ 1 bộ bài riêng).`);
-    lines.push(`* Trạng thái Lá 2A hiện thời: [${rev2A ? "CHIỀU NGƯỢC: TRỞ NGẠI / RÀO CẢN (NHÁNH A)" : "CHIỀU XUÔI: HỖ TRỢ / TRỢ LỰC (NHÁNH A)"}]`);
-    lines.push(`* Trạng thái Lá 2B hiện thời: [${rev2B ? "CHIỀU NGƯỢC: TRỞ NGẠI / RÀO CẢN (NHÁNH B)" : "CHIỀU XUÔI: HỖ TRỢ / TRỢ LỰC (NHÁNH B)"}]\n`);
+    lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · TRẬN PHÁP THẬP TINH MỞ RỘNG (11 LÁ · TÁC NHÂN KÉP 2A & 2B${bakhKhoaNotice}) ===`);
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
+    lines.push(`Khẩu quyết trận pháp: Tâm điểm thập tự mở rộng 11 lá, tách lực tác động ngang thành 2 nhánh 2A & 2B độc lập.`);
+    lines.push(`* Trạng thái Lá 2A hiện thời: [${rev2A ? "CHIỀU NGƯỢC: TRỞ NGẠI / BỔ TRỢ SUY YẾU (NHÁNH A)" : "CHIỀU XUÔI: HỖ TRỢ / TRỢ LỰC TÍCH CỰC (NHÁNH A)"}]`);
+    lines.push(`* Trạng thái Lá 2B hiện thời: [${rev2B ? "CHIỀU NGƯỢC: ÁP LỰC GIẢM NHẸ / RÀO CẢN LÙI (NHÁNH B)" : "CHIỀU XUÔI: THÁCH THỨC TRỰC DIỆN (NHÁNH B)"}]\n`);
     cardsList.forEach((c, idx) => {
       const pos = TEN_STARS_EXPANDED_POSITIONS[idx] || {
         name: `Lá ${idx + 1}`,
         subtitle: "",
         description: "",
       };
+      const posHeader = `Vị trí ${pos.name} [${pos.subtitle}]: ${pos.description}`;
       const extraBadge =
         idx === 1
           ? rev2A
@@ -1681,33 +2220,25 @@ async function formatSpreadForAI(
           : undefined;
       lines.push(`----------------------------------------`);
       if (!includeFullBakhKhoa) {
-        lines.push(`▶ Vị trí ${pos.name} [${pos.subtitle}]: ${pos.description}${extraBadge ? ` ${extraBadge}` : ""}`);
-        lines.push(`• Quẻ tượng: ${c.symbol}`);
-        lines.push(`• Tên: ${c.name}`);
-        lines.push(`• Ý nghĩa: ${c.sub}`);
-        lines.push(`• Lời giải: ${c.desc}`);
+        lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        const cardLines = formatCardFullInfoFromHexagram(
-          c,
-          `Vị trí ${pos.name} [${pos.subtitle}]: ${pos.description}`,
-          extraBadge,
-          articles[idx]
-        );
-        lines.push(...cardLines);
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
       }
       lines.push("");
     });
-    lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI]:`);
-    if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
     const hasYaoInThapNhat = cardsList.some((c) => c.type === "yao" && Boolean(c.yaoNumber));
-    lines.push(`Xin hãy phân tích trải bài Trận Pháp Thập Tinh Mở Rộng 11 Lá thật thấu đáo (sử dụng đầy đủ dữ liệu Thoán Từ, Đại Tượng${hasYaoInThapNhat ? ", Hào Từ" : ""}, Ngũ Hành, Thời vận${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}):`);
-    lines.push(`1. Tâm điểm hiện tại (Lá 1) và thế song hành của hai nhánh 2A (${rev2A ? "Trở Ngại" : "Hỗ Trợ"}) & 2B (${rev2B ? "Trở Ngại" : "Hỗ Trợ"}).`);
-    lines.push(`2. Mối liên hệ ngoại cảnh (Lá 3), góc khuất chưa biết (Lá 4), quá khứ (Lá 5) và tương lai gần (Lá 6).`);
-    lines.push(`3. Đại cục vận hạn năm nay (Lá 7), góc nhìn người ngoài (Lá 8) và Kết quả cuối cùng (Lá 9).`);
-    lines.push(`4. Đúc kết sách lược từ Lá Bài Khuyên Bảo (Lá 10) và trả lời trực diện câu hỏi của đương số.`);
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: "Trận Pháp Thập Tinh Mở Rộng (11 Lá · Tác Nhân Kép 2A & 2B)",
+        hasYao: hasYaoInThapNhat,
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: [
+          `- Phân tích thế giằng co hoặc cộng hưởng tại tâm điểm hiện tại (Lá 1) dưới tác động kép của Nhánh 2A (${rev2A ? "Ngược: Trở ngại" : "Xuôi: Hỗ trợ"}) và Nhánh 2B (${rev2B ? "Ngược: Trở ngại" : "Xuôi: Hỗ trợ"}).`,
+          `- Xâu chuỗi hệ thống từ Ngoại cảnh (Lá 3), Góc khuất tiềm thức (Lá 4), Quá khứ (Lá 5) sang Tương lai gần (Lá 6), Chu kỳ năm (Lá 7), Góc nhìn xã hội (Lá 8), Kết quả chung cuộc (Lá 9) và Lá Bài Khuyên Bảo (Lá 10).`,
+        ],
+      })
+    );
     return lines.join("\n");
   }
 
@@ -1720,59 +2251,41 @@ async function formatSpreadForAI(
     const menhBranchObj =
       TWELVE_BRANCHES_DATA.find((b) => b.number === menhBranchNum) || TWELVE_BRANCHES_DATA[2];
     const lines: string[] = [];
-    lines.push(`=== THÔNG TIN TRẢI BÀI TRẬN PHÁP THẬP NHỊ CUNG (12 LÁ ĐỊA CHI & 12 CUNG TỬ VI${bakhKhoaNotice}) ===`);
-    if (cleanedQuestion) {
-      lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-      lines.push(`"${cleanedQuestion}"\n`);
-    }
-    if (cleanedPrediction) {
-      lines.push(`【DỰ ĐOÁN CỦA QUẺ / ĐIỀM BÁO DỊCH LÝ】:`);
-      lines.push(`"${cleanedPrediction}"\n`);
-    }
-    if (cleanedAnswer) {
-      lines.push(`【ĐÁP ÁN / CHIÊM NGHIỆM TỰ ĐIỀN】:`);
-      lines.push(`"${cleanedAnswer}"\n`);
-    }
-    lines.push(`Khẩu quyết: Vòng thiên bàn 12 Địa Chi (Tý ➔ Hợi) kết hợp 12 Cung Tử Vi, mỗi cung là 1 bộ bài độc lập.`);
-    lines.push(`* ★ VỊ TRÍ CUNG MỆNH (ĐƯỢC GIEO TỰ ĐỘNG NGẪU NHIÊN): An tại 【Địa Chi ${menhBranchObj.name}】 (${menhBranchObj.lunarMonth} • Phương ${menhBranchObj.direction} • Hành ${menhBranchObj.element}).`);
+    lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · TRẬN PHÁP THẬP NHỊ CUNG (12 LÁ ĐỊA CHI & 12 CUNG TỬ VI${bakhKhoaNotice}) ===`);
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
+    lines.push(`Khẩu quyết trận pháp: Vòng thiên bàn 12 Địa Chi (Tý ➔ Hợi) kết hợp 12 Cung Tử Vi, mỗi cung là 1 bộ bài độc lập.`);
+    lines.push(`* ★ VỊ TRÍ CUNG MỆNH: An tại 【Địa Chi ${menhBranchObj.name}】 (${menhBranchObj.lunarMonth} • Phương ${menhBranchObj.direction} • Hành ${menhBranchObj.element}).`);
     lines.push(`* Quy tắc an 12 Cung thuận chiều Địa Chi khởi từ Cung Mệnh tại Chi ${menhBranchObj.name}: Mệnh ➔ Phụ Mẫu ➔ Phúc Đức ➔ Điền Trạch ➔ Quan Lộc ➔ Nô Bộc ➔ Thiên Di ➔ Tật Ách ➔ Tài Bạch ➔ Tử Tức ➔ Phu Thê ➔ Huynh Đệ.\n`);
 
     cardsList.forEach((c, idx) => {
       const branch = TWELVE_BRANCHES_DATA[idx] || TWELVE_BRANCHES_DATA[0];
       const house = getHouseForBranch(branch.number, menhBranchObj.number, false);
       const isMenh = branch.number === menhBranchObj.number;
-      const posTitle = `${isMenh ? "★ " : ""}${house.name} — Địa Chi ${branch.name} (${branch.lunarMonth} • ${branch.direction})`;
+      const posTitle = `${isMenh ? "★ " : ""}${house.name} · Địa Chi ${branch.name} (${branch.lunarMonth} • ${branch.direction})`;
+      const posHeader = `Cung thứ ${idx + 1}/12 [${posTitle}]: ${house.description}`;
       const extraBadge = isMenh ? "[★ BẢN MỆNH TRUNG TÂM]" : undefined;
       lines.push(`----------------------------------------`);
       if (!includeFullBakhKhoa) {
-        lines.push(`▶ Cung thứ ${idx + 1}/12 [${posTitle}]: ${house.description}`);
-        lines.push(`• Quẻ tượng: ${c.symbol}`);
-        lines.push(`• Tên: ${c.name}`);
-        lines.push(`• Ý nghĩa: ${c.sub}`);
-        lines.push(`• Lời giải: ${c.desc}`);
+        lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        const cardLines = formatCardFullInfoFromHexagram(
-          c,
-          `Cung thứ ${idx + 1}/12 [${posTitle}]: ${house.description}`,
-          extraBadge,
-          articles[idx]
-        );
-        lines.push(...cardLines);
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
       }
       lines.push("");
     });
 
-    lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI]:`);
-    if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
     const hasYaoInThapNhi = cardsList.some((c) => c.type === "yao" && Boolean(c.yaoNumber));
-    lines.push(`Xin hãy luận giải toàn diện Trận Pháp Thập Nhị Cung 12 Lá (sử dụng đầy đủ dữ liệu Thoán Từ, Đại Tượng${hasYaoInThapNhi ? ", Hào Từ" : ""}, Ngũ Hành 12 Địa Chi & 12 Cung Tử Vi${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}):`);
-    lines.push(`1. Phân tích ★ Cung Mệnh an tại Địa Chi ${menhBranchObj.name} và tam hợp Mệnh – Tài Bạch – Quan Lộc cùng cung xung chiếu Thiên Di.`);
-    lines.push(`2. Soi chiếu các cung trọng điểm liên quan trực tiếp tới câu hỏi (Phu Thê, Phúc Đức, Điền Trạch, Phụ Mẫu, Tử Tức, Nô Bộc, Tật Ách, Huynh Đệ).`);
-    lines.push(`3. Nhận diện thời điểm ứng kỳ theo các tháng Âm lịch tương ứng trên vòng 12 Địa Chi.`);
-    lines.push(`4. Đúc kết chiến lược hành động cát tường và lời đáp rõ ràng nhất cho đương số.`);
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: "Trận Pháp Thập Nhị Cung (12 Lá Địa Chi & 12 Cung Tử Vi)",
+        hasYao: hasYaoInThapNhi,
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: [
+          `- Trọng tâm tam hợp & xung chiếu: Bắt đầu từ ★ Cung Mệnh tại Địa Chi ${menhBranchObj.name}, đối chiếu tam hợp Mệnh - Tài Bạch - Quan Lộc và cung xung chiếu Thiên Di, sau đó khoanh đúng các cung liên quan trực tiếp nhất tới câu hỏi (không dàn trải rời rạc cả 12 cung ngang nhau).`,
+          `- Định vị thời điểm ứng kỳ và mốc kiểm chứng dựa trên tháng Âm lịch của các Địa Chi trọng điểm trên bàn quẻ.`,
+        ],
+      })
+    );
     return lines.join("\n");
   }
 
@@ -1787,19 +2300,8 @@ async function formatSpreadForAI(
     const transHex = HEXAGRAMS.find((h) => h.number === trans?.hexNumber) || HEXAGRAMS[1];
 
     const lines: string[] = [];
-    lines.push(`=== BẢNG LUẬN GIẢI THÁP LA KINH DỊCH (${totalThapLaCards} LÁ · 周易塔羅${bakhKhoaNotice}) ===`);
-    if (cleanedQuestion) {
-      lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-      lines.push(`"${cleanedQuestion}"\n`);
-    }
-    if (cleanedPrediction) {
-      lines.push(`【DỰ ĐOÁN CỦA QUẺ / ĐIỀM BÁO DỊCH LÝ】:`);
-      lines.push(`"${cleanedPrediction}"\n`);
-    }
-    if (cleanedAnswer) {
-      lines.push(`【ĐÁP ÁN / CHIÊM NGHIỆM TỰ ĐIỀN】:`);
-      lines.push(`"${cleanedAnswer}"\n`);
-    }
+    lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · THÁP LA KINH DỊCH (${totalThapLaCards} LÁ · 周易塔羅${bakhKhoaNotice}) ===`);
+    lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
     if (yaos.length > 0) {
       lines.push(`Cấu trúc (${totalThapLaCards} lá bài): Quẻ Chủ & Quẻ Biến song song Trên - Dưới • ${yaos.length} lá Hào Động (Bộ 384 Lá) kế bên Quẻ Chủ`);
       lines.push(`Thứ tự đọc & đồng bộ từng lá bài (từ Lá 1 đến Lá ${totalThapLaCards}): Lá 1: Bản Quái (Quẻ Chủ) ➔ Lá 2..Lá ${1 + yaos.length}: Lần lượt ${yaos.length} lá Hào Động (từ Hào Sơ lên Hào Lục) ➔ Lá ${totalThapLaCards}: Biến Quái (Quẻ Biến)\n`);
@@ -1809,15 +2311,10 @@ async function formatSpreadForAI(
     }
 
     if (!includeFullBakhKhoa) {
-      // ── THÔNG TIN CƠ BẢN (KHI NHẤN NHẸ / BỐC QUẺ BÌNH THƯỜNG) ──
       if (pri) {
         lines.push(`----------------------------------------`);
         lines.push(`【Lá 1 / ${totalThapLaCards} · BẢN QUÁI (QUẺ CHỦ) — LÁ TRÊN SONG SONG】`);
-        lines.push(`▶ Vị trí Lá 1 [Quẻ Chủ (Bản Quái)]: Định vị hiện trạng và bức tranh nền tảng tổng quan`);
-        lines.push(`• Quẻ tượng: ${pri.symbol}`);
-        lines.push(`• Tên: ${pri.name}`);
-        lines.push(`• Ý nghĩa: ${pri.sub}`);
-        lines.push(`• Lời giải: ${pri.desc}`);
+        lines.push(...formatBasicCardInfoVi(pri, `Vị trí Lá 1 [Quẻ Chủ (Bản Quái)]: Định vị hiện trạng và bức tranh nền tảng tổng quan`));
         lines.push("");
       }
 
@@ -1826,27 +2323,18 @@ async function formatSpreadForAI(
         lines.push(`【CÁC LÁ HÀO ĐỘNG (LÁ 2 ĐẾN LÁ ${1 + yaos.length}) — BỘ 384 LÁ BÀI HÀO TỪ KẾ BÊN QUẺ CHỦ】`);
         yaos.forEach((y, idx) => {
           const cardNum = idx + 2;
-          lines.push(`▶ Vị trí Lá ${cardNum} [Hào Động thứ ${idx + 1}]: ${y.name}`);
-          lines.push(`• Quẻ tượng: ${y.symbol}`);
-          lines.push(`• Tên: ${y.name}`);
-          lines.push(`• Ý nghĩa: ${y.sub}`);
-          lines.push(`• Lời giải: ${y.desc}`);
+          lines.push(...formatBasicCardInfoVi(y, `Vị trí Lá ${cardNum} [Hào Động thứ ${idx + 1}]: ${y.name}`));
+          lines.push("");
         });
-        lines.push("");
       }
 
       if (trans) {
         lines.push(`----------------------------------------`);
         lines.push(`【Lá ${totalThapLaCards} / ${totalThapLaCards} · BIẾN QUÁI (QUẺ BIẾN) — LÁ DƯỚI SONG SONG】`);
-        lines.push(`▶ Vị trí Lá ${totalThapLaCards} [Quẻ Biến (Biến Quái)]: Định hướng xu thế phát triển và kết quả chuyển dịch`);
-        lines.push(`• Quẻ tượng: ${trans.symbol}`);
-        lines.push(`• Tên: ${trans.name}`);
-        lines.push(`• Ý nghĩa: ${trans.sub}`);
-        lines.push(`• Lời giải: ${trans.desc}`);
+        lines.push(...formatBasicCardInfoVi(trans, `Vị trí Lá ${totalThapLaCards} [Quẻ Biến (Biến Quái)]: Định hướng xu thế phát triển và kết quả chuyển dịch`));
         lines.push("");
       }
     } else {
-      // ── TOÀN BỘ BÁCH KHOA CHUYÊN SÂU (KHI ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN) ──
       if (pri) {
         lines.push(`----------------------------------------`);
         lines.push(`【Lá 1 / ${totalThapLaCards} · BẢN QUÁI (QUẺ CHỦ) — LÁ TRÊN SONG SONG】`);
@@ -1859,6 +2347,7 @@ async function formatSpreadForAI(
         lines.push(`• Cấu trúc 6 hào (từ hào 1 lên hào 6): ${priHex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
         lines.push(`• Thoán Từ (Quái Từ): "${priHex.judgment}"`);
         lines.push(`• Đại Tượng Truyện: "${priHex.image}"`);
+        lines.push(...buildHexStructuralTrapLines(priHex));
         if (priHex.overview) lines.push(`• Bối cảnh thực tại & Thời vận: ${priHex.overview}`);
         if (priHex.career) lines.push(`• Vận trình sự nghiệp: ${priHex.career}`);
         if (priHex.wealth) lines.push(`• Vận trình tài lộc: ${priHex.wealth}`);
@@ -1949,26 +2438,24 @@ async function formatSpreadForAI(
       }
     }
 
-    lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI (THEO PHƯƠNG PHÁP THÁP LA KINH DỊCH · ĐỦ ${totalThapLaCards} LÁ BÀI)]:`);
-    if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ dứt khoát câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
-    if (yaos.length > 0) {
-      lines.push(`Xin hãy phân tích trải bài Tháp La Kinh Dịch (${totalThapLaCards} lá bài) theo đúng thứ tự từng lá bài từ Lá 1 đến Lá ${totalThapLaCards}:`);
-      lines.push(`1. Lá 1 - BẢN QUÁI (Quẻ Chủ · Định vị bối cảnh): Dựa vào Thoán Từ (Quái Từ), Đại Tượng Truyện và Luận giải chuyên sâu, nhận diện bản chất loại hoàn cảnh thực tại đương số đang đối mặt.`);
-      lines.push(`2. Lá 2 đến Lá ${1 + yaos.length} - TỪNG LÁ HÀO ĐỘNG (Lời khuyên then chốt): Phân tích TÁCH BIỆT TỪNG LÁ HÀO ĐỘNG theo đúng thứ tự từ Hào Sơ lên Hào Lục (Lá 2, ${yaos.length > 1 ? `Lá 3, ..., Lá ${1 + yaos.length}` : "Hào Động 1"}). Tuyệt đối không gộp chung các hào động!`);
-      lines.push(`3. Lá ${totalThapLaCards} - BIẾN QUÁI (Quẻ Biến · Định hướng tương lai): Dựa vào Quái Từ của Quẻ Biến, dự báo xu thế phát triển tiếp theo sau khi sự chuyển hóa hoàn tất.`);
-      if (cleanedQuestion) {
-        lines.push(`4. Đúc kết lời đáp trực tiếp cho việc đương số đang tâm niệm hỏi.`);
-      }
-    } else {
-      lines.push(`Xin hãy phân tích trải bài Tháp La Kinh Dịch (2 lá bài · Quẻ Tĩnh - Quẻ Chủ và Quẻ Biến cùng 1 quẻ, không có hào động):`);
-      lines.push(`1. Lá 1 (Bản Quái) & Lá 2 (Biến Quái đồng nhất): Dựa vào Thoán Từ (Quái Từ) và Đại Tượng Truyện, phân tích sâu sắc bản chất cục diện hiện tại và phương châm dĩ bất biến ứng vạn biến.`);
-      if (cleanedQuestion) {
-        lines.push(`2. Đúc kết lời đáp trực tiếp cho việc đương số đang tâm niệm hỏi.`);
-      }
-    }
+    const thapLaSpecificBullets =
+      yaos.length > 0
+        ? [
+            `- Luận giải chuẩn trình tự ${totalThapLaCards} lá Tháp La Kinh Dịch: Lá 1 Bản Quái (định vị thực trạng & Quẻ Hỗ ẩn bên trong) -> Phân tích TÁCH BIỆT TỪNG LÁ HÀO ĐỘNG theo đúng thứ tự từ Hào Sơ lên Hào Lục (từ Lá 2 đến Lá ${1 + yaos.length}, tuyệt đối không gộp chung các hào động) -> Lá ${totalThapLaCards} Biến Quái (hệ quả chuyển dịch sau cùng).`,
+          ]
+        : [
+            `- Luận giải chuẩn Quẻ Tĩnh Tháp La Kinh Dịch (2 lá bài đồng nhất, không có hào động): Phân tích sâu cấu trúc Bản Quái, Quẻ Hỗ ẩn bên trong và nguyên tắc giữ vững trục cốt lõi trước biến động.`,
+          ];
+
+    lines.push(
+      ...buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: `Tháp La Kinh Dịch (${totalThapLaCards} Lá · Bản Quái • Hào Động • Biến Quái)`,
+        hasYao: yaos.length > 0,
+        includeFullBakhKhoa,
+        spreadAnalysisBullets: thapLaSpecificBullets,
+      })
+    );
 
     return lines.join("\n");
   }
@@ -1977,8 +2464,9 @@ async function formatSpreadForAI(
     switch (m) {
       case "1_single": return "1 Lá (Đơn Quẻ Chí Tôn)";
       case "1_to_2": return "2 Lá (Âm Dương Đối Đãi)";
-      case "1_to_3": return "3 Lá (Tam Tài: Quá Khứ - Hiện Tại - Tương Lai)";
+      case "1_to_3": return "3 Lá (Tam Tài: Thiên Thời - Địa Lợi - Nhân Hòa / Quá Khứ - Hiện Tại - Tương Lai)";
       case "khong_minh": return "Quẻ Khổng Minh (3 Lá · Gia Cát Thần Toán)";
+      case "ngu_che": return "Ngự Chế Đoán Dịch Tinh Túy (3 Lá Tam Tài · Xí Ngầu 12 Mặt Cố Cung)";
       case "3_to_5": return "5 Lá (Ngũ Hành Tương Sinh Tương Khắc)";
       case "that_tinh": return "Trận Pháp Thất Tinh (7 Lá Chu Dịch Bắc Đẩu)";
       case "cuu_cung": return "Trận Pháp Cửu Cung (9 Lá · Phi Tinh Lạc Thư)";
@@ -1991,47 +2479,40 @@ async function formatSpreadForAI(
   };
 
   const getPositionLabel = (idx: number, total: number) => {
-    if (total === 1) return "Lá Bài Trung Tâm";
+    if (total === 1) return "Lá Bài Trung Tâm (Đơn Quẻ Chí Tôn · Tâm Điểm Vấn Đề)";
     if (total === 2) {
-      return idx === 0 ? "Lá 1 (Bên Trái)" : "Lá 2 (Bên Phải)";
+      return idx === 0 ? "Lá 1 (Bên Trái · Thể / Nội Tại & Thực Lực)" : "Lá 2 (Bên Phải · Dụng / Ngoại Cảnh & Ứng Biến)";
     }
     if (total === 3) {
-      if (idx === 0) return "Lá 1 (Bên Trái - Khởi Nguyên / Quá Khứ)";
-      if (idx === 1) return "Lá 2 (Ở Giữa - Trọng Tâm / Hiện Tại)";
-      return "Lá 3 (Bên Phải - Kết Quả / Tương Lai)";
+      if (idx === 0) return "Lá 1 (Bên Trái · Thiên Thời / Khởi Nguyên)";
+      if (idx === 1) return "Lá 2 (Ở Giữa · Địa Lợi / Trọng Tâm Hiện Tại)";
+      return "Lá 3 (Bên Phải · Nhân Hòa / Kết Quả Chuyển Dịch)";
     }
     if (total === 5) {
       const labels = [
-        "Lá 1 (Cực Trái - Căn Nguyên Vấn Đề)",
-        "Lá 2 (Cận Trái - Bối Cảnh / Môi Trường)",
-        "Lá 3 (Chính Giữa - Quẻ Chủ / Bản Mệnh)",
-        "Lá 4 (Cận Phải - Biến Chuyển / Thử Thách)",
-        "Lá 5 (Cực Phải - Kết Quả / Lối Thoát)",
+        "Lá 1 (Cực Trái · Kim / Căn Nguyên & Ranh Giới)",
+        "Lá 2 (Cận Trái · Mộc / Bối Cảnh & Sinh Khí)",
+        "Lá 3 (Chính Giữa · Thủy / Quẻ Chủ & Trí Tuệ Ứng Biến)",
+        "Lá 4 (Cận Phải · Hỏa / Biến Chuyển & Thử Thách)",
+        "Lá 5 (Cực Phải · Thổ / Kết Quả & Điểm Đậu Vững Chắc)",
       ];
       return labels[idx] || `Lá ${idx + 1} (Từ trái sang phải)`;
     }
     return `Lá ${idx + 1} (Từ trái sang phải)`;
   };
 
+  const spreadTitleLabel = getSpreadName(currentMode);
   const lines: string[] = [];
-  lines.push(`=== THÔNG TIN TRẢI BÀI KINH DỊCH (THỨ TỰ TỪ TRÁI SANG PHẢI${bakhKhoaNotice}) ===`);
-  lines.push(`Trải bài: ${getSpreadName(currentMode)} | Số lượng: ${cardsList.length} lá`);
-  if (cleanedQuestion) {
-    lines.push(`【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:`);
-    lines.push(`"${cleanedQuestion}"\n`);
-  } else {
-    lines.push("");
-  }
+  lines.push(`=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · ${spreadTitleLabel.toUpperCase()}${bakhKhoaNotice} ===`);
+  lines.push(`Trải bài: ${spreadTitleLabel} | Số lượng: ${cardsList.length} lá (Thứ tự từ trái sang phải)\n`);
+  lines.push(...buildContextSurveyHeaderVi(cleanedQuestion, cleanedPrediction, cleanedAnswer));
 
   cardsList.forEach((c, idx) => {
     const pos = getPositionLabel(idx, cardsList.length);
     lines.push(`----------------------------------------`);
     lines.push(`【${pos}】`);
     if (!includeFullBakhKhoa) {
-      lines.push(`• Quẻ tượng: ${c.symbol}`);
-      lines.push(`• Tên: ${c.name}`);
-      lines.push(`• Ý nghĩa: ${c.sub}`);
-      lines.push(`• Lời giải: ${c.desc}`);
+      lines.push(...formatBasicCardInfoVi(c));
     } else {
       const cardLines = formatCardFullInfoFromHexagram(c, undefined, undefined, articles[idx]);
       lines.push(...cardLines);
@@ -2039,20 +2520,26 @@ async function formatSpreadForAI(
     lines.push("");
   });
 
-  lines.push(`========================================`);
-  lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI]:`);
-  if (cleanedQuestion) {
-    lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-  }
   const hasYaoInSpread = cardsList.some((c) => c.type === "yao" && Boolean(c.yaoNumber));
-  lines.push(`Xin hãy phân tích trải bài Kinh Dịch trên theo đúng thứ tự từ trái sang phải (dựa trên đầy đủ dữ liệu quẻ tượng, Thoán Từ, Đại Tượng${hasYaoInSpread ? ", Hào Từ" : ""}, Ngũ hành${includeFullBakhKhoa ? ", Cửu Nhị Luận Giải và Chiêm đoán 4 phương diện" : ""}):`);
-  lines.push(`1. Luận giải ý nghĩa chi tiết từng lá bài theo vị trí tương ứng.`);
-  lines.push(`2. Phân tích mối liên kết và dòng chảy chuyển dịch năng lượng từ lá bài bên trái sang lá bài bên phải.`);
-  lines.push(`3. Đánh giá hoàn cảnh hiện tại, nguy cơ tiềm ẩn và cơ hội phát triển.`);
-  lines.push(`4. Đưa ra lời khuyên hành động thực tế, thấu đáo và sáng suốt nhất theo triết lý Kinh Dịch.`);
-  if (cleanedQuestion) {
-    lines.push(`5. Đưa ra lời khuyên và câu trả lời cụ thể, sáng rõ cho câu hỏi tâm niệm trên.`);
-  }
+  const defaultBullets =
+    cardsList.length === 1
+      ? [
+          `- Giải mã 4 lớp nghĩa cốt lõi của lá bài trung tâm (Thoán Từ, Đại Tượng${hasYaoInSpread ? ", Hào Từ & Vị thế hào" : ""}, Thượng Hạ quái & Ngũ hành) đối chiếu trực diện vào bài toán thực tế.`,
+          `- Tách bạch rõ mạch tạo giá trị thực so với hai vùng gãy ẩn bên trong lá quẻ (Quẻ Hỗ chỉ điểm nghẽn bào mòn nền móng${hasYaoInSpread ? "; Quẻ Biến chỉ hệ quả lệch hướng khi hào chuyển cứng/mềm sai nhịp" : ""}).`,
+        ]
+      : [
+          `- Phân tích tuần tự từng lá bài theo đúng vị trí từ trái sang phải và mối quan hệ nhân quả, tương sinh tương khắc Ngũ hành chuyển dịch xuyên suốt ${cardsList.length} lá bài.`,
+        ];
+
+  lines.push(
+    ...buildRoyalGuestPromptSectionVi({
+      cleanedQuestion,
+      spreadLabel: spreadTitleLabel,
+      hasYao: hasYaoInSpread,
+      includeFullBakhKhoa,
+      spreadAnalysisBullets: defaultBullets,
+    })
+  );
 
   return lines.join("\n");
 }
@@ -2409,6 +2896,7 @@ interface PersistedDailySpreadState {
   isCard2AReversed: boolean;
   isCard2BReversed: boolean;
   menhBranchNumber: number;
+  nguCheDice?: number;
   isRitualCompleted: boolean;
 }
 
@@ -2467,14 +2955,15 @@ function loadOrCreateDailySpreadState(): PersistedDailySpreadState {
     } catch {}
   }
 
-  // Mỗi lần mở / tải lại web: tự động random hiển thị 1 trong 11 trận bài (khác với lần mở liền trước)
+  // Mỗi lần mở / tải lại web: tự động random hiển thị 1 trong 12 trận bài (khác với lần mở liền trước)
   const candidateModes = previousMode ? SPREAD_MODES.filter((m) => m !== previousMode) : SPREAD_MODES;
   const nextMode: SpreadMode =
     candidateModes.length > 0
       ? candidateModes[Math.floor(Math.random() * candidateModes.length)]
       : SPREAD_MODES[Math.floor(Math.random() * SPREAD_MODES.length)];
   const nextMenhBranch = rollRandomMenhBranch();
-  const nextCards = drawCardsForMode(nextMode, nextMenhBranch);
+  const nextNguCheDice = rollRandomNguCheDice();
+  const nextCards = drawCardsForMode(nextMode, nextMenhBranch, undefined, nextNguCheDice);
   const nextReversed = Math.random() < 0.5;
   const nextReversed2A = Math.random() < 0.5;
   const nextReversed2B = Math.random() < 0.5;
@@ -2487,6 +2976,7 @@ function loadOrCreateDailySpreadState(): PersistedDailySpreadState {
     isCard2AReversed: nextReversed2A,
     isCard2BReversed: nextReversed2B,
     menhBranchNumber: nextMenhBranch,
+    nguCheDice: nextNguCheDice,
     isRitualCompleted: false,
   };
   persistDailySpreadState(freshDailyState);
@@ -2606,14 +3096,68 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [isCard2BReversed, setIsCard2BReversed] = useState<boolean>(initialDailySpread.isCard2BReversed);
   /* Vị trí Địa Chi (1..12: Tý..Hợi) an ★ Cung Mệnh tự động ngẫu nhiên trong Trận Thập Nhị Cung (12 Lá) */
   const [menhBranchNumber, setMenhBranchNumber] = useState<number>(initialDailySpread.menhBranchNumber);
+  /* Mặt Xí Ngầu 12 Mặt Ngự Chế (1..12) tự động gieo khi vào chế độ Đoán Dịch Tinh Túy */
+  const [nguCheDice, setNguCheDice] = useState<number>(
+    initialDailySpread.nguCheDice && initialDailySpread.nguCheDice >= 1 && initialDailySpread.nguCheDice <= 12
+      ? initialDailySpread.nguCheDice
+      : initialDailySpread.cards[2]?.nguCheDice || 9
+  );
+  const [nguCheHexData, setNguCheHexData] = useState<NguCheHexagramData | null>(null);
+  const [nguCheLoading, setNguCheLoading] = useState<boolean>(false);
+  const [nguCheCastTimestamp, setNguCheCastTimestamp] = useState<number>(() => Date.now());
+  const [nguCheLightbox, setNguCheLightbox] = useState<{
+    src: string;
+    title: string;
+    subtitle: string;
+    moTa: string;
+    poem?: string;
+  } | null>(null);
+
+  /* Nghi thức Tam Kính 3 lần nhấn tuần tự:
+     0 = Chưa nhấn (Vòng tròn lớn xoay toàn bộ các bộ bài)
+     1 = Kính Thiên (Đã chọn 1 trong 6 Bộ Bài)
+     2 = Kính Địa (Đã chọn Trận Pháp & rút các lá bài từ Bộ Bài đó)
+     3 = Kính Nhân (Đã mở khóa "Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI") */
+  const [ritualStage, setRitualStage] = useState<0 | 1 | 2 | 3>(0);
+  const [selectedDeckId, setSelectedDeckId] = useState<RitualDeckId | null>(null);
+  /* Lựa chọn trận pháp của người dùng: mặc định "random" (Lần 2 Kính Địa tự định ngẫu nhiên 1 trong 12 trận;
+     nếu người dùng chọn trước 1 trận cụ thể thì Lần 2 mở đúng trận đó; sau khi đã trải bài thì bấm đổi & rút lại ngay) */
+  const [spreadChoice, setSpreadChoice] = useState<SpreadSelectionPreference>("random");
+  const [isRandomRolling, setIsRandomRolling] = useState<boolean>(false);
+  const [spreadLiveStatus, setSpreadLiveStatus] = useState<string>("");
+  const spreadLiveLastRef = useRef<string>("");
+  const randomRollTimerRef = useRef<number | null>(null);
+
+  const announceSpreadStatus = useCallback((msg: string) => {
+    const next = msg === spreadLiveLastRef.current ? `${msg}\u00A0` : msg;
+    spreadLiveLastRef.current = next;
+    setSpreadLiveStatus("");
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => setSpreadLiveStatus(next));
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (randomRollTimerRef.current) window.clearTimeout(randomRollTimerRef.current);
+    };
+  }, []);
 
   const getCardDisplay = useCallback(
     (card: DynamicCardItem) => {
-      const urls = getCardImageUrls(card.hexNumber, card.type === "yao" ? card.yaoNumber : null, lang);
+      const yaoForUrl = card.type === "yao" ? card.yaoNumber : null;
+      const effectiveDeckId: RitualDeckId | null =
+        selectedDeckId || (card.img?.startsWith("/decks/deck_bo_1/") ? "deck_bo_1" : null);
+      const urls = effectiveDeckId
+        ? {
+            front: getRitualDeckMeta(effectiveDeckId).getFrontUrl(card.hexNumber, yaoForUrl, isEn),
+            back: getRitualDeckMeta(effectiveDeckId).getBackUrl(card.hexNumber, yaoForUrl, isEn),
+          }
+        : getCardImageUrls(card.hexNumber, yaoForUrl, lang);
       if (!isEn) {
         return {
-          front: card.img || urls.front,
-          back: card.backImg || urls.back,
+          front: effectiveDeckId ? urls.front : card.img || urls.front,
+          back: effectiveDeckId ? urls.back : card.backImg || urls.back,
           name: card.name,
           sub: card.sub,
           desc: card.desc,
@@ -2645,6 +3189,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         ]
           .filter(Boolean)
           .join(" ");
+      } else if (mode === "ngu_che" && card.slotIndex === 2) {
+        const dNum = card.nguCheDice || nguCheDice || 9;
+        const dMeta = NGU_CHE_DICE_EN[dNum] || NGU_CHE_DICE_EN[9];
+        descEn = [
+          `【Imperial Essence of Changes (1482) · 12-Sided Die #${dNum}/12: ${dMeta.title}】`,
+          dMeta.desc,
+          hexEn?.judgment ? `Judgment: ${hexEn.judgment}` : "",
+          hexEn?.advice || hexEn?.overview || "",
+        ]
+          .filter(Boolean)
+          .join(" ");
       } else if (lineEn) {
         descEn = [
           lineEn.title ? `${lineEn.title}.` : "",
@@ -2663,6 +3218,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       let badgeEn = card.shortBadgeLabel ? translatePositionLabel(card.shortBadgeLabel, "en") : posEn;
       if (mode === "khong_minh" && card.slotIndex === 2) {
         badgeEn = `★ 3. Zhuge Liang #${card.khongMinhOracleNum || 1}`;
+      } else if (mode === "ngu_che" && card.slotIndex === 2) {
+        const dNum = card.nguCheDice || nguCheDice || 9;
+        const dMeta = NGU_CHE_DICE_EN[dNum] || NGU_CHE_DICE_EN[9];
+        badgeEn = `★ 3. Essence of Changes · Die #${dNum} (${dMeta.short})`;
       } else if (mode === "cuu_cung" && card.slotIndex === 0) {
         badgeEn = "★ Card 1: Center Palace (5)";
       } else if (mode === "thap_nhi" && card.isMenhCung) {
@@ -2680,14 +3239,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         shortBadgeLabel: badgeEn,
       };
     },
-    [lang, isEn, mode, menhBranchNumber]
+    [lang, isEn, mode, menhBranchNumber, nguCheDice, selectedDeckId]
   );
 
+  /* Trạng thái đã khởi trận pháp hay chưa: khi mới vào web luôn là false (chỉ xoay vòng 64 lá bài trên Thiên Bàn Huyền Đàn) */
+  const [hasActiveSpread, setHasActiveSpread] = useState<boolean>(false);
+  const hasActiveSpreadRef = useRef<boolean>(false);
+  hasActiveSpreadRef.current = hasActiveSpread;
+  const [isOrbitPaused, setIsOrbitPaused] = useState<boolean>(false);
+  const [hoveredOrbitCard, setHoveredOrbitCard] = useState<CelestialOrbitCardInfo | null>(null);
+  const [frontOrbitCard, setFrontOrbitCard] = useState<CelestialOrbitCardInfo | null>(null);
+
   /* Trạng thái đắc pháp nghi thức: false = nhấn nhanh (trích chuẩn như cũ), true = nhấn đủ Kính Thiên - Kính Địa - Kính Nhân (trích 100% bách khoa) */
-  const [isRitualCompleted, setIsRitualCompleted] = useState<boolean>(initialDailySpread.isRitualCompleted);
+  const [isRitualCompleted, setIsRitualCompleted] = useState<boolean>(false);
 
   /* Trạng thái giữ nguyên các lá bài hiện tại (khóa quẻ không bị rút lại khi thực hiện Tam Kính) */
-  const [isKeepCards, setIsKeepCards] = useState<boolean>(true);
+  const [isKeepCards, setIsKeepCards] = useState<boolean>(false);
 
   /* Đồng bộ trận bài hiện tại vào bộ nhớ theo ngày để khi reset / F5 web trong ngày không bị đổi bài */
   useEffect(() => {
@@ -2702,9 +3269,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed,
       isCard2BReversed,
       menhBranchNumber,
+      nguCheDice,
       isRitualCompleted,
     });
-  }, [mode, cards, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, isRitualCompleted]);
+  }, [mode, cards, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, isRitualCompleted]);
 
   /* Nếu người dùng treo tab qua 00:00 sang ngày hôm sau và quay lại xem, tự động khởi mở trận bài khác cho ngày mới */
   useEffect(() => {
@@ -2719,6 +3287,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         setIsCard2AReversed(nextDaySpread.isCard2AReversed);
         setIsCard2BReversed(nextDaySpread.isCard2BReversed);
         setMenhBranchNumber(nextDaySpread.menhBranchNumber);
+        if (nextDaySpread.nguCheDice) {
+          setNguCheDice(nextDaySpread.nguCheDice);
+        }
         setIsRitualCompleted(false);
         setIsKeepCards(true);
       }
@@ -2783,6 +3354,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     );
     setTimeout(() => setCopiedToast(null), 3200);
   }, [mode, cards]);
+
+  /* Tự động tải dữ liệu Họa Cảnh & Thơ Đoán Cố Cung (1482) cho Lá 3 Quẻ Chủ khi mở chế độ Đoán Dịch Tinh Túy */
+  useEffect(() => {
+    if (!hasActiveSpread || mode !== "ngu_che") return;
+    const primaryHexNum = cards[2]?.hexNumber || cards[0]?.hexNumber;
+    if (!primaryHexNum) return;
+    let cancelled = false;
+    setNguCheLoading(true);
+    loadNguCheHexagram(primaryHexNum)
+      .then((data) => {
+        if (!cancelled) {
+          setNguCheHexData(data);
+          setNguCheLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setNguCheLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasActiveSpread, mode, cards[2]?.hexNumber, cards[0]?.hexNumber]);
 
   /* Anchors for scroll physics */
   const heroAnchorRef = useRef<HTMLDivElement>(null);
@@ -3139,7 +3734,55 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     };
   }, []);
 
-  /* Modals state */
+  const handleInspectOrbitHexagram = useCallback(
+    (hexNum: number, yaoNum?: number | null, slotDeckId?: RitualDeckId) => {
+      const h = HEXAGRAMS.find((item) => item.number === hexNum) || HEXAGRAMS[0];
+      const effectiveDeck: RitualDeckId = slotDeckId || selectedDeckId || "deck_cuu_nhi_vi";
+      setModalCardView("both");
+
+      if (effectiveDeck === "deck_cuu_nhi_vi" && yaoNum && yaoNum >= 1 && yaoNum <= 6) {
+        const line = h.lineMeanings?.find((m) => m.line === yaoNum);
+        const yaoName = line?.name || `Hào ${yaoNum}`;
+        setSelectedCard({
+          id: `orbit-yao-${h.number}-${yaoNum}`,
+          type: "yao",
+          hexNumber: h.number,
+          yaoNumber: yaoNum,
+          symbol: h.symbol,
+          hanzi: yaoName,
+          name: `Quẻ #${h.number}: ${h.name} · ${yaoName}`,
+          sub: `Bộ Cửu Nhị · 384 Hào Tượng (Hào ${yaoNum}/6)`,
+          desc: `${line?.text || ""} — ${line?.meaning || ""}`,
+          img: `/assets/oss/${h.number}/${h.number}-${yaoNum}a.webp`,
+          backImg: `/assets/oss/${h.number}/${h.number}-${yaoNum}b.webp`,
+          positionLabel: "Thiên Bàn Huyền Đàn · Bộ Cửu Nhị (448 Lá)",
+          positionDesc: "Nhấp từ vòng xoay Thiên Bàn để chiêm ngưỡng thẻ Hào Tượng",
+          deckNumber: 1,
+          slotIndex: 0,
+        });
+        return;
+      }
+
+      const isBo1 = effectiveDeck === "deck_bo_1";
+      setSelectedCard({
+        id: `orbit-hex-${effectiveDeck}-${h.number}`,
+        type: "hexagram",
+        hexNumber: h.number,
+        symbol: h.symbol,
+        hanzi: h.hanzi || h.name,
+        name: `Quẻ #${h.number}: ${h.name}`,
+        sub: isBo1 ? `Bộ 1 · 64 Lá Gốc (#${h.number})` : `Bộ Cửu Nhị · 64 Quẻ Chu Dịch (#${h.number})`,
+        desc: `Thoán từ: "${h.judgment}" | Đại Tượng: "${h.image}" — ${h.overview || h.advice}`,
+        img: isBo1 ? `/decks/deck_bo_1/${h.number}.png` : `/assets/oss/${h.number}/${h.number}a.webp`,
+        backImg: isBo1 ? `/decks/deck_bo_1/back.jpg` : `/assets/oss/${h.number}/${h.number}b.webp`,
+        positionLabel: isBo1 ? "Thiên Bàn Huyền Đàn · Bộ 1 (64 Lá Gốc)" : "Thiên Bàn Huyền Đàn · Bộ Cửu Nhị (448 Lá)",
+        positionDesc: "Nhấp từ vòng xoay Thiên Bàn để chiêm ngưỡng trước khi khởi trận pháp",
+        deckNumber: 1,
+        slotIndex: 0,
+      });
+    },
+    [selectedDeckId]
+  );
   const [selectedCard, setSelectedCard] = useState<DynamicCardItem | null>(null);
   const [modalCardView, setModalCardView] = useState<"both" | "front" | "back">("both");
   const [isOracleOpen, setIsOracleOpen] = useState(false);
@@ -3201,6 +3844,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   /* Nội dung tâm niệm / Câu hỏi cho AI (Mặc định mỗi lần vào web sẽ luôn reset về chưa điền chữ) */
   const [userIntentQuestion, setUserIntentQuestion] = useState<string>("");
+  const activeQuestionFieldRef = useRef<StructuredFieldKey>("initialQuestion");
+  const voiceBasePartsRef = useRef<StructuredQuestionParts>({
+    initialQuestion: "",
+    currentPosition: "",
+    optionsConsidered: "",
+    hardConstraints: "",
+  });
   /* Câu trả lời tại Hương Án Khởi Niệm · Câu Hỏi Chiêm Bốc (Căn cứ bắt buộc để mở khóa Chat và để Tiểu Long Cửu Nhị dựa vào khuyên bảo) */
   const [huongAnAnswer, setHuongAnAnswer] = useState<string>("");
   const [isHuongAnHighlighted, setIsHuongAnHighlighted] = useState<boolean>(false);
@@ -3270,8 +3920,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed,
       isCard2BReversed,
       menhBranchNumber,
+      nguCheDice,
     });
-    const firstCard = cards[0];
+    const firstCard = mode === "khong_minh" || mode === "ngu_che" ? cards[2] || cards[0] : cards[0];
     const book0 = BOOK_HEXAGRAMS.find((b) => b.number === firstCard?.hexNumber) || BOOK_HEXAGRAMS[0];
     return [
       `📕 Tôn chỉ Sách Thuyết Minh (Quẻ #${book0.number} ${book0.name}): "${book0.redHeadline}" — ${book0.destiny}`,
@@ -3279,7 +3930,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     ]
       .filter(Boolean)
       .join("\n");
-  }, [userIntentQuestion, cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber]);
+  }, [userIntentQuestion, cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice]);
 
   useEffect(() => {
     const autoAns = getAutoHuongAnAnswer();
@@ -3307,6 +3958,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed,
       isCard2BReversed,
       menhBranchNumber,
+      nguCheDice,
     });
     handleHexagramPredictionChange(pred);
     if (userIntentQuestion && userIntentQuestion.trim()) {
@@ -3315,7 +3967,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setCopiedToast("💡 Đã điền dự đoán từ quẻ. Nhập tâm niệm ở trên để dự đoán sát việc hơn!");
     }
     setTimeout(() => setCopiedToast(null), 3000);
-  }, [cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, userIntentQuestion, handleHexagramPredictionChange]);
+  }, [cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, userIntentQuestion, handleHexagramPredictionChange]);
 
   /* Quản lý danh sách quẻ đã lưu & Popups */
   const [savedSpreads, setSavedSpreads] = useState<SavedSpreadItem[]>(() => {
@@ -3350,6 +4002,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed?: boolean;
       isCard2BReversed?: boolean;
       menhBranchNumber?: number;
+      nguCheDice?: number;
     }
   ) => {
     if (!Array.isArray(targetCards) || targetCards.length === 0) return;
@@ -3362,6 +4015,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed: targetMode === "thap_nhat" ? extraOpts?.isCard2AReversed : undefined,
       isCard2BReversed: targetMode === "thap_nhat" ? extraOpts?.isCard2BReversed : undefined,
       menhBranchNumber: targetMode === "thap_nhi" ? extraOpts?.menhBranchNumber : undefined,
+      nguCheDice: targetMode === "ngu_che" ? extraOpts?.nguCheDice : undefined,
       question: typeof customQuestion === "string" ? customQuestion : userIntentQuestion,
       hexagramPrediction: typeof customPrediction === "string" ? customPrediction : hexagramPrediction,
       isRitualCompleted: targetRitual,
@@ -3391,6 +4045,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           isCard2AReversed,
           isCard2BReversed,
           menhBranchNumber,
+          nguCheDice,
         });
       }
     }
@@ -3416,6 +4071,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed: mode === "thap_nhat" ? isCard2AReversed : undefined,
       isCard2BReversed: mode === "thap_nhat" ? isCard2BReversed : undefined,
       menhBranchNumber: mode === "thap_nhi" ? menhBranchNumber : undefined,
+      nguCheDice: mode === "ngu_che" ? nguCheDice : undefined,
       question: data.question,
       hexagramPrediction: data.prediction,
       userAnswer: data.answer,
@@ -3434,7 +4090,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     setIsSaveDialogOpen(false);
     setCopiedToast("💾 Đã lưu quẻ (kèm câu hỏi, dự đoán & đáp án) thành công!");
     setTimeout(() => setCopiedToast(null), 3000);
-  }, [mode, cards, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, isRitualCompleted, userIntentQuestion, hexagramPrediction, userCustomAnswer, handleQuestionChange, handleHexagramPredictionChange, handleCustomAnswerChange, reloadSavedSpreads, reloadTempSpreads]);
+  }, [mode, cards, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, isRitualCompleted, userIntentQuestion, hexagramPrediction, userCustomAnswer, handleQuestionChange, handleHexagramPredictionChange, handleCustomAnswerChange, reloadSavedSpreads, reloadTempSpreads]);
 
   const handleLoadSavedSpread = useCallback((item: SavedSpreadItem) => {
     const loadedMode = item.mode && SPREAD_MODES.includes(item.mode as SpreadMode) ? (item.mode as SpreadMode) : mode;
@@ -3451,8 +4107,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       typeof item.menhBranchNumber === "number" && item.menhBranchNumber >= 1 && item.menhBranchNumber <= 12
         ? item.menhBranchNumber
         : item.cards?.find((c: any) => c?.isMenhCung)?.branchNumber || menhBranchNumber;
+    const loadedNguCheDice =
+      typeof item.nguCheDice === "number" && item.nguCheDice >= 1 && item.nguCheDice <= 12
+        ? item.nguCheDice
+        : item.cards?.[2]?.nguCheDice || nguCheDice;
     if (loadedMode === "thap_nhi") {
       setMenhBranchNumber(loadedMenh);
+    } else if (loadedMode === "ngu_che") {
+      setNguCheDice(loadedNguCheDice);
+      setNguCheCastTimestamp(item.timestamp || Date.now());
     }
     if (Array.isArray(item.cards) && item.cards.length > 0) {
       let loadedCards: DynamicCardItem[] =
@@ -3466,6 +4129,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         loadedCards = applyTwelveHousesToCards(loadedCards, loadedMenh);
       } else if (loadedMode === "khong_minh") {
         loadedCards = applyKhongMinhToThreeCards(loadedCards);
+      } else if (loadedMode === "ngu_che") {
+        loadedCards = applyNguCheToThreeCards(loadedCards, loadedNguCheDice, item.timestamp);
       }
       setCards(loadedCards);
     }
@@ -3491,6 +4156,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       handleCustomAnswerChange(item.userAnswer);
     }
 
+    setSpreadChoice(loadedMode);
+    setHasActiveSpread(true);
+    setRitualStage(3);
     setIsKeepCards(true);
     setIsSavedSpreadsModalOpen(false);
     setCopiedToast(`📂 Đã mở quẻ: ${item.spreadTitle} (Đã giữ nguyên quẻ)`);
@@ -3503,7 +4171,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         sec.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }, 100);
-  }, [isRegisteredMember, onOpenAuthModal, mode, menhBranchNumber, handleQuestionChange, handleHexagramPredictionChange, handleCustomAnswerChange]);
+  }, [isRegisteredMember, onOpenAuthModal, mode, menhBranchNumber, nguCheDice, handleQuestionChange, handleHexagramPredictionChange, handleCustomAnswerChange]);
 
   const [showPhoneVideoMode, setShowPhoneVideoMode] = useState<boolean>(true);
   const getTodayDragonDateKey = useCallback(() => {
@@ -3549,18 +4217,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     duration: number;
   } | null>(null);
   const [selectedPhoneHexNum, setSelectedPhoneHexNum] = useState<number>(() =>
-    (mode === "khong_minh" ? cards[2]?.hexNumber : cards[0]?.hexNumber) || 1
+    (mode === "khong_minh" || mode === "ngu_che" ? cards[2]?.hexNumber : cards[0]?.hexNumber) || 1
   );
   const [selectedPhoneYaoNum, setSelectedPhoneYaoNum] = useState<number | null>(() =>
     mode === "khong_minh"
       ? cards[2]?.khongMinhLine || cards[2]?.yaoNumber || null
+      : mode === "ngu_che"
+      ? cards[2]?.nguCheDice && cards[2].nguCheDice <= 6
+        ? cards[2].nguCheDice
+        : null
       : cards[0]?.yaoNumber || null
   );
   useEffect(() => {
-    const primaryCard = mode === "khong_minh" ? cards[2] || cards[0] : cards[0];
+    const primaryCard = mode === "khong_minh" || mode === "ngu_che" ? cards[2] || cards[0] : cards[0];
     if (primaryCard?.hexNumber) {
       setSelectedPhoneHexNum(primaryCard.hexNumber);
-      setSelectedPhoneYaoNum(primaryCard.khongMinhLine || primaryCard.yaoNumber || null);
+      setSelectedPhoneYaoNum(
+        mode === "ngu_che"
+          ? primaryCard.nguCheDice && primaryCard.nguCheDice <= 6
+            ? primaryCard.nguCheDice
+            : null
+          : primaryCard.khongMinhLine || primaryCard.yaoNumber || null
+      );
     }
   }, [cards, mode]);
   const [isPhoneChatModalExpanded, setIsPhoneChatModalExpanded] = useState<boolean>(false);
@@ -3617,6 +4295,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         isCard2AReversed: item.isCard2AReversed,
         isCard2BReversed: item.isCard2BReversed,
         menhBranchNumber: item.menhBranchNumber,
+        nguCheDice: item.nguCheDice,
+        nguCheTimestamp: item.timestamp,
       }
     );
     const ok = await copyToClipboard(text);
@@ -3641,8 +4321,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       typeof item.menhBranchNumber === "number" && item.menhBranchNumber >= 1 && item.menhBranchNumber <= 12
         ? item.menhBranchNumber
         : item.cards?.find((c: any) => c?.isMenhCung)?.branchNumber || menhBranchNumber;
+    const loadedNguCheDice =
+      typeof item.nguCheDice === "number" && item.nguCheDice >= 1 && item.nguCheDice <= 12
+        ? item.nguCheDice
+        : item.cards?.[2]?.nguCheDice || nguCheDice;
     if (loadedMode === "thap_nhi") {
       setMenhBranchNumber(loadedMenh);
+    } else if (loadedMode === "ngu_che") {
+      setNguCheDice(loadedNguCheDice);
+      setNguCheCastTimestamp(item.timestamp || Date.now());
     }
     if (Array.isArray(item.cards) && item.cards.length > 0) {
       let loadedCards: DynamicCardItem[] =
@@ -3656,6 +4343,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         loadedCards = applyTwelveHousesToCards(loadedCards, loadedMenh);
       } else if (loadedMode === "khong_minh") {
         loadedCards = applyKhongMinhToThreeCards(loadedCards);
+      } else if (loadedMode === "ngu_che") {
+        loadedCards = applyNguCheToThreeCards(loadedCards, loadedNguCheDice, item.timestamp);
       }
       setCards(loadedCards);
     }
@@ -3682,6 +4371,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
 
     currentTempSpreadIdRef.current = item.id;
+    setSpreadChoice(loadedMode);
+    setHasActiveSpread(true);
+    setRitualStage(3);
     setIsKeepCards(true);
     setIsTempSpreadsModalOpen(false);
     setCopiedToast(`📂 Đã nạp quẻ tạm: ${item.spreadTitle} (Đã giữ nguyên quẻ)`);
@@ -3694,7 +4386,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         sec.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }, 100);
-  }, [isRegisteredMember, onOpenAuthModal, mode, menhBranchNumber, handleQuestionChange, handleHexagramPredictionChange, handleCustomAnswerChange]);
+  }, [isRegisteredMember, onOpenAuthModal, mode, menhBranchNumber, nguCheDice, handleQuestionChange, handleHexagramPredictionChange, handleCustomAnswerChange]);
 
   const handleSaveTempSpreadPermanently = useCallback((item: TempSpreadItem) => {
     saveSpreadItem({
@@ -3705,6 +4397,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       isCard2AReversed: item.isCard2AReversed,
       isCard2BReversed: item.isCard2BReversed,
       menhBranchNumber: item.menhBranchNumber,
+      nguCheDice: item.nguCheDice,
       question: item.question,
       hexagramPrediction: item.hexagramPrediction,
       userAnswer: item.userAnswer,
@@ -3731,6 +4424,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         isCard2AReversed: item.isCard2AReversed,
         isCard2BReversed: item.isCard2BReversed,
         menhBranchNumber: item.menhBranchNumber,
+        nguCheDice: item.nguCheDice,
+        nguCheTimestamp: item.timestamp,
       }
     );
     const ok = await copyToClipboard(text);
@@ -3764,6 +4459,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     let isInitialized = false;
 
     function calcTargets() {
+      if (!hasActiveSpreadRef.current) {
+        tgtOpacity = 0;
+        curOpacity = 0;
+        tgtHero = 0;
+        curHero = 0;
+        return;
+      }
       const scrollY = window.scrollY;
       const originX = window.innerWidth / 2;
       const originY = window.innerHeight / 2;
@@ -4547,9 +5249,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             f, heroF, false
           );
         }
-      } else if (cardCount === 3 || mode === "1_to_3" || mode === "khong_minh") {
-        // ── CHẾ ĐỘ: 3 LÁ (TAM TÀI / QUẺ KHỔNG MINH) ──
-        const isKM = mode === "khong_minh";
+      } else if (cardCount === 3 || mode === "1_to_3" || mode === "khong_minh" || mode === "ngu_che") {
+        // ── CHẾ ĐỘ: 3 LÁ (TAM TÀI / QUẺ KHỔNG MINH / ĐOÁN DỊCH TINH TÚY) ──
+        const isFocusThird = mode === "khong_minh" || mode === "ngu_che";
         applySlotTransform(
           slots[0],
           getFanCardTransform(0, 3, w < 640, factor),
@@ -4559,14 +5261,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         applySlotTransform(
           slots[1],
           getFanCardTransform(1, 3, w < 640, factor),
-          { x: 0, y: 0, rot: 0, scale: isKM ? 1.04 : 1.08, zIndex: isKM ? 12 : 14 },
-          f, heroF, !isKM
+          { x: 0, y: 0, rot: 0, scale: isFocusThird ? 1.04 : 1.08, zIndex: isFocusThird ? 12 : 14 },
+          f, heroF, !isFocusThird
         );
         applySlotTransform(
           slots[2],
           getFanCardTransform(2, 3, w < 640, factor),
-          { x: 340 * factor, y: isKM ? -4 : 3, rot: isKM ? 0 : 4.5, scale: isKM ? 1.08 : 1.02, zIndex: isKM ? 16 : 10 },
-          f, heroF, isKM
+          { x: 340 * factor, y: isFocusThird ? -4 : 3, rot: isFocusThird ? 0 : 4.5, scale: isFocusThird ? 1.08 : 1.02, zIndex: isFocusThird ? 16 : 10 },
+          f, heroF, isFocusThird
         );
       } else if (cardCount === 2 || mode === "1_to_2") {
         // ── CHẾ ĐỘ: 2 LÁ (ÂM DƯƠNG) ──
@@ -4688,7 +5390,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       window.removeEventListener("scroll", requestTick);
       window.removeEventListener("resize", requestTick);
     };
-  }, [mode, cards, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber]);
+  }, [hasActiveSpread, mode, cards, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber]);
 
   useEffect(() => {
     if (requestTickRef.current) {
@@ -4717,6 +5419,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     let rev2A: boolean | undefined = isCard2AReversed;
     let rev2B: boolean | undefined = isCard2BReversed;
     let nextMenh: number = menhBranchNumber;
+    let nextDice: number = nguCheDice;
     if (newMode === "thap_tinh") {
       rev = Math.random() < 0.5;
       setIsCard2Reversed(rev);
@@ -4728,13 +5431,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     } else if (newMode === "thap_nhi") {
       nextMenh = rollRandomMenhBranch();
       setMenhBranchNumber(nextMenh);
+    } else if (newMode === "ngu_che") {
+      nextDice = rollRandomNguCheDice();
+      setNguCheDice(nextDice);
+      setNguCheCastTimestamp(Date.now());
     }
-    const newCards = drawCardsForMode(newMode, nextMenh);
+    const newCards = drawCardsForMode(newMode, nextMenh, selectedDeckId, nextDice);
     setCards(newCards);
     recordDrawnSpreadToTemp(newMode, newCards, rev, isRitual, undefined, undefined, {
       isCard2AReversed: rev2A,
       isCard2BReversed: rev2B,
       menhBranchNumber: nextMenh,
+      nguCheDice: nextDice,
     });
     setTimeout(() => {
       requestTickRef.current();
@@ -4748,6 +5456,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     let rev2A: boolean | undefined = isCard2AReversed;
     let rev2B: boolean | undefined = isCard2BReversed;
     let nextMenh: number = menhBranchNumber;
+    let nextDice: number = nguCheDice;
     if (mode === "thap_tinh") {
       rev = Math.random() < 0.5;
       setIsCard2Reversed(rev);
@@ -4759,18 +5468,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     } else if (mode === "thap_nhi") {
       nextMenh = rollRandomMenhBranch();
       setMenhBranchNumber(nextMenh);
+    } else if (mode === "ngu_che") {
+      nextDice = rollRandomNguCheDice();
+      setNguCheDice(nextDice);
+      setNguCheCastTimestamp(Date.now());
     }
-    const newCards = drawCardsForMode(mode, nextMenh);
+    const newCards = drawCardsForMode(mode, nextMenh, selectedDeckId, nextDice);
     setCards(newCards);
     recordDrawnSpreadToTemp(mode, newCards, rev, isRitual, undefined, undefined, {
       isCard2AReversed: rev2A,
       isCard2BReversed: rev2B,
       menhBranchNumber: nextMenh,
+      nguCheDice: nextDice,
     });
     setTimeout(() => {
       requestTickRef.current();
     }, 50);
-  }, [mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, recordDrawnSpreadToTemp]);
+  }, [mode, selectedDeckId, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, recordDrawnSpreadToTemp]);
 
   const handleShuffleCardsAndScroll = useCallback((isRitual: boolean = false) => {
     handleShuffleCards(isRitual);
@@ -4789,16 +5503,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     };
   }, []);
 
-  /* ── Sao chép toàn bộ trải bài cho AI (Quẻ Khổng Minh dùng chuẩn sách Khổng Minh Thần Toán Gia Kinh Dịch) ── */
+  /* ── Sao chép toàn bộ trải bài cho AI (Mở khóa sau lần nhấn thứ 3: Kính Nhân) ── */
   const handleCopyCardsForAI = useCallback(async () => {
-    if (isDragonLocked) {
+    if (!hasActiveSpread || ritualStage < 3) {
       setCopiedToast(
         isEn
-          ? "🔒 Little Dragon Cuu Nhi is still resting. Please wake Little Dragon first."
-          : "🔒 Cửu Nhị Tiểu Long còn đang ngủ! Hãy bấm nút “Gọi Cửu Nhị Tiểu Long Dậy” và chờ 5 giây để mở khóa."
+          ? "🕯️ Please complete all 3 taps (1. Heaven · 2. Earth · 3. Human) to unlock Copy Reading!"
+          : "🕯️ Hãy nhấn đủ 3 lần (1. Kính Thiên · 2. Kính Địa · 3. Kính Nhân) để mở Chép Toàn Bộ Quẻ Bài & Câu Hỏi!"
       );
       setTimeout(() => setCopiedToast(null), 3500);
       return;
+    }
+    if (isDragonLocked) {
+      try {
+        localStorage.setItem("cuunhi_dragon_awake_date_v1", getTodayDragonDateKey());
+      } catch {}
+      setDragonWakeState("awake");
+      setIsDragonUnlocked(true);
     }
     triggerDragonFullAnimations();
     const hasQuestion = !!userIntentQuestion.trim();
@@ -4817,17 +5538,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setCopiedToast(
         mode === "khong_minh"
           ? "📜 Preparing Zhuge Liang Oracle & I Ching reading prompt..."
+          : mode === "ngu_che"
+          ? "📜 Preparing Imperial Essence of Changes (1482) reading prompt..."
           : "✨ Preparing full English I Ching spread & question for AI..."
       );
     } else if (mode === "khong_minh") {
       setCopiedToast("📜 Đang trích xuất hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch cho AI...");
+    } else if (mode === "ngu_che") {
+      setCopiedToast("📜 Đang trích xuất hồ sơ Ngự Chế Đoán Dịch Tinh Túy (Xí ngầu 12 mặt & Ca đoán ngày) cho AI...");
     } else if (isRitualCompleted) {
       setCopiedToast("✨ Đang trích xuất 100% Bách Khoa Toàn Thư Kinh Dịch (Cửu Nhị Luận Giải & FAQ) cho AI...");
     } else {
       setCopiedToast("Đang chuẩn bị dữ liệu quẻ & luận giải tiêu chuẩn cho AI...");
     }
 
-    const text = isEn
+    const rawText = isEn
       ? formatSpreadForAIEn({
           cards,
           mode,
@@ -4837,6 +5562,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           isCard2Reversed,
           isCard2AReversed,
           isCard2BReversed,
+          nguCheDice,
         })
       : await formatSpreadForAI(
           cards,
@@ -4846,8 +5572,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           userIntentQuestion,
           hexagramPrediction,
           userCustomAnswer,
-          { isCard2AReversed, isCard2BReversed, menhBranchNumber }
+          { isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, nguCheTimestamp: nguCheCastTimestamp }
         );
+    const chosenDeckMeta = getRitualDeckMeta(selectedDeckId);
+    const deckHeaderLine = isEn
+      ? `【DECK SELECTED AT HEAVEN BOW (1/3)】: ${chosenDeckMeta.nameEn}\n`
+      : `【BỘ BÀI ĐƯỢC CHỌN TẠI KÍNH THIÊN (1/3)】: ${chosenDeckMeta.nameVi}\n`;
+    const text = `${deckHeaderLine}${rawText}`;
     const ok = await copyToClipboard(text);
     let liveMsg = ok
       ? isEn
@@ -4888,6 +5619,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           setCopiedToast(
             `📜 Đã sao chép hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch${suffix} cho AI!`
           );
+        } else if (mode === "ngu_che") {
+          setCopiedToast(
+            `📜 Đã sao chép hồ sơ Ngự Chế Đoán Dịch Tinh Túy (Xí ngầu 12 mặt & Ca đoán ngày)${suffix} cho AI!`
+          );
         } else if (isRitualCompleted) {
           setCopiedToast(
             `✨ Đã sao chép 100% Bách Khoa Toàn Thư${suffix} cho AI!`
@@ -4918,7 +5653,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setCopiedToast(null);
       copyAiToastTimerRef.current = null;
     }, 3500);
-  }, [isEn, isDragonLocked, cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, isRitualCompleted, userIntentQuestion, hexagramPrediction, userCustomAnswer, triggerDragonFullAnimations]);
+  }, [isEn, hasActiveSpread, ritualStage, selectedDeckId, isDragonLocked, getTodayDragonDateKey, cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, nguCheCastTimestamp, isRitualCompleted, userIntentQuestion, hexagramPrediction, userCustomAnswer, triggerDragonFullAnimations]);
 
   /* ── Sao chép 1 lá bài đơn lẻ cho AI (Chế độ Khổng Minh dùng chuẩn sách Khổng Minh Thần Toán Gia Kinh Dịch) ── */
   const handleCopySingleCardForAI = useCallback(async (card: DynamicCardItem) => {
@@ -4980,26 +5715,59 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       return;
     }
 
-    const questionHeader = cleanedQuestion
-      ? `【NỘI DUNG TÂM NIỆM / CÂU HỎI CỦA ĐƯƠNG SỐ】:\n"${cleanedQuestion}"\n\n`
-      : "";
-    const questionInstruction = cleanedQuestion
-      ? `▶ Trọng tâm giải đáp: Soi chiếu và trả lời trực diện câu hỏi/tâm niệm: "${cleanedQuestion}"\n`
-      : "";
+    if (mode === "ngu_che") {
+      const text = await formatSpreadForAI(
+        cards.length >= 3 ? cards : [card, card, card],
+        "ngu_che",
+        false,
+        isRitualCompleted,
+        cleanedQuestion,
+        hexagramPrediction.trim(),
+        userCustomAnswer.trim(),
+        { nguCheDice: card.nguCheDice || nguCheDice, nguCheTimestamp: nguCheCastTimestamp }
+      );
+      const ok = await copyToClipboard(text);
+      if (ok) {
+        setCopiedSingle(true);
+        setCopiedToast(
+          cleanedQuestion
+            ? `📜 Đã sao chép Quẻ Đoán Dịch Tinh Túy (${card.name}) kèm Câu hỏi cho AI!`
+            : `📜 Đã sao chép Quẻ Đoán Dịch Tinh Túy (${card.name}) cho AI!`
+        );
+        setTimeout(() => setCopiedSingle(false), 2200);
+        setTimeout(() => setCopiedToast(null), 3200);
+      }
+      return;
+    }
+
+    const contextLines = buildContextSurveyHeaderVi(
+      cleanedQuestion,
+      hexagramPrediction.trim(),
+      userCustomAnswer.trim()
+    );
+    const isSingleYao = card.type === "yao" && Boolean(card.yaoNumber);
+    const singleSpreadBullets = [
+      `- Giải mã 4 lớp nghĩa cốt lõi của lá bài (Thoán Từ, Đại Tượng${isSingleYao ? ", Hào Từ & Vị thế hào" : ""}, Thượng Hạ quái & Ngũ hành) đối chiếu trực diện vào bài toán thực tế của người hỏi.`,
+      `- Chỉ rõ mạch tạo giá trị thực và tách bạch hai vùng gãy ẩn bên trong lá quẻ (Quẻ Hỗ chỉ cơ chế bào mòn nội tại${isSingleYao ? "; Quẻ Biến chỉ hệ quả lệch hướng khi hào vị chuyển biến sai nhịp" : ""}).`,
+    ];
 
     if (!isRitualCompleted) {
-      const text = `【THÔNG TIN LÁ BÀI KINH DỊCH】
-${questionHeader}• Quẻ tượng: ${card.symbol}
-• Tên: ${card.name}
-• Ý nghĩa: ${card.sub}
-• Lời giải: ${card.desc}
-
-========================================
-[YÊU CẦU LUẬN GIẢI CHO AI]:
-${questionInstruction}Xin hãy phân tích chi tiết lá bài Kinh Dịch trên:
-1. Ý nghĩa biểu tượng quẻ tượng và tên quẻ/hào.
-2. Hoàn cảnh thực tế mà quẻ/hào này đang phản ánh.
-3. Lời khuyên định hướng và hành động thấu đáo nhất.${cleanedQuestion ? `\n4. Đưa ra câu trả lời trực tiếp cho câu hỏi tâm niệm trên.` : ""}`;
+      const cardBasicLines = formatBasicCardInfoVi(card, `LÁ BÀI KINH DỊCH: ${card.name}`);
+      const promptLines = buildRoyalGuestPromptSectionVi({
+        cleanedQuestion,
+        spreadLabel: `Đơn Quẻ Chí Tôn (${card.name})`,
+        hasYao: isSingleYao,
+        includeFullBakhKhoa: false,
+        spreadAnalysisBullets: singleSpreadBullets,
+      });
+      const text = [
+        `=== HỒ SƠ CHIÊM BỐC & THAM VẤN QUÂN SƯ · ĐƠN QUẺ KINH DỊCH ===`,
+        ...contextLines,
+        `----------------------------------------`,
+        ...cardBasicLines,
+        "",
+        ...promptLines,
+      ].join("\n");
 
       const ok = await copyToClipboard(text);
       if (ok) {
@@ -5018,16 +5786,21 @@ ${questionInstruction}Xin hãy phân tích chi tiết lá bài Kinh Dịch trên
     setCopiedToast(`✨ Đang trích xuất 100% bách khoa toàn thư cho lá bài ${card.name}...`);
     const article = await fetchCardArticleSections(card);
     const cardInfoLines = formatCardFullInfoFromHexagram(card, `LÁ BÀI KINH DỊCH: ${card.name}`, undefined, article);
-    const isSingleYao = card.type === "yao" && Boolean(card.yaoNumber);
-    const text = `=== THÔNG TIN 100% BÁCH KHOA TOÀN THƯ (ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN) LÁ BÀI KINH DỊCH ===
-${questionHeader}${cardInfoLines.join("\n")}
-
-========================================
-[YÊU CẦU LUẬN GIẢI CHO AI]:
-${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Kinh Dịch trên:
-1. Ý nghĩa biểu tượng quẻ tượng, tên ${isSingleYao ? "quẻ/hào" : "quẻ"}, cấu tạo Thượng Hạ quái và Ngũ hành khí số.
-2. Hoàn cảnh thực tế, thuận lợi tiềm tàng và thách thức mà ${isSingleYao ? "quẻ/hào" : "quẻ"} này đang phản ánh (kết hợp dữ liệu ${isSingleYao ? "Tổng Quan Hào Vị" : "Tổng Quan Quẻ Tượng"}, Cửu Nhị Luận Giải, Chiêm Đoán Giải Quẻ 4 phương diện và Câu Hỏi Thường Gặp FAQ).
-3. Trọng tâm hành động và lời khuyên định hướng thấu đáo nhất theo đạo Dịch để đón cát tránh hung.${cleanedQuestion ? `\n4. Đúc kết lời giải đáp sáng suốt nhất cho câu hỏi tâm niệm trên.` : ""}`;
+    const promptLines = buildRoyalGuestPromptSectionVi({
+      cleanedQuestion,
+      spreadLabel: `Đơn Quẻ Chí Tôn (${card.name})`,
+      hasYao: isSingleYao,
+      includeFullBakhKhoa: true,
+      spreadAnalysisBullets: singleSpreadBullets,
+    });
+    const text = [
+      `=== HỒ SƠ 100% BÁCH KHOA TOÀN THƯ (ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN) · ĐƠN QUẺ KINH DỊCH ===`,
+      ...contextLines,
+      `----------------------------------------`,
+      ...cardInfoLines,
+      "",
+      ...promptLines,
+    ].join("\n");
 
     const ok = await copyToClipboard(text);
     if (ok) {
@@ -5045,6 +5818,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
   /* ── Chụp hình tự động căn trọn vẹn toàn bộ các lá bài đang trải trận ── */
   const handleCaptureCardsSnapshot = useCallback(async (opts?: { silent?: boolean } | React.MouseEvent): Promise<string | null> => {
     const isSilent = Boolean(opts && typeof opts === "object" && "silent" in opts && opts.silent);
+    if (!hasActiveSpread) {
+      if (!isSilent) {
+        setCopiedToast(
+          isEn
+            ? "🕯️ Please draw a spread first before capturing cards!"
+            : "🕯️ Bạn chưa khởi trận pháp! Hãy bấm “☯ Bắt Đầu Bốc Quẻ” để rút bài trước khi chụp hình."
+        );
+        setTimeout(() => setCopiedToast(null), 3500);
+      }
+      return null;
+    }
     if (isCapturingSnapshot && !isSilent) return null;
     if (!isSilent) {
       setIsCapturingSnapshot(true);
@@ -5114,7 +5898,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         const halfW = ((unscaledW * Math.cos(rad) + unscaledH * Math.sin(rad)) * sc) / 2;
         const halfH = ((unscaledW * Math.sin(rad) + unscaledH * Math.cos(rad)) * sc) / 2;
         const hasTopBadge =
-          (mode === "khong_minh" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") &&
+          (mode === "khong_minh" || mode === "ngu_che" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") &&
           Boolean(card?.positionLabel);
         const topBadgeExtra = hasTopBadge ? 42 : 12;
 
@@ -5345,8 +6129,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             ctx.restore();
           }
 
-          // Lớp 2: Vẽ nhãn vị trí trận pháp phía trên từng lá bài (Quẻ Khổng Minh 3 lá, Trận 7, 9, 10, 11 và 12 lá)
-          if (mode === "khong_minh" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") {
+          // Lớp 2: Vẽ nhãn vị trí trận pháp phía trên từng lá bài (Quẻ Khổng Minh, Đoán Dịch Tinh Túy, Trận 7, 9, 10, 11 và 12 lá)
+          if (mode === "khong_minh" || mode === "ngu_che" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") {
             for (const item of sortedMetas) {
               if (!item.card.positionLabel) continue;
               const itemDisp = getCardDisplay(item.card);
@@ -5356,8 +6140,12 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               let pillBorder = "rgba(120, 113, 108, 0.65)";
               let pillColor = "#F5F5F4";
 
-              if (mode === "khong_minh" && item.idx === 2) {
-                topText = itemDisp.shortBadgeLabel || t("★ 3. Quẻ Khổng Minh", "★ 3. Zhuge Liang Oracle");
+              if ((mode === "khong_minh" || mode === "ngu_che") && item.idx === 2) {
+                topText =
+                  itemDisp.shortBadgeLabel ||
+                  (mode === "ngu_che"
+                    ? t("★ 3. Đoán Dịch Tinh Túy", "★ 3. Essence of Changes")
+                    : t("★ 3. Quẻ Khổng Minh", "★ 3. Zhuge Liang Oracle"));
                 pillBg = "rgba(69, 26, 3, 0.96)";
                 pillBorder = "#F59E0B";
                 pillColor = "#FEF08A";
@@ -5672,6 +6460,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       const modeSlug =
         mode === "khong_minh"
           ? "que-khong-minh-3-la"
+          : mode === "ngu_che"
+          ? "doan-dich-tinh-tuy-3-la"
           : mode === "that_tinh"
           ? "that-tinh-7-la"
           : mode === "cuu_cung"
@@ -5712,7 +6502,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         setIsCapturingSnapshot(false);
       }
     }
-  }, [cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, isCapturingSnapshot]);
+  }, [cards, mode, isCard2Reversed, isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, isCapturingSnapshot]);
 
   /* ── TÍCH HỢP MẪU 2: LUẬN TRỰC TIẾP & VIDEO 9:16 NGAY TẠI TRANG CHỦ (CHẠY NGẦM + DỰ BÁO ETA + THÔNG BÁO ĐA KÊNH) ── */
   const [directHomeVoice, setDirectHomeVoice] = useState<string>("nam_tram_am");
@@ -5957,7 +6747,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           userIntentQuestion,
           hexagramPrediction,
           autoHuongAn || userCustomAnswer,
-          { isCard2AReversed, isCard2BReversed, menhBranchNumber }
+          { isCard2AReversed, isCard2BReversed, menhBranchNumber, nguCheDice, nguCheTimestamp: nguCheCastTimestamp }
         );
 
         const res = await fetch("/api/dragon_agent/chat", {
@@ -6051,6 +6841,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       isCard2AReversed,
       isCard2BReversed,
       menhBranchNumber,
+      nguCheDice,
       isRitualCompleted,
       hexagramPrediction,
       userCustomAnswer,
@@ -6186,6 +6977,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   >
                     {mode === "khong_minh"
                       ? `★ Lá 3 (Quẻ Khổng Minh #${c.khongMinhOracleNum || ""}): #${c.hexNumber} (Hào ${yaoVal || 1})`
+                      : mode === "ngu_che" && idx === 2
+                      ? `★ Lá 3 (Quẻ Chủ Tinh Túy): #${c.hexNumber} (Xí Ngầu #${c.nguCheDice || nguCheDice})`
                       : `Lá ${idx + 1}: #${c.hexNumber} ${c.yaoNumber ? `(Hào ${c.yaoNumber})` : ""}`}
                   </button>
                 );
@@ -7175,17 +7968,21 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 <strong className="text-[#F3E5AB]">Tiểu Long Cửu Nhị</strong> mới chạy hoạt ảnh làm việc và dựng clip Thủy Mặc trả lời thẳng vào vấn đề của quý bạn!
               </p>
 
-              {/* Ô nhập nhanh câu hỏi chiêm bốc đồng bộ trực tiếp với Hương Án Khởi Niệm */}
+              {/* Ô nhập nhanh câu hỏi chiêm bốc 4 bước đồng bộ trực tiếp với Hương Án Tâm Niệm */}
               <div className="rounded-xl p-2.5 bg-[#140E09] border border-[#D4AF37]/40 space-y-1.5">
-                <label className="block text-[9.5px] font-serif font-bold text-[#E5C158]">
-                  🕯️ Nhập nhanh Câu hỏi chiêm bốc (Đồng bộ Hương Án Khởi Niệm):
-                </label>
-                <input
-                  type="text"
+                <div className="text-[9.5px] font-serif font-bold text-[#E5C158]">
+                  🕯️ Nhập nhanh 4 bước Hương Án Tâm Niệm (Đồng bộ Hương Án Khởi Niệm):
+                </div>
+                <StructuredQuestionFields
                   value={userIntentQuestion}
-                  onChange={(e) => setUserIntentQuestion(e.target.value)}
-                  placeholder="Ví dụ: Tháng tới tôi có nên mở rộng kinh doanh không?..."
-                  className="w-full h-8 px-2.5 rounded-lg text-[10.5px] bg-[#0D0906] text-[#FFF8E7] placeholder-[#8E7B60] border border-[#D4AF37]/50 focus:outline-none focus:border-[#F3E5AB]"
+                  onChange={handleQuestionChange}
+                  isEn={isEn}
+                  variant="dark-compact"
+                  showSamples={false}
+                  showHeaderBadge={false}
+                  onActiveFieldChange={(f) => {
+                    activeQuestionFieldRef.current = f;
+                  }}
                 />
               </div>
 
@@ -7629,8 +8426,21 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
     const baseText = userIntentQuestion.trim() ? userIntentQuestion.trim() + " " : "";
     voiceBaseTextRef.current = baseText;
+    voiceBasePartsRef.current = parseStructuredQuestion(userIntentQuestion);
     liveSpeechTextRef.current = "";
     setVoiceRecordSec(0);
+
+    const applySpokenToActiveField = (spoken: string) => {
+      const cleanSpoken = spoken.trim();
+      if (!cleanSpoken) return;
+      const targetKey = activeQuestionFieldRef.current || "initialQuestion";
+      const prevFieldVal = voiceBasePartsRef.current[targetKey].trim();
+      const nextParts: StructuredQuestionParts = {
+        ...voiceBasePartsRef.current,
+        [targetKey]: prevFieldVal ? `${prevFieldVal} ${cleanSpoken}` : cleanSpoken,
+      };
+      handleQuestionChange(composeStructuredQuestion(nextParts, isEn));
+    };
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCopiedToast("⚠️ Trình duyệt không hỗ trợ truy cập Microphone.");
@@ -7727,12 +8537,11 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
           const data = await res.json();
           if (data && data.success && data.text && data.text.trim()) {
-            const finalQuestion = voiceBaseTextRef.current + data.text.trim();
-            handleQuestionChange(finalQuestion);
+            applySpokenToActiveField(data.text);
             setCopiedToast("✓ Đã điền câu hỏi bằng giọng nói!");
             setTimeout(() => setCopiedToast(null), 2500);
           } else if (liveSpeechTextRef.current.trim()) {
-            handleQuestionChange(voiceBaseTextRef.current + liveSpeechTextRef.current.trim());
+            applySpokenToActiveField(liveSpeechTextRef.current);
             setCopiedToast("✓ Đã điền câu hỏi bằng giọng nói!");
             setTimeout(() => setCopiedToast(null), 2500);
           } else {
@@ -7741,7 +8550,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           }
         } catch {
           if (liveSpeechTextRef.current.trim()) {
-            handleQuestionChange(voiceBaseTextRef.current + liveSpeechTextRef.current.trim());
+            applySpokenToActiveField(liveSpeechTextRef.current);
             setCopiedToast("✓ Đã điền câu hỏi bằng giọng nói!");
             setTimeout(() => setCopiedToast(null), 2500);
           } else {
@@ -7786,7 +8595,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           const combined = (finalTranscript + interimTranscript).trim();
           liveSpeechTextRef.current = combined;
           if (combined) {
-            handleQuestionChange(voiceBaseTextRef.current + combined);
+            applySpokenToActiveField(combined);
           }
         };
 
@@ -8555,48 +9364,88 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
     startDirectHomeBackgroundPolling,
   ]);
 
-  /* ── Chuyển chế độ và cuộn mượt xuống khu vực trải bài ── */
-  const handleSwitchModeAndScroll = useCallback(
-    (requestedMode: SpreadMode, isRitual: boolean = false) => {
-      const newMode: SpreadMode = TEMPORARILY_HIDE_OTHER_SPREADS ? "khong_minh" : requestedMode;
-      if (!TEMPORARILY_HIDE_OTHER_SPREADS && !isRegisteredMember && newMode !== "khong_minh") {
-        pendingLockedModeRef.current = newMode;
-        const lockedName = SPREAD_MODE_NAMES[newMode] || "Quẻ Trận này";
-        setCopiedToast(
-          `🔒 Đã khóa ${lockedName}: Khách vãng lai chỉ mở Quẻ Khổng Minh — Đăng ký / Đăng nhập thành viên để sử dụng Full Quẻ Trận!`
-        );
-        setTimeout(() => setCopiedToast(null), 4000);
-        onOpenAuthModal?.("register");
-        return;
-      }
-
-      // Nếu đang bật giữ nguyên và thao tác trên cùng một chế độ quẻ (ví dụ 3 lá lỡ bấm nhanh mà muốn tam kính):
-      // Giữ nguyên 100% các lá bài hiện tại, chỉ cập nhật trạng thái tâm linh (Tam Kính / Đắc Pháp) và cuộn xuống!
-      if (isKeepCards && newMode === mode) {
-        setIsRitualCompleted(isRitual);
-        if (isRitual) {
-          setCopiedToast("✨ Tam Kính thành công! Đã đắc pháp & giữ nguyên các lá bài hiện tại.");
-          setTimeout(() => setCopiedToast(null), 3500);
-        } else {
-          setCopiedToast("🔒 Đang bật Giữ nguyên: Tắt ô “✓ Giữ nguyên” nếu muốn rút bộ bài mới cho trận này.");
-          setTimeout(() => setCopiedToast(null), 3000);
+  /* ── Helper: Chọn ngẫu nhiên 1 trận pháp trong 12 trận (tránh trùng trận hiện tại) ── */
+  const pickRandomSpreadMode = useCallback(
+    (excludeMode: SpreadMode | null, deckIdForPool: RitualDeckId | null, questionText: string = ""): SpreadMode => {
+      const isBo1Only64 = deckIdForPool === "deck_bo_1";
+      const baseModes = isBo1Only64 ? SPREAD_MODES.filter((m) => m !== "thap_la") : SPREAD_MODES;
+      const qLower = questionText.toLowerCase();
+      let candidatePool: SpreadMode[] = excludeMode ? baseModes.filter((m) => m !== excludeMode) : [...baseModes];
+      if (questionText.trim()) {
+        if (qLower.includes("12 tháng") || qLower.includes("cả năm") || qLower.includes("năm nay")) {
+          const yearlyPool = (["thap_nhi", "cuu_cung", "thap_tinh"] as SpreadMode[]).filter((m) => m !== excludeMode);
+          if (yearlyPool.length > 0) candidatePool = yearlyPool;
+        } else if (
+          (qLower.includes("cách a") && qLower.includes("cách b")) ||
+          (qLower.includes("phương án a") && qLower.includes("phương án b"))
+        ) {
+          const compareBase: SpreadMode[] = isBo1Only64
+            ? ["1_to_2", "1_to_3", "khong_minh", "ngu_che", "that_tinh"]
+            : ["1_to_2", "1_to_3", "khong_minh", "ngu_che", "that_tinh", "thap_la"];
+          const comparePool = compareBase.filter((m) => m !== excludeMode);
+          if (comparePool.length > 0) candidatePool = comparePool;
         }
+      }
+      if (candidatePool.length === 0) candidatePool = baseModes;
+      return candidatePool[Math.floor(Math.random() * candidatePool.length)] || baseModes[0];
+    },
+    []
+  );
+
+  /* ── Helper: Đổi sang trận pháp mới & rút bài ngay (mở tự do trọn bộ 12 trận trên trang chủ) ── */
+  const applyDrawnSpreadMode = useCallback(
+    (
+      newMode: SpreadMode,
+      opts?: {
+        isRitual?: boolean;
+        scrollToSpread?: boolean;
+        forceRedraw?: boolean;
+        isRandomRoll?: boolean;
+      }
+    ) => {
+      const isRitual = Boolean(opts?.isRitual);
+      const scrollToSpread = Boolean(opts?.scrollToSpread);
+      const forceRedraw = Boolean(opts?.forceRedraw);
+      const isRandomRoll = Boolean(opts?.isRandomRoll);
+
+      // Nếu đã khởi trận pháp và đang bật giữ nguyên trên cùng một chế độ quẻ (trừ khi bấm Random ép đổi mới):
+      if (hasActiveSpread && isKeepCards && !forceRedraw && newMode === mode) {
+        setIsRitualCompleted(isRitual);
+        const keepMsg = isRitual
+          ? isEn
+            ? "✨ Three Bows complete! Empowered while preserving your current cards."
+            : "✨ Tam Kính thành công! Đã đắc pháp & giữ nguyên các lá bài hiện tại."
+          : isEn
+          ? "🔒 Keep Cards is active: uncheck “✓ Keep Cards” to draw a fresh set for this spread."
+          : "🔒 Đang bật Giữ nguyên: Tắt ô “✓ Giữ nguyên” nếu muốn rút bộ bài mới cho trận này.";
+        setCopiedToast(keepMsg);
+        announceSpreadStatus(keepMsg);
+        setTimeout(() => setCopiedToast(null), 3500);
         setTimeout(() => {
           if (requestTickRef.current) requestTickRef.current();
         }, 50);
-        const sec = document.getElementById("destiny-cards");
-        if (sec) {
-          sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (scrollToSpread) {
+          const sec = document.getElementById("destiny-cards");
+          if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
         }
         return;
       }
 
-      setIsRitualCompleted(isRitual);
+      clearHeroCardPull();
+      if (forceRedraw) {
+        setIsKeepCards(false);
+      }
+      setHasActiveSpread(true);
+      setRitualStage((prev) => (prev < 2 ? 2 : prev));
+      if (isRitual) {
+        setIsRitualCompleted(true);
+      }
       setMode(newMode);
       let rev: boolean | undefined = undefined;
       let rev2A: boolean | undefined = isCard2AReversed;
       let rev2B: boolean | undefined = isCard2BReversed;
       let nextMenh: number = menhBranchNumber;
+      let nextDice: number = nguCheDice;
       if (newMode === "thap_tinh") {
         rev = Math.random() < 0.5;
         setIsCard2Reversed(rev);
@@ -8608,36 +9457,150 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       } else if (newMode === "thap_nhi") {
         nextMenh = rollRandomMenhBranch();
         setMenhBranchNumber(nextMenh);
+      } else if (newMode === "ngu_che") {
+        nextDice = rollRandomNguCheDice();
+        setNguCheDice(nextDice);
+        setNguCheCastTimestamp(Date.now());
       }
-      const newCards = drawCardsForMode(newMode, nextMenh);
+      const newCards = drawCardsForMode(newMode, nextMenh, selectedDeckId, nextDice);
       setCards(newCards);
-      recordDrawnSpreadToTemp(newMode, newCards, rev, isRitual, undefined, undefined, {
+      recordDrawnSpreadToTemp(newMode, newCards, rev, isRitual || isRitualCompleted, undefined, undefined, {
         isCard2AReversed: rev2A,
         isCard2BReversed: rev2B,
         menhBranchNumber: nextMenh,
+        nguCheDice: nextDice,
       });
-      const spreadName = SPREAD_MODE_NAMES[newMode] || "Trận Pháp";
-      const menhSuffix =
-        newMode === "thap_nhi"
-          ? ` · ★ Cung Mệnh tự động tại Địa Chi ${TWELVE_BRANCHES_DATA.find((b) => b.number === nextMenh)?.name || nextMenh}`
+
+      const spreadName = isEn
+        ? SPREAD_MODE_EN[newMode]?.name || SPREAD_MODE_NAMES[newMode] || "Spread"
+        : SPREAD_MODE_NAMES[newMode] || "Trận Pháp";
+      const diceItemToast = NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === nextDice) || NGU_CHE_DICE_ITEMS[8];
+      const extraSuffix = isEn
+        ? newMode === "thap_nhi"
+          ? ` · ★ Life Palace: ${TWELVE_BRANCHES_EN[nextMenh]?.name || nextMenh}`
           : newMode === "khong_minh" && newCards[2]
-          ? ` · ★ Lá 3 Quẻ Khổng Minh #${newCards[2].khongMinhOracleNum || ""} (Động Hào ${newCards[2].khongMinhLine || 1}${newCards[2].khongMinhFromMain64 ? " · Random từ 64 Lá Chính" : ""})`
-          : "";
-      setCopiedToast(
-        isRitual
-          ? `✨ Đắc Pháp Tam Kính: ${spreadName}${menhSuffix}!`
-          : `🔮 Đã trải bài: ${spreadName}${menhSuffix}`
-      );
+          ? ` · ★ Card 3 Oracle #${newCards[2].khongMinhOracleNum || ""} (Line ${newCards[2].khongMinhLine || 1})`
+          : newMode === "ngu_che" && newCards[2]
+          ? ` · ★ Card 3 #${newCards[2].hexNumber} · Die #${nextDice}/12 (${NGU_CHE_DICE_EN[nextDice]?.short || ""})`
+          : ""
+        : newMode === "thap_nhi"
+        ? ` · ★ Cung Mệnh tự động tại Địa Chi ${TWELVE_BRANCHES_DATA.find((b) => b.number === nextMenh)?.name || nextMenh}`
+        : newMode === "khong_minh" && newCards[2]
+        ? ` · ★ Lá 3 Quẻ Khổng Minh #${newCards[2].khongMinhOracleNum || ""} (Động Hào ${newCards[2].khongMinhLine || 1}${newCards[2].khongMinhFromMain64 ? " · Random từ 64 Lá Chính" : ""})`
+        : newMode === "ngu_che" && newCards[2]
+        ? ` · ★ Lá 3 Quẻ Chủ #${newCards[2].hexNumber} ${newCards[2].name} · Xí Ngầu #${nextDice}/12 (${diceItemToast.shortLabel})`
+        : "";
+
+      const toastMsg = isRandomRoll
+        ? isEn
+          ? `🎲 Random Spread: ${spreadName} (${newCards.length} cards${extraSuffix})`
+          : `🎲 Random Trận Pháp: ${spreadName} (${newCards.length} lá${extraSuffix})`
+        : isRitual
+        ? isEn
+          ? `✨ Three Bows Complete: ${spreadName}${extraSuffix}!`
+          : `✨ Đắc Pháp Tam Kính: ${spreadName}${extraSuffix}!`
+        : isEn
+        ? `🔮 Drawn: ${spreadName} (${newCards.length} cards${extraSuffix})`
+        : `🔮 Đã chuyển & trải bài: ${spreadName} (${newCards.length} lá${extraSuffix})`;
+
+      setCopiedToast(toastMsg);
+      announceSpreadStatus(toastMsg);
       setTimeout(() => setCopiedToast(null), 3500);
       setTimeout(() => {
         if (requestTickRef.current) requestTickRef.current();
       }, 50);
-      const sec = document.getElementById("destiny-cards");
-      if (sec) {
-        sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (scrollToSpread) {
+        const sec = document.getElementById("destiny-cards");
+        if (sec) {
+          sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       }
     },
-    [isRegisteredMember, onOpenAuthModal, isKeepCards, mode, isCard2AReversed, isCard2BReversed, menhBranchNumber, recordDrawnSpreadToTemp]
+    [
+      hasActiveSpread,
+      isKeepCards,
+      mode,
+      isEn,
+      clearHeroCardPull,
+      isCard2AReversed,
+      isCard2BReversed,
+      menhBranchNumber,
+      nguCheDice,
+      selectedDeckId,
+      isRitualCompleted,
+      recordDrawnSpreadToTemp,
+      announceSpreadStatus,
+    ]
+  );
+
+  /* ── Chuyển chế độ và cuộn mượt xuống khu vực trải bài ── */
+  const handleSwitchModeAndScroll = useCallback(
+    (requestedMode: SpreadMode, isRitual: boolean = false) => {
+      setSpreadChoice(requestedMode);
+      applyDrawnSpreadMode(requestedMode, { isRitual, scrollToSpread: true });
+    },
+    [applyDrawnSpreadMode]
+  );
+
+  /* ── Khi bấm chọn 1 trong 12 trận pháp từ Hero hoặc Command Dock:
+     - Chưa trải bài (!hasActiveSpread): chọn trước trận đó để Lần 2 (Kính Địa) mở đúng trận này
+     - Đã trải bài (hasActiveSpread): chuyển ngay sang trận đó và rút bộ bài mới ── */
+  const handleSelectSpreadOption = useCallback(
+    (requestedMode: SpreadMode, scrollToSpread: boolean = false) => {
+      setSpreadChoice(requestedMode);
+      if (!hasActiveSpread) {
+        const spreadName = isEn
+          ? SPREAD_MODE_EN[requestedMode]?.name || SPREAD_MODE_NAMES[requestedMode] || requestedMode
+          : SPREAD_MODE_NAMES[requestedMode] || "Trận Pháp";
+        const msg =
+          ritualStage === 1
+            ? isEn
+              ? `✦ Pre-selected "${spreadName}" — Tap Step 2 (Earth) to unveil this spread now!`
+              : `✦ Đã chọn trước "${spreadName}" — Nhấn Lần 2 (Kính Địa) để mở ngay trận pháp này!`
+            : isEn
+            ? `✦ Pre-selected "${spreadName}" — Tap Step 1 (Heaven) → Step 2 (Earth) to unveil!`
+            : `✦ Đã chọn trước "${spreadName}" — Nhấn Lần 1 (Kính Thiên) → Lần 2 (Kính Địa) để trải quẻ!`;
+        setCopiedToast(msg);
+        announceSpreadStatus(msg);
+        setTimeout(() => setCopiedToast(null), 3500);
+        return;
+      }
+      applyDrawnSpreadMode(requestedMode, { scrollToSpread });
+    },
+    [hasActiveSpread, ritualStage, isEn, announceSpreadStatus, applyDrawnSpreadMode]
+  );
+
+  /* ── Khi bấm nút 🎲 Random từ Hero hoặc Command Dock:
+     - Chưa trải bài (!hasActiveSpread): kích hoạt chế độ mặc định Random cho Lần 2 (Kính Địa)
+     - Đã trải bài (hasActiveSpread): chọn ngẫu nhiên 1 trận khác trong 12 trận và rút bài mới ngay ── */
+  const handleSelectRandomOption = useCallback(
+    (scrollToSpread: boolean = false) => {
+      setSpreadChoice("random");
+      setIsRandomRolling(true);
+      if (randomRollTimerRef.current) window.clearTimeout(randomRollTimerRef.current);
+      randomRollTimerRef.current = window.setTimeout(() => {
+        setIsRandomRolling(false);
+        randomRollTimerRef.current = null;
+      }, 450);
+
+      if (!hasActiveSpread) {
+        const msg = isEn
+          ? "🎲 Random mode selected — Tap Step 2 (Earth) will automatically pick 1 of the 12 spreads!"
+          : "🎲 Đã chọn chế độ Random — Lần 2 (Kính Địa) sẽ tự động định ngẫu nhiên 1 trong 12 Trận Pháp!";
+        setCopiedToast(msg);
+        announceSpreadStatus(msg);
+        setTimeout(() => setCopiedToast(null), 3500);
+        return;
+      }
+
+      const nextRandomMode = pickRandomSpreadMode(mode, selectedDeckId, "");
+      applyDrawnSpreadMode(nextRandomMode, {
+        scrollToSpread,
+        forceRedraw: true,
+        isRandomRoll: true,
+      });
+    },
+    [hasActiveSpread, isEn, announceSpreadStatus, pickRandomSpreadMode, mode, selectedDeckId, applyDrawnSpreadMode]
   );
 
   /* Tự động mở khóa và trải đúng trận pháp vừa bấm ngay khi thành viên hoàn tất đăng ký / đăng nhập */
@@ -8681,98 +9644,195 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
     });
   }, []);
 
-  /* ── Nhấn Bắt đầu Bốc Quẻ: Random bốc các trận pháp khác nhau và cuộn mượt xuống ô Hương Án Khởi Niệm · Câu Hỏi Chiêm Bốc ── */
-  const handleStartDivinationOrShuffle = useCallback((isRitual: boolean = false) => {
-    // Nếu đang bật giữ nguyên bài: Giữ nguyên các lá bài, chỉ cập nhật trạng thái đắc pháp Tam Kính và cuộn xuống
-    if (isKeepCards) {
-      setIsRitualCompleted(isRitual);
-      if (isRitual) {
-        setCopiedToast("✨ Tam Kính thành công! Đã đắc pháp & giữ nguyên các lá bài hiện tại.");
-      } else {
-        setCopiedToast("🔒 Đang giữ bài: Giữ nguyên các lá bài hiện tại.");
-      }
-      setTimeout(() => setCopiedToast(null), 3500);
-      const sec = document.getElementById("huong-an-khoi-niem") || document.getElementById("user-intent-question-input");
-      if (sec) {
-        sec.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+  /* ── Nghi thức Bắt Đầu Bốc Quẻ 3 Lần Nhấn:
+     - Lần 1 (Kính Thiên): Chọn 1 trong 2 Bộ Bài Kinh Dịch
+     - Lần 2 (Kính Địa): Mở đúng Trận Pháp người dùng chọn trước (hoặc Random 1 trong 12 trận nếu đang ở chế độ Random)
+     - Lần 3 (Kính Nhân): Khai mở nút "Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI" ── */
+  const handleResetThreeStepRitual = useCallback(() => {
+    clearHeroCardPull();
+    setRitualStage(0);
+    setSelectedDeckId(null);
+    setSpreadChoice("random");
+    setHasActiveSpread(false);
+    setIsRitualCompleted(false);
+    setIsKeepCards(false);
+    setCopiedAI(false);
+    setCopiedToast(
+      isEn
+        ? "☯ Returned to the revolving deck — Tap Step 1 (Heaven) to begin a new draw."
+        : "☯ Đã quay về vòng xoay bộ bài — Nhấn Lần 1 (Kính Thiên) để khởi quẻ mới."
+    );
+    setTimeout(() => setCopiedToast(null), 3000);
+  }, [clearHeroCardPull, isEn]);
+
+  const handleStartDivinationOrShuffle = useCallback((_isRitual: boolean = false) => {
+    // LẦN NHẤN 1: KÍNH THIÊN — CHỌN 1 TRONG 2 BỘ BÀI (NẾU ĐÃ CHỌN TRƯỚC THÁP LA DỊCH THÌ DÙNG BỘ CỬU NHỊ 448 LÁ ĐỂ ĐỦ HÀO ĐỘNG)
+    if (ritualStage === 0) {
+      const pickedDeck =
+        spreadChoice === "thap_la"
+          ? RITUAL_DECK_CATALOG[0]
+          : RITUAL_DECK_CATALOG[Math.floor(Math.random() * RITUAL_DECK_CATALOG.length)] || RITUAL_DECK_CATALOG[0];
+      setSelectedDeckId(pickedDeck.id);
+      setHasActiveSpread(false);
+      setIsRitualCompleted(false);
+      setRitualStage(1);
+      const nextSpreadHintVi =
+        spreadChoice !== "random"
+          ? `mở ${SPREAD_MODE_NAMES[spreadChoice] || "Trận Pháp đã chọn"}`
+          : "định ngẫu nhiên 1 trong 12 Trận Pháp";
+      const nextSpreadHintEn =
+        spreadChoice !== "random"
+          ? `unveil ${SPREAD_MODE_EN[spreadChoice]?.name || spreadChoice}`
+          : "randomly pick 1 of the 12 Spreads";
+      setCopiedToast(
+        isEn
+          ? `✦ Step 1/3 · HEAVEN BOW: Selected "${pickedDeck.nameEn}"! Tap Step 2 (Earth) to ${nextSpreadHintEn}.`
+          : `✦ Lần 1/3 · KÍNH THIÊN: Đã chọn "${pickedDeck.nameVi}"! Nhấn tiếp Lần 2 (Kính Địa) để ${nextSpreadHintVi}.`
+      );
+      setTimeout(() => setCopiedToast(null), 4000);
       return;
     }
 
-    setIsRitualCompleted(isRitual);
-    setIsKeepCards(false);
-    // Random bốc sang một trận pháp mới trong 11 trận bài
-    const availableModes = SPREAD_MODES.filter((m) => m !== mode);
-    const randomMode: SpreadMode =
-      !TEMPORARILY_HIDE_OTHER_SPREADS && !isRegisteredMember
-        ? "khong_minh"
-        : availableModes.length > 0
-        ? availableModes[Math.floor(Math.random() * availableModes.length)]
-        : SPREAD_MODES[Math.floor(Math.random() * SPREAD_MODES.length)];
+    // LẦN NHẤN 2: KÍNH ĐỊA — MỞ ĐÚNG TRẬN PHÁP ĐÃ CHỌN HOẶC RANDOM 1 TRONG 12 TRẬN PHÁP & RÚT BÀI
+    if (ritualStage === 1) {
+      const chosenMode: SpreadMode =
+        spreadChoice !== "random"
+          ? spreadChoice
+          : pickRandomSpreadMode(mode, selectedDeckId, userIntentQuestion);
 
-    setMode(randomMode);
-    let rev: boolean | undefined = undefined;
-    let rev2A: boolean | undefined = isCard2AReversed;
-    let rev2B: boolean | undefined = isCard2BReversed;
-    let nextMenh: number = menhBranchNumber;
-    if (randomMode === "thap_tinh") {
-      rev = Math.random() < 0.5;
-      setIsCard2Reversed(rev);
-    } else if (randomMode === "thap_nhat") {
-      rev2A = Math.random() < 0.5;
-      rev2B = Math.random() < 0.5;
-      setIsCard2AReversed(rev2A);
-      setIsCard2BReversed(rev2B);
-    } else if (randomMode === "thap_nhi") {
-      nextMenh = rollRandomMenhBranch();
-      setMenhBranchNumber(nextMenh);
+      setMode(chosenMode);
+      let rev: boolean | undefined = undefined;
+      let rev2A: boolean | undefined = isCard2AReversed;
+      let rev2B: boolean | undefined = isCard2BReversed;
+      let nextMenh: number = menhBranchNumber;
+      let nextDice: number = nguCheDice;
+      if (chosenMode === "thap_tinh") {
+        rev = Math.random() < 0.5;
+        setIsCard2Reversed(rev);
+      } else if (chosenMode === "thap_nhat") {
+        rev2A = Math.random() < 0.5;
+        rev2B = Math.random() < 0.5;
+        setIsCard2AReversed(rev2A);
+        setIsCard2BReversed(rev2B);
+      } else if (chosenMode === "thap_nhi") {
+        nextMenh = rollRandomMenhBranch();
+        setMenhBranchNumber(nextMenh);
+      } else if (chosenMode === "ngu_che") {
+        nextDice = rollRandomNguCheDice();
+        setNguCheDice(nextDice);
+        setNguCheCastTimestamp(Date.now());
+      }
+      const newDrawnCards = drawCardsForMode(chosenMode, nextMenh, selectedDeckId, nextDice);
+      setCards(newDrawnCards);
+      setHasActiveSpread(true);
+      setIsKeepCards(false);
+      setRitualStage(2);
+      recordDrawnSpreadToTemp(chosenMode, newDrawnCards, rev, false, undefined, undefined, {
+        isCard2AReversed: rev2A,
+        isCard2BReversed: rev2B,
+        menhBranchNumber: nextMenh,
+        nguCheDice: nextDice,
+      });
+      setTimeout(() => {
+        if (requestTickRef.current) requestTickRef.current();
+      }, 50);
+
+      const spreadName = isEn ? SPREAD_MODE_EN[chosenMode]?.name || chosenMode : SPREAD_MODE_NAMES[chosenMode] || "Trận Pháp";
+      const diceExtra =
+        chosenMode === "ngu_che"
+          ? isEn
+            ? ` · Die #${nextDice}/12 (${NGU_CHE_DICE_EN[nextDice]?.short || ""})`
+            : ` · Xí Ngầu #${nextDice}/12 (${NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === nextDice)?.shortLabel || ""})`
+          : "";
+      const modeVerbVi = spreadChoice !== "random" ? "Đã trải đúng trận đã chọn" : "Đã định ngẫu nhiên";
+      const modeVerbEn = spreadChoice !== "random" ? "Unveiled your chosen" : "Randomly drew";
+      const step2Msg = isEn
+        ? `✦ Step 2/3 · EARTH BOW: ${modeVerbEn} "${spreadName}" (${newDrawnCards.length} cards${diceExtra})! Tap Step 3 (Human) to unlock Copy Reading.`
+        : `✦ Lần 2/3 · KÍNH ĐỊA: ${modeVerbVi} "${spreadName}" (${newDrawnCards.length} lá${diceExtra})! Nhấn tiếp Lần 3 (Kính Nhân) để mở Chép Quẻ & Câu Hỏi.`;
+      setCopiedToast(step2Msg);
+      announceSpreadStatus(step2Msg);
+      setTimeout(() => setCopiedToast(null), 4200);
+      return;
     }
-    const newDrawnCards = drawCardsForMode(randomMode, nextMenh);
-    setCards(newDrawnCards);
-    recordDrawnSpreadToTemp(randomMode, newDrawnCards, rev, isRitual, undefined, undefined, {
-      isCard2AReversed: rev2A,
-      isCard2BReversed: rev2B,
-      menhBranchNumber: nextMenh,
-    });
-    setTimeout(() => {
-      if (requestTickRef.current) requestTickRef.current();
-    }, 50);
 
-    const sec = document.getElementById("huong-an-khoi-niem") || document.getElementById("user-intent-question-input");
-    if (sec) {
-      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    // LẦN NHẤN 3: KÍNH NHÂN — KHAI MỞ NÚT "CHÉP TOÀN BỘ QUẺ BÀI & CÂU HỎI CHO AI"
+    if (ritualStage === 2) {
+      setRitualStage(3);
+      setIsRitualCompleted(true);
+      try {
+        localStorage.setItem("cuunhi_dragon_awake_date_v1", getTodayDragonDateKey());
+      } catch {}
+      setDragonWakeState("awake");
+      setIsDragonUnlocked(true);
+      setCopiedToast(
+        isEn
+          ? "✨ Step 3/3 · HUMAN BOW COMPLETE: Unlocked “Copy Full Reading & Question for AI”!"
+          : "✨ Lần 3/3 · KÍNH NHÂN ĐẮC PHÁP: Đã mở “Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI”!"
+      );
+      setTimeout(() => setCopiedToast(null), 4200);
+      return;
     }
 
-    const spreadName = SPREAD_MODE_NAMES[randomMode] || "Trận Pháp";
-    const menhSuffix =
-      randomMode === "thap_nhi"
-        ? ` · ★ Cung Mệnh tự động tại Chi ${TWELVE_BRANCHES_DATA.find((b) => b.number === nextMenh)?.name || nextMenh}`
-        : randomMode === "khong_minh" && newDrawnCards[2]
-        ? ` · ★ Lá 3 Quẻ Khổng Minh #${newDrawnCards[2].khongMinhOracleNum || ""} (Động Hào ${newDrawnCards[2].khongMinhLine || 1}${newDrawnCards[2].khongMinhFromMain64 ? " · Random từ 64 Lá Chính" : ""})`
-        : "";
-    if (isRitual) {
-      setCopiedToast(`✨ Đắc Pháp Tam Kính: Đã bốc ${spreadName}${menhSuffix}!`);
-    } else {
-      setCopiedToast(`🔮 Đã bốc: ${spreadName}${menhSuffix}`);
-    }
-    setTimeout(() => setCopiedToast(null), 3500);
-  }, [isRegisteredMember, isKeepCards, mode, isCard2AReversed, isCard2BReversed, menhBranchNumber, recordDrawnSpreadToTemp]);
-
-  /* ── Đổi quẻ nhanh ngay tại Huyền Đàn trên Hero (không cuộn trang) ── */
-  const handleQuickShuffleInPlace = useCallback(() => {
+    // Nếu đã ở bước 3 mà bấm lại hàm này thì khởi lại chu trình Tam Kính mới từ bước 1 (Kính Thiên)
+    const freshDeck =
+      spreadChoice === "thap_la"
+        ? RITUAL_DECK_CATALOG[0]
+        : RITUAL_DECK_CATALOG[Math.floor(Math.random() * RITUAL_DECK_CATALOG.length)] || RITUAL_DECK_CATALOG[0];
     clearHeroCardPull();
+    setSelectedDeckId(freshDeck.id);
+    setHasActiveSpread(false);
+    setIsRitualCompleted(false);
+    setCopiedAI(false);
+    setRitualStage(1);
+    setCopiedToast(
+      isEn
+        ? `✦ New Draw · Step 1/3 (Heaven): Selected "${freshDeck.nameEn}"! Tap Step 2 (Earth) next.`
+        : `✦ Lượt mới · Lần 1/3 (Kính Thiên): Đã chọn "${freshDeck.nameVi}"! Nhấn Lần 2 (Kính Địa) để mở Trận Pháp.`
+    );
+    setTimeout(() => setCopiedToast(null), 4000);
+  }, [
+    ritualStage,
+    selectedDeckId,
+    spreadChoice,
+    pickRandomSpreadMode,
+    userIntentQuestion,
+    mode,
+    isCard2AReversed,
+    isCard2BReversed,
+    menhBranchNumber,
+    nguCheDice,
+    recordDrawnSpreadToTemp,
+    getTodayDragonDateKey,
+    clearHeroCardPull,
+    announceSpreadStatus,
+    isEn,
+  ]);
+
+  /* ── Nút trên đầu Thiên Bàn: Nếu chưa đủ 3 bước thì tiến 1 bước Tam Kính; nếu đã mở trận thì đổi quẻ nhanh trong trận ── */
+  const handleQuickShuffleInPlace = useCallback(() => {
+    if (ritualStage < 3) {
+      handleStartDivinationOrShuffle(false);
+      return;
+    }
+    clearHeroCardPull();
+    setHasActiveSpread(true);
     setIsQuickShuffling(true);
     setIsKeepCards(false);
     const nextMenh = mode === "thap_nhi" ? rollRandomMenhBranch() : menhBranchNumber;
+    const nextDice = mode === "ngu_che" ? rollRandomNguCheDice() : nguCheDice;
     if (mode === "thap_nhi") {
       setMenhBranchNumber(nextMenh);
+    } else if (mode === "ngu_che") {
+      setNguCheDice(nextDice);
+      setNguCheCastTimestamp(Date.now());
     }
-    const freshCards = drawCardsForMode(mode, nextMenh);
+    const freshCards = drawCardsForMode(mode, nextMenh, selectedDeckId, nextDice);
     setCards(freshCards);
     recordDrawnSpreadToTemp(mode, freshCards, isCard2Reversed, isRitualCompleted, undefined, undefined, {
       isCard2AReversed,
       isCard2BReversed,
       menhBranchNumber: nextMenh,
+      nguCheDice: nextDice,
     });
     window.setTimeout(() => {
       requestTickRef.current?.();
@@ -8780,7 +9840,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
     window.setTimeout(() => {
       setIsQuickShuffling(false);
     }, 450);
-  }, [mode, menhBranchNumber, isCard2Reversed, isRitualCompleted, isCard2AReversed, isCard2BReversed, recordDrawnSpreadToTemp, clearHeroCardPull]);
+  }, [ritualStage, handleStartDivinationOrShuffle, mode, selectedDeckId, menhBranchNumber, nguCheDice, isCard2Reversed, isRitualCompleted, isCard2AReversed, isCard2BReversed, recordDrawnSpreadToTemp, clearHeroCardPull]);
 
   /* ── Coin Toss Handler ── */
   const handleTossCoin = () => {
@@ -8816,21 +9876,23 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
     setOracleResult(null);
   };
 
-  /* ── Hướng Dẫn Sử Dụng Tương Tác Trang Chủ (Driver.js Product Tour 7 Bước · Tự Động Chạy Lần Đầu) ── */
+  /* ── Hướng Dẫn Ban Đầu Khi Mới Vào Web (Driver.js 4 Bước · Tự Động Mở Lần Đầu Truy Cập) ── */
   const activeDriverRef = useRef<ReturnType<typeof driver> | null>(null);
+  const isTourUnmountingRef = useRef<boolean>(false);
 
   const handleStartUserGuideTour = useCallback(() => {
-    const FIRST_VISIT_GUIDE_KEY = "cuunhi_user_guide_first_visit_v2";
-    try {
-      localStorage.setItem(FIRST_VISIT_GUIDE_KEY, "1");
-    } catch {}
+    const FIRST_VISIT_GUIDE_KEY = "cuunhi_onboarding_first_visit_v5";
 
     if (activeDriverRef.current?.isActive()) {
+      isTourUnmountingRef.current = true;
       activeDriverRef.current.destroy();
+      isTourUnmountingRef.current = false;
     }
 
+    const isDesktopView = typeof window !== "undefined" && window.innerWidth >= 1024;
+    let didUserInteractWithTour = false;
+
     const getStartDivinationElement = (): Element => {
-      const isDesktopView = typeof window !== "undefined" && window.innerWidth >= 1024;
       const primaryId = isDesktopView ? "btn-hero-start-divination" : "btn-hero-mobile-start-divination";
       return (
         document.getElementById(primaryId) ||
@@ -8840,26 +9902,154 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       );
     };
 
+    const markGuideSeen = () => {
+      try {
+        localStorage.setItem(FIRST_VISIT_GUIDE_KEY, "1");
+      } catch {}
+    };
+
     const driverObj = driver({
       showProgress: true,
       animate: true,
       smoothScroll: true,
       allowClose: true,
-      overlayColor: "#0A0806",
-      overlayOpacity: 0.22,
+      disableActiveInteraction: false,
+      overlayColor: "#080604",
+      overlayOpacity: 0.42,
       stagePadding: 8,
       stageRadius: 16,
-      popoverOffset: 12,
+      popoverOffset: 14,
       popoverClass: "cuunhi-driver-popover",
       progressText: "{{current}} / {{total}}",
       nextBtnText: isEn ? "Next →" : "Tiếp →",
       prevBtnText: isEn ? "← Back" : "← Trước",
-      doneBtnText: isEn ? "Done ✦" : "Xong ✦",
+      doneBtnText: isEn ? "Begin ✦" : "Bắt đầu ngay ✦",
+      onNextClick: () => {
+        didUserInteractWithTour = true;
+        if (driverObj.isLastStep()) {
+          markGuideSeen();
+        }
+        driverObj.moveNext();
+      },
+      onPrevClick: () => {
+        didUserInteractWithTour = true;
+        driverObj.movePrevious();
+      },
+      onCloseClick: () => {
+        didUserInteractWithTour = true;
+        markGuideSeen();
+        driverObj.destroy();
+      },
+      onDestroyStarted: () => {
+        if (!isTourUnmountingRef.current) {
+          didUserInteractWithTour = true;
+          markGuideSeen();
+        }
+        driverObj.destroy();
+      },
       onDestroyed: () => {
         document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
         activeDriverRef.current = null;
+        if (didUserInteractWithTour && !isTourUnmountingRef.current) {
+          const firstQuestionEl = document.getElementById("user-intent-question-input") as HTMLElement | null;
+          firstQuestionEl?.focus({ preventScroll: true });
+        }
       },
       steps: [
+        {
+          element: "#huong-an-khoi-niem",
+          onHighlightStarted: () => {
+            document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
+            if (typeof window !== "undefined" && window.scrollY > 40) {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          },
+          popover: {
+            title: isEn
+              ? "✦ Step 1 · Enter Your 4-Step Inquiry"
+              : "印 Bước 1 · Nhập Tâm Niệm Theo 4 Ý Dễ Hiểu",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">1 → 4</span>
+                    <span>Jot down <strong>1. Initial question</strong> · <strong>2. Current position</strong> (occupation / family or romantic tie) · <strong>3. Specific options</strong> · <strong>4. Constraints &amp; timeframe</strong>.</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">🎙️ Fast Fill</span>
+                    <span>Tap any <strong>Everyday Sample</strong> chip below to see how to phrase it, or tap <strong>🎙️ Speak</strong> to dictate directly into the active box.</span>
+                  </div>
+                </div>
+              </div>
+            `
+              : `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">4 Ý Thực Tế</span>
+                    <span>Ghi ngắn gọn: <strong>1. Câu hỏi ban đầu</strong> · <strong>2. Vị thế hiện tại</strong> (nghề nghiệp / quan hệ cha con, họ hàng, người yêu) · <strong>3. Phương án cân nhắc</strong> · <strong>4. Ràng buộc &amp; thời gian</strong>.</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">🎙️ Điền nhanh</span>
+                    <span>Bấm các thẻ <strong>Ví dụ mẫu dễ hiểu</strong> để tham khảo sẵn, hoặc bấm <strong>🎙️ Nói vào ô đang chọn</strong> để đọc bằng giọng nói.</span>
+                  </div>
+                </div>
+              </div>
+            `,
+            side: isDesktopView ? "right" : "bottom",
+            align: "start",
+          },
+        },
+        {
+          element: "#thien-ban-huyen-dan",
+          onHighlightStarted: () => {
+            document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
+            if (typeof window !== "undefined" && window.scrollY > 40) {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          },
+          popover: {
+            title: isEn
+              ? "☯ Step 2 · Revolving Celestial Wheel"
+              : "☯ Bước 2 · Thiên Bàn & Vòng Xoay Lá Bài",
+            description: isEn
+              ? `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">2 Decks</span>
+                    <span>Cards revolve one by one across the stage — combining the <strong>Cuu Nhi Deck</strong> (full 448 Hexagram &amp; Line cards) and <strong>Deck 1</strong> (64 root hexagrams).</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">🔍 Inspect</span>
+                    <span>Tap <strong>Pause</strong> or click any spinning card directly to inspect both Front &amp; Back art before drawing.</span>
+                  </div>
+                </div>
+              </div>
+            `
+              : `
+              <div class="cuunhi-guide-body">
+                <div class="cuunhi-guide-card">
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">2 Bộ Bài</span>
+                    <span>Khi mới vào trang, vòng tròn lớn xoay từng lá bài qua màn hình từ <strong>Bộ Cửu Nhị</strong> (trọn 448 lá Quẻ &amp; Hào) và <strong>Bộ 1</strong> (64 lá quẻ gốc).</span>
+                  </div>
+                  <div class="cuunhi-guide-divider"></div>
+                  <div class="cuunhi-guide-row">
+                    <span class="cuunhi-guide-pill">🔍 Soi thẻ</span>
+                    <span>Bấm <strong>Tạm dừng</strong> hoặc <strong>nhấp trực tiếp vào bất kỳ lá bài nào</strong> đang xoay để chiêm ngưỡng 2 mặt trước khi bốc quẻ.</span>
+                  </div>
+                </div>
+              </div>
+            `,
+            side: isDesktopView ? "left" : "bottom",
+            align: "center",
+          },
+        },
         {
           element: getStartDivinationElement,
           onHighlightStarted: () => {
@@ -8869,335 +10059,77 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               window.scrollTo({ top: 0, behavior: "smooth" });
             }
             window.setTimeout(() => {
-              requestTickRef.current?.();
               driverObj.refresh();
-            }, 80);
-            window.setTimeout(() => {
-              requestTickRef.current?.();
-              driverObj.refresh();
-            }, 240);
-            window.setTimeout(() => {
-              requestTickRef.current?.();
-              driverObj.refresh();
-            }, 450);
+            }, 90);
           },
           onDeselected: () => {
             document.body.classList.remove("cuunhi-tour-step-1");
           },
           popover: {
-            title: isEn ? "☯ Step 1 · Start Divination & Dedicated Decks" : "☯ Bước 1 · Nút Bốc Quẻ & Luật Bộ Riêng",
+            title: isEn
+              ? "✦ Step 3 · Tap 3 Times to Draw & Copy"
+              : "✦ Bước 3 · Nhấn 3 Lần Để Khởi Quẻ Tam Tài",
             description: isEn
               ? `
               <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-loc">
-                  <span class="cuunhi-guide-loc-badge">LOCATION</span>
-                  <span>The <strong>“☯ Start Divination”</strong> button highlighted in gold at the top of the page.</span>
-                </div>
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">👆 1 Tap</span>
-                    <span><strong>Quick Draw:</strong> Randomly draws 1 of <strong>11 sacred spreads</strong> <em>(uncheck <strong>✓ Keep Cards</strong> to redraw today)</em>.</span>
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">① Heaven</span>
+                    <span><strong>Tap 1:</strong> Selects 1 of the 2 sacred decks (<strong>Cuu Nhi 448-card</strong> or <strong>Deck 1 64-card</strong>).</span>
                   </div>
                   <div class="cuunhi-guide-divider"></div>
                   <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">✨ Hold 3s × 3</span>
-                    <span><strong>Three Bows Ritual:</strong> Hold for 3s across <span class="cuunhi-gold-tag">Heaven</span> ➔ <span class="cuunhi-gold-tag">Earth</span> ➔ <span class="cuunhi-gold-tag">Human</span> to unlock the complete <strong>64-Hexagram Encyclopedia</strong>.</span>
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">② Earth</span>
+                    <span><strong>Tap 2:</strong> Unveils your chosen spread (or randomly picks from all 12 spreads if <strong>Random</strong> is active).</span>
                   </div>
                   <div class="cuunhi-guide-divider"></div>
                   <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">🎴 448 Cards</span>
-                    <span>Each position draws from its own dedicated deck combining <strong>384 Moving Lines + 64 Main Hexagrams</strong>.</span>
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">③ Human</span>
+                    <span><strong>Tap 3:</strong> Unlocks <strong>“⚡ Copy Full Reading &amp; Question for AI”</strong> for deep consultation with <strong>Little Dragon Cuu Nhi</strong>.</span>
                   </div>
                 </div>
-                <button type="button" id="cuunhi-tour-try-draw-btn" class="cuunhi-guide-action-btn">
-                  🎲 Try Drawing a Fresh Spread →
-                </button>
               </div>
             `
               : `
               <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-loc">
-                  <span class="cuunhi-guide-loc-badge">VỊ TRÍ</span>
-                  <span>Nút <strong>“☯ Bắt Đầu Bốc Quẻ”</strong> đang sáng viền vàng ngay đầu trang chủ.</span>
-                </div>
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">👆 Bấm 1 lần</span>
-                    <span><strong>Bốc nhanh:</strong> Rút ngẫu nhiên 1 trong <strong>11 trận pháp</strong> <em>(tắt <strong>✓ Giữ nguyên</strong> nếu muốn đổi bài trong ngày)</em>.</span>
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">Lần 1 · Kính Thiên</span>
+                    <span>Trí Tuệ Cửu Nhị chọn ngẫu nhiên 1 trong 2 bộ bài (<strong>Bộ Cửu Nhị</strong> hoặc <strong>Bộ 1</strong>).</span>
                   </div>
                   <div class="cuunhi-guide-divider"></div>
                   <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">✨ Đè giữ 3s × 3</span>
-                    <span><strong>Tam Kính:</strong> Đè giữ 3 giây qua <span class="cuunhi-gold-tag">Kính Thiên</span> ➔ <span class="cuunhi-gold-tag">Kính Địa</span> ➔ <span class="cuunhi-gold-tag">Kính Nhân</span> để mở khóa <strong>100% Bách Khoa 64 Quẻ</strong>.</span>
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">Lần 2 · Kính Địa</span>
+                    <span>Mở đúng <strong>Trận Pháp</strong> bạn đã chọn trước (hoặc tự động <strong>Random</strong> 1 trong 12 trận) và trải các lá bài ra bàn chiêm nghiệm.</span>
                   </div>
                   <div class="cuunhi-guide-divider"></div>
                   <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">🎴 448 Lá</span>
-                    <span>Mỗi vị trí là <strong>1 bộ bài riêng</strong> gộp <strong>384 Hào Từ + 64 Quẻ Chính</strong> (448 lá chia đều tỷ lệ).</span>
+                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">Lần 3 · Kính Nhân</span>
+                    <span>Mở nút <strong>“⚡ Chép Toàn Bộ Quẻ Bài &amp; Câu Hỏi Cho AI”</strong> để luận giải chuyên sâu cùng <strong>Tiểu Long Cửu Nhị</strong>.</span>
                   </div>
                 </div>
-                <button type="button" id="cuunhi-tour-try-draw-btn" class="cuunhi-guide-action-btn">
-                  🎲 Bốc Thử Quẻ Mới Ngay →
-                </button>
               </div>
             `,
-            side: "bottom",
+            side: "top",
             align: "start",
-            onPopoverRender: (popover) => {
-              const tryBtn = popover.wrapper.querySelector("#cuunhi-tour-try-draw-btn");
-              if (tryBtn) {
-                tryBtn.addEventListener("click", () => {
-                  setIsKeepCards(false);
-                  setIsRitualCompleted(false);
-                  const availableModes = SPREAD_MODES.filter((m) => m !== mode);
-                  const randomMode: SpreadMode =
-                    !TEMPORARILY_HIDE_OTHER_SPREADS && !isRegisteredMember
-                      ? "khong_minh"
-                      : availableModes.length > 0
-                      ? availableModes[Math.floor(Math.random() * availableModes.length)]
-                      : SPREAD_MODES[Math.floor(Math.random() * SPREAD_MODES.length)];
-                  setMode(randomMode);
-                  let rev: boolean | undefined = undefined;
-                  let rev2A: boolean | undefined = isCard2AReversed;
-                  let rev2B: boolean | undefined = isCard2BReversed;
-                  let nextMenh: number = menhBranchNumber;
-                  if (randomMode === "thap_tinh") {
-                    rev = Math.random() < 0.5;
-                    setIsCard2Reversed(rev);
-                  } else if (randomMode === "thap_nhat") {
-                    rev2A = Math.random() < 0.5;
-                    rev2B = Math.random() < 0.5;
-                    setIsCard2AReversed(rev2A);
-                    setIsCard2BReversed(rev2B);
-                  } else if (randomMode === "thap_nhi") {
-                    nextMenh = rollRandomMenhBranch();
-                    setMenhBranchNumber(nextMenh);
-                  }
-                  const newDrawnCards = drawCardsForMode(randomMode, nextMenh);
-                  setCards(newDrawnCards);
-                  recordDrawnSpreadToTemp(randomMode, newDrawnCards, rev, false, undefined, undefined, {
-                    isCard2AReversed: rev2A,
-                    isCard2BReversed: rev2B,
-                    menhBranchNumber: nextMenh,
-                  });
-                  const spreadName = SPREAD_MODE_NAMES[randomMode] || "Trận Pháp";
-                  const menhSuffix =
-                    randomMode === "thap_nhi"
-                      ? ` (★ Cung Mệnh tại Chi ${TWELVE_BRANCHES_DATA.find((b) => b.number === nextMenh)?.name || nextMenh})`
-                      : "";
-                  setCopiedToast(`🔮 Đã bốc mới: ${spreadName}${menhSuffix} — Mời bạn xem bài ở Bước 2!`);
-                  setTimeout(() => setCopiedToast(null), 3500);
-                  setTimeout(() => {
-                    requestTickRef.current?.();
-                    driverObj.moveNext();
-                  }, 60);
-                });
-              }
-            },
-          },
-        },
-        {
-          element: "#destiny-tour-frame",
-          onHighlightStarted: () => {
-            document.body.classList.remove("cuunhi-tour-step-1");
-            document.body.classList.add("cuunhi-tour-step-cards");
-            const frameEl = document.getElementById("destiny-tour-frame") || document.getElementById("destiny-cards");
-            if (frameEl) {
-              frameEl.scrollIntoView({ behavior: "smooth", block: "center" });
-            }
-            window.setTimeout(() => {
-              requestTickRef.current?.();
-              driverObj.refresh();
-            }, 150);
-            window.setTimeout(() => {
-              requestTickRef.current?.();
-              driverObj.refresh();
-            }, 380);
-          },
-          onDeselected: () => {
-            document.body.classList.remove("cuunhi-tour-step-cards");
-          },
-          popover: {
-            title: isEn ? "🃏 Step 2 · Inspect Both Sides · Flip & Life Palace" : "🃏 Bước 2 · Soi Thẻ 2 Mặt · Đổi Chiều & Cung Mệnh",
-            description: isEn
-              ? `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-card-desc">
-                    • <strong>Click any card</strong> to open the <strong>Two-Sided Card Viewer</strong> (Hexagram Art, Judgment/Line Text, &amp; Full Encyclopedia).<br/>
-                    • <strong>10 &amp; 11-Card Spreads:</strong> Click the <span class="cuunhi-gold-tag">🔄</span> badge above <strong>Card 2 / 2A / 2B</strong> to flip Upright ↔ Reversed.<br/>
-                    • <strong>12-Card Spread:</strong> <span class="cuunhi-gold-tag">★ Life Palace</span> is highlighted in gold across the 12 Earthly Branches.
-                  </div>
-                </div>
-              </div>
-            `
-              : `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-card-desc">
-                    • <strong>Nhấp vào lá bài bất kỳ</strong> để mở <strong>Hộp Gấm 2 Mặt</strong> (Quẻ Tượng, Thoán/Hào Từ, <strong>Bộ Riêng #N</strong> &amp; Bách Khoa).<br/>
-                    • <strong>Trận 10 &amp; 11 Lá:</strong> Bấm nhãn <span class="cuunhi-gold-tag">🔄</span> trên đầu <strong>Lá 2 / 2A / 2B</strong> để lật chiều Xuôi ↔ Ngược.<br/>
-                    • <strong>Trận 12 Lá:</strong> <span class="cuunhi-gold-tag">★ Cung Mệnh</span> tự động random viền vàng trên 12 Địa Chi.
-                  </div>
-                </div>
-              </div>
-            `,
-            side: "bottom",
-            align: "end",
-          },
-        },
-        {
-          element: "#huong-an-khoi-niem",
-          onHighlightStarted: () => {
-            document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
-          },
-          popover: {
-            title: isEn ? "✦ Step 3 · Incense Altar & Your Question" : "印 Bước 3 · Hương Án Khởi Niệm",
-            description: isEn
-              ? `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-card-desc">
-                    • <strong>Type your question</strong> or tap <strong>🎙️ Speak Question</strong> to dictate in English.<br/>
-                    • Your intention is automatically bundled with your spread when copying or consulting <strong>Little Dragon Cuu Nhi</strong>.
-                  </div>
-                </div>
-              </div>
-            `
-              : `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-card-desc">
-                    • <strong>Gõ câu hỏi</strong> sự việc đang trăn trở hoặc bấm <strong>🎙️ Nói câu hỏi</strong> bằng tiếng Việt.<br/>
-                    • Tâm niệm sẽ tự động đính kèm vào toàn bộ trận bài khi sao chép luận giải cùng <strong>Tiểu Long Cửu Nhị</strong>.
-                  </div>
-                </div>
-              </div>
-            `,
-            side: "top",
-            align: "center",
-          },
-        },
-        ...(!TEMPORARILY_HIDE_OTHER_SPREADS
-          ? [
-              {
-                element: "#cuunhi-spread-selector-grid",
-                onHighlightStarted: () => {
-                  document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
-                },
-                popover: {
-                  title: isEn
-                    ? "✦ Step 4 · Switch Across 11 Spreads"
-                    : "✦ Bước 4 · Chọn Nhanh 10 Trận Pháp",
-                  description: isEn
-                    ? `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">1 → 12 Cards</span>
-                    <span>Choose Single, Yin-Yang, Three Powers, Five Elements, Seven Stars, Nine Palaces, Ten Stars, Extended, 12 Palaces, or I Ching Tarot Array.</span>
-                  </div>
-                </div>
-              </div>
-            `
-                    : `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">1 → 12 Lá</span>
-                    <span>Chọn nhanh Đơn Quẻ, Âm Dương, Tam Tài, Ngũ Hành, Thất Tinh, Cửu Cung, Thập Tinh, Mở Rộng, 12 Cung hoặc Tháp La Dịch.</span>
-                  </div>
-                </div>
-              </div>
-            `,
-                  side: "top" as const,
-                  align: "center" as const,
-                },
-              },
-            ]
-          : []),
-        {
-          element: "#cuunhi-command-dock-controls",
-          popover: {
-            title: isEn
-              ? `🔒 Step ${TEMPORARILY_HIDE_OTHER_SPREADS ? 4 : 5} · Keep Daily Spread · Save & History`
-              : `🔒 Bước ${TEMPORARILY_HIDE_OTHER_SPREADS ? 4 : 5} · Giữ Bài Theo Ngày · Lưu & Mở Quẻ`,
-            description: isEn
-              ? `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">✓ Keep Cards</span>
-                    <span>Keeps your drawn spread fixed across reloads. <strong>Uncheck</strong> anytime to draw a brand-new set of cards.</span>
-                  </div>
-                  <div class="cuunhi-guide-divider"></div>
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">💾 Save · Temp</span>
-                    <span>Bookmark meaningful readings or revisit spreads drawn earlier today.</span>
-                  </div>
-                </div>
-              </div>
-            `
-              : `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">✓ Giữ nguyên</span>
-                    <span>Trận bài hiện tại được <strong>giữ cố định suốt cả ngày</strong> dù tải lại trang; qua ngày mới mới tự đổi trận khác. <strong>Tắt đi</strong> khi muốn bốc lại bài mới.</span>
-                  </div>
-                  <div class="cuunhi-guide-divider"></div>
-                  <div class="cuunhi-guide-row">
-                    <span class="cuunhi-guide-pill">💾 Lưu · Quẻ Tạm</span>
-                    <span>Lưu/Mở trải bài cá nhân hoặc tra lại danh sách các quẻ đã rút tạm trong ngày.</span>
-                  </div>
-                </div>
-              </div>
-            `,
-            side: "top",
-            align: "center",
-          },
-        },
-        {
-          element: "#btn-copy-all-for-ai",
-          popover: {
-            title: isEn
-              ? `⚡ Step ${TEMPORARILY_HIDE_OTHER_SPREADS ? 5 : 6} · Copy Full Spread & Question`
-              : `⚡ Bước ${TEMPORARILY_HIDE_OTHER_SPREADS ? 5 : 6} · Chép Toàn Bộ Quẻ Bài & Câu Hỏi`,
-            description: isEn
-              ? `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-card-desc">
-                    One-click copy of every drawn card, moving line, and your question in structured English ready for deep reading with <strong>Little Dragon Cuu Nhi</strong>.
-                  </div>
-                </div>
-              </div>
-            `
-              : `
-              <div class="cuunhi-guide-body">
-                <div class="cuunhi-guide-card">
-                  <div class="cuunhi-guide-card-desc">
-                    Sao chép <strong>1 chạm</strong> toàn bộ các lá bài đang trải <em>(kèm thế 2A/2B hoặc 12 Cung &amp; ★ Cung Mệnh)</em> cùng câu hỏi Hương Án để luận giải cùng <strong>Tiểu Long Cửu Nhị</strong> <em>(trích 100% Bách Khoa khi đạt Tam Kính)</em>.
-                  </div>
-                </div>
-              </div>
-            `,
-            side: "top",
-            align: "center",
           },
         },
         {
           element: "#btn-capture-cards-snapshot",
+          onHighlightStarted: () => {
+            document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
+          },
           popover: {
             title: isEn
-              ? `📸 Step ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} · Capture High-Res Spread Image`
-              : `📸 Bước ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} · Chụp Hình Trọn Bộ Thẻ Bài`,
+              ? "📸 Step 4 · Capture Snapshot & Save Readings"
+              : "📸 Bước 4 · Chụp Hình & Lưu Trải Bài",
             description: isEn
               ? `
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
-                    Export a crisp <strong>PNG snapshot</strong> of your complete spread (1 to 12 cards with English labels) to save or share.
+                    • After laying out your spread, tap <strong>Capture Spread</strong> in the top bar to download a crisp PNG image, or scroll down to <strong>Save / Reopen</strong> readings anytime.<br/>
+                    • Tap <strong>🧭 Guide</strong> in the header whenever you wish to replay this walkthrough.
                   </div>
                 </div>
               </div>
@@ -9206,7 +10138,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               <div class="cuunhi-guide-body">
                 <div class="cuunhi-guide-card">
                   <div class="cuunhi-guide-card-desc">
-                    Nút ở góc phải thanh trên cùng giúp xuất ảnh <strong>PNG sắc nét</strong> trọn bộ trận pháp <em>(1 đến 12 lá kèm nhãn vị trí &amp; ★ Cung Mệnh)</em> để tải về máy hoặc chia sẻ.
+                    • Sau khi trải bài ở Lần 2, bấm <strong>Chụp hình thẻ bài</strong> trên thanh đầu trang để tải ảnh PNG sắc nét, hoặc cuộn xuống dưới để <strong>Lưu Quẻ / Xem Quẻ Tạm</strong>.<br/>
+                    • Bạn có thể bấm nút <strong>🧭 Hướng dẫn</strong> trên đầu trang bất cứ lúc nào để xem lại.
                   </div>
                 </div>
               </div>
@@ -9220,15 +10153,15 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
     activeDriverRef.current = driverObj;
     driverObj.drive();
-  }, [isEn, mode, isCard2AReversed, isCard2BReversed, menhBranchNumber, recordDrawnSpreadToTemp]);
+  }, [isEn]);
 
   const startTourRef = useRef(handleStartUserGuideTour);
   startTourRef.current = handleStartUserGuideTour;
 
-  /* Tự động khởi chạy Hướng Dẫn Sử Dụng khi người dùng lần đầu tiên truy cập web */
+  /* Tự động mở Hướng Dẫn Ban Đầu khi người dùng mới vào web */
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const FIRST_VISIT_GUIDE_KEY = "cuunhi_user_guide_first_visit_v2";
+    const FIRST_VISIT_GUIDE_KEY = "cuunhi_onboarding_first_visit_v5";
     let hasSeenGuide = false;
     try {
       hasSeenGuide = Boolean(localStorage.getItem(FIRST_VISIT_GUIDE_KEY));
@@ -9247,7 +10180,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
     let timerId: number | undefined;
     const scheduleLaunch = () => {
-      timerId = window.setTimeout(launchFirstVisitGuide, 650);
+      timerId = window.setTimeout(launchFirstVisitGuide, 550);
     };
 
     if (document.readyState === "complete") {
@@ -9262,7 +10195,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         window.clearTimeout(timerId);
       }
       if (activeDriverRef.current?.isActive()) {
+        isTourUnmountingRef.current = true;
         activeDriverRef.current.destroy();
+        isTourUnmountingRef.current = false;
       }
       document.body.classList.remove("cuunhi-tour-step-cards", "cuunhi-tour-step-1");
     };
@@ -9514,17 +10449,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           z-index: 60;
         }
         .driver-popover.cuunhi-driver-popover {
-          background: linear-gradient(145deg, rgba(22, 19, 15, 0.46) 0%, rgba(14, 12, 9, 0.56) 100%) !important;
-          backdrop-filter: blur(20px) saturate(175%) !important;
-          -webkit-backdrop-filter: blur(20px) saturate(175%) !important;
+          background: linear-gradient(150deg, rgba(22, 17, 11, 0.94) 0%, rgba(12, 10, 7, 0.97) 100%) !important;
+          backdrop-filter: blur(20px) saturate(165%) !important;
+          -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
           color: #FAF6EE !important;
-          border: 1px solid rgba(243, 229, 171, 0.42) !important;
+          border: 1px solid rgba(230, 211, 163, 0.65) !important;
           border-radius: 18px !important;
-          padding: 12px 14px !important;
-          max-width: min(342px, 90vw) !important;
+          padding: 13px 15px !important;
+          max-width: min(358px, 90vw) !important;
           max-height: min(78vh, 480px) !important;
           overflow-y: auto !important;
-          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28), 0 0 22px rgba(212, 175, 55, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06) !important;
+          box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65), 0 0 26px rgba(212, 175, 55, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
           font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
         @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -9716,16 +10651,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           transform: translateY(-1px) !important;
         }
         .driver-popover.cuunhi-driver-popover .driver-popover-arrow-side-left.driver-popover-arrow {
-          border-left-color: rgba(22, 19, 15, 0.56) !important;
+          border-left-color: rgba(22, 17, 11, 0.95) !important;
         }
         .driver-popover.cuunhi-driver-popover .driver-popover-arrow-side-right.driver-popover-arrow {
-          border-right-color: rgba(22, 19, 15, 0.56) !important;
+          border-right-color: rgba(22, 17, 11, 0.95) !important;
         }
         .driver-popover.cuunhi-driver-popover .driver-popover-arrow-side-top.driver-popover-arrow {
-          border-top-color: rgba(22, 19, 15, 0.56) !important;
+          border-top-color: rgba(22, 17, 11, 0.95) !important;
         }
         .driver-popover.cuunhi-driver-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
-          border-bottom-color: rgba(22, 19, 15, 0.56) !important;
+          border-bottom-color: rgba(22, 17, 11, 0.95) !important;
         }
       `}</style>
 
@@ -9814,6 +10749,22 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
             </button>
           </div>
 
+          {/* Nút mở lại Hướng dẫn ban đầu ngay trên thanh đầu trang */}
+          <button
+            type="button"
+            id="btn-header-guide-tour"
+            onClick={handleStartUserGuideTour}
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold transition px-2.5 sm:px-3 py-1.5 rounded-full border cursor-pointer active:scale-95 ${
+              isHeaderOverDarkHero
+                ? "text-[#EFE2C0] hover:text-white bg-[#16120D]/75 hover:bg-[#241F19] border-[#C9A55A]/35 hover:border-[#D6B97A]/75"
+                : "text-[#1C1813] hover:text-amber-950 bg-[#FDFBF7] hover:bg-amber-50 border-[#C4963E]/55 hover:border-amber-500 shadow-xs"
+            }`}
+            title={t("Xem hướng dẫn ban đầu 4 bước sử dụng trang web", "Replay the 4-step initial onboarding guide")}
+          >
+            <Compass className={`w-3.5 h-3.5 ${isHeaderOverDarkHero ? "text-[#D6B97A]" : "text-amber-700"}`} aria-hidden="true" />
+            <span className="hidden md:inline">{t("Hướng dẫn", "Guide")}</span>
+          </button>
+
           {/* Nút chụp hình thẻ bài */}
           <button
             type="button"
@@ -9893,7 +10844,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           ══════════════════════════════════════════════════════════════════ */}
       <div id="landing-scroll" className="relative isolate z-10 -mt-16 w-full">
         {(() => {
-          const defaultFeaturedCard = cards[mode === "khong_minh" && cards[2] ? 2 : cards.length - 1] || cards[0];
+          const defaultFeaturedCard =
+            cards[(mode === "khong_minh" || mode === "ngu_che") && cards[2] ? 2 : cards.length - 1] || cards[0];
           const isPreviewingPulledCard = isHeroFanActive && heroPulledIdx !== null && Boolean(cards[heroPulledIdx]);
           const featuredCard = isPreviewingPulledCard ? cards[heroPulledIdx!] : defaultFeaturedCard;
           const featuredDisp = featuredCard ? getCardDisplay(featuredCard) : null;
@@ -9962,9 +10914,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#C9A55A]/35 bg-[#16120D]/80 px-3.5 py-1.5 text-[11px] font-sans font-medium uppercase tracking-[0.18em] text-[#E6D3A3] shadow-[inset_0_1px_0_rgba(239,226,192,0.18)]">
                 <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D6B97A]" aria-hidden="true" />
                 <span>
-                  {TEMPORARILY_HIDE_OTHER_SPREADS
-                    ? t("64 Quẻ Chu Dịch · 384 Hào Tượng · Quẻ Khổng Minh", "64 Hexagrams · 384 Lines · Zhuge Liang Oracle")
-                    : t("64 Quẻ Chu Dịch · 12 Trận Pháp · Tam Thức Cổ Truyền", "64 Hexagrams · 12 Spreads · Classical Oracles")}
+                  {t(
+                    "64 Quẻ Chu Dịch · 12 Trận Pháp · Khổng Minh · Đoán Dịch Tinh Túy",
+                    "64 Hexagrams · 12 Spreads · Zhuge Liang · Essence of Changes"
+                  )}
                 </span>
               </div>
 
@@ -10001,95 +10954,183 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 )}
               </p>
 
-              {/* Thanh Hương Án Khởi Niệm — Kính Lỏng Sơn Mài + Nút Vàng Ròng */}
-              <div className="cuunhi-obsidian-glass mt-6 w-full max-w-xl rounded-2xl p-2 transition-transform duration-300 focus-within:-translate-y-0.5">
-                <label htmlFor="hero-quick-intent" className="sr-only">
-                  {t("Câu hỏi tâm niệm trước khi bốc quẻ", "Your divination question")}
-                </label>
-                <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="relative flex flex-1 items-center">
-                    <span
-                      aria-hidden="true"
-                      className={`ml-2.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] font-serif text-[11px] font-bold transition-colors ${
-                        userIntentQuestion.trim().length > 0
-                          ? "bg-[#A33A2A] text-[#FFF4DC] border border-[#E6D3A3]/60 shadow-[0_0_12px_rgba(163,58,42,0.55)]"
-                          : "bg-[#241F19] text-[#C9A55A] border border-[#C9A55A]/35"
-                      }`}
-                    >
-                      {isEn ? "✦" : "印"}
+              {/* Thanh Hương Án Tâm Niệm 4 Bước — Kính Lỏng Sơn Mài + Nút Vàng Ròng */}
+              <div
+                id="huong-an-khoi-niem"
+                className={`cuunhi-obsidian-glass mt-5 w-full max-w-xl scroll-mt-24 rounded-2xl p-3.5 sm:p-4 transition-all duration-300 focus-within:-translate-y-0.5 ${
+                  isHuongAnHighlighted
+                    ? "ring-2 ring-[#E6D3A3] shadow-[0_0_36px_rgba(212,175,55,0.5)]"
+                    : ""
+                }`}
+              >
+                <div className="relative z-10 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-serif font-bold tracking-wide text-[#EFE2C0]">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] font-serif text-[11px] font-bold transition-colors ${
+                          userIntentQuestion.trim().length > 0
+                            ? "bg-[#A33A2A] text-[#FFF4DC] border border-[#E6D3A3]/60 shadow-[0_0_12px_rgba(163,58,42,0.55)]"
+                            : "bg-[#241F19] text-[#C9A55A] border border-[#C9A55A]/35"
+                        }`}
+                      >
+                        {isEn ? "✦" : "印"}
+                      </span>
+                      <span>
+                        {t(
+                          "Hương Án Tâm Niệm · Câu Hỏi Khởi Niệm",
+                          "Incense Altar of Intent · Your Divination Question"
+                        )}
+                      </span>
                     </span>
-                    <input
-                      id="hero-quick-intent"
-                      type="text"
-                      value={userIntentQuestion}
-                      onChange={(e) => handleQuestionChange(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleStartDivinationOrShuffle(false);
-                        }
-                      }}
-                      placeholder={t(
-                        "Nhập câu hỏi tâm niệm của bạn...",
-                        "Ask the question on your mind..."
-                      )}
-                      className="min-h-[48px] w-full rounded-xl bg-transparent px-3 py-2.5 pr-9 font-serif text-sm text-[#F2EBDD] placeholder:text-[#9C907C] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3] sm:text-[15px]"
-                    />
-                    {userIntentQuestion.trim().length > 0 && (
+
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleQuestionChange("")}
-                        aria-label={t("Xóa câu hỏi", "Clear question")}
-                        className="absolute right-2 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#CFC4B0] transition hover:bg-white/10 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        onClick={handleToggleVoiceQuestion}
+                        disabled={isTranscribingVoiceQ}
+                        className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-sans font-medium transition active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] ${
+                          isTranscribingVoiceQ
+                            ? "border-amber-400/70 bg-amber-950/70 text-amber-200 cursor-wait"
+                            : isRecordingVoiceQ
+                            ? "border-[#E6D3A3] bg-[#9E2A2B] text-[#FFF8E7] animate-pulse"
+                            : "border-[#C9A55A]/35 bg-[#1B1610] text-[#EFE2C0] hover:border-[#E6D3A3]/70 hover:text-white"
+                        }`}
+                        title={t(
+                          "Bấm vào ô số 1, 2, 3 hoặc 4 rồi nhấn nút này để đọc bằng giọng nói tiếng Việt",
+                          "Select field 1, 2, 3, or 4 then tap to dictate by voice"
+                        )}
                       >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span aria-hidden="true">
+                          {isTranscribingVoiceQ ? "⏳" : isRecordingVoiceQ ? "🔴" : "🎙️"}
+                        </span>
+                        <span>
+                          {isTranscribingVoiceQ
+                            ? t("Đang dịch...", "Transcribing...")
+                            : isRecordingVoiceQ
+                            ? t(
+                                `Đang nghe (${formatSecondsMMSS(voiceRecordSec)})`,
+                                `Listening (${formatSecondsMMSS(voiceRecordSec)})`
+                              )
+                            : t("Nói vào ô đang chọn", "Speak")}
+                        </span>
                       </button>
-                    )}
+
+                      {userIntentQuestion.trim().length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuestionChange("")}
+                          aria-label={t("Xóa tất cả", "Clear all")}
+                          className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-[#C9A55A]/30 bg-[#1B1610] px-2.5 py-1 text-[11px] font-sans text-[#CFC4B0] transition hover:border-[#E6D3A3]/60 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        >
+                          <X className="h-3 w-3" aria-hidden="true" />
+                          <span>{t("Xóa tất cả", "Clear")}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <RitualHoldButton
-                    id="btn-hero-start-divination"
-                    active={false}
-                    onClick={(isRitual) => handleStartDivinationOrShuffle(!!isRitual)}
-                    wrapperClassName="shrink-0"
-                    className="cuunhi-gold-ingot-cta inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-3 font-serif text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3] sm:w-auto sm:text-[15px]"
-                    title={t(
-                      "Bấm để bốc quẻ • Nhấn & giữ 3 lần Kính Thiên, Kính Địa, Kính Nhân để Bốc Tam Kính",
-                      "Click to draw • Press & hold 3 times (Heaven, Earth, Human) for the Three Bows Ritual"
-                    )}
-                  >
-                    <span className="relative z-10 text-base leading-none" aria-hidden="true">☯</span>
-                    <span className="relative z-10">{t("Bắt Đầu Bốc Quẻ", "Start Divination")}</span>
-                  </RitualHoldButton>
-                </div>
-              </div>
+                  <StructuredQuestionFields
+                    value={userIntentQuestion}
+                    onChange={handleQuestionChange}
+                    isEn={isEn}
+                    variant="obsidian-hero"
+                    firstInputId="user-intent-question-input"
+                    showSamples={true}
+                    showHeaderBadge={true}
+                    onActiveFieldChange={(f) => {
+                      activeQuestionFieldRef.current = f;
+                    }}
+                    onEnterSubmit={() => handleStartDivinationOrShuffle(false)}
+                  />
 
-              {/* Chip gợi ý câu hỏi nhanh (1 hàng gọn gàng trên Desktop) */}
-              <div className="mt-3.5 flex max-w-xl flex-wrap items-center gap-2">
-                <span className="text-[11px] font-sans uppercase tracking-[0.14em] text-[#9C907C]">
-                  {t("Gợi ý:", "Try:")}
-                </span>
-                {(isEn
-                  ? ["Career outlook in 3 months?", "Should I sign this deal?", "Relationship clarity now?"]
-                  : ["Sự nghiệp 3 tháng tới?", "Hợp tác này có thuận?", "Tình cảm lúc này?"]
-                ).map((chip) => {
-                  const isSelected = userIntentQuestion.trim() === chip;
-                  return (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => handleQuestionChange(chip)}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-[11.5px] transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3] ${
-                        isSelected
-                          ? "border-[#E6D3A3]/80 bg-[#C9A55A]/20 text-[#FFF4DC] font-medium"
-                          : "border-[#C9A55A]/24 bg-[#16120D]/75 text-[#CFC4B0] hover:border-[#C9A55A]/60 hover:text-[#EFE2C0]"
-                      }`}
-                    >
-                      <span className="text-[9px] text-[#C9A55A]" aria-hidden="true">✦</span>
-                      <span>{chip}</span>
-                    </button>
-                  );
-                })}
+                  {/* CỤM CHỌN 12 TRẬN PHÁP & NÚT RANDOM NGAY TẠI HƯƠNG ÁN HERO */}
+                  <SpreadSelectorToolbar
+                    idPrefix="hero-spread-mode"
+                    containerId="hero-spread-selector-toolbar"
+                    variant="obsidian-hero"
+                    isEn={isEn}
+                    hasActiveSpread={hasActiveSpread}
+                    activeMode={mode}
+                    spreadChoice={spreadChoice}
+                    ritualStage={ritualStage}
+                    isRandomRolling={isRandomRolling}
+                    ariaControls="destiny-cards"
+                    onSelectSpread={(spMode) => handleSelectSpreadOption(spMode, false)}
+                    onSelectRandom={() => handleSelectRandomOption(false)}
+                  />
+                  <p role="status" className="sr-only">
+                    {spreadLiveStatus}
+                  </p>
+
+                  {/* NGHI THỨC 3 LẦN NHẤN: LẦN 1 KÍNH THIÊN -> LẦN 2 KÍNH ĐỊA -> LẦN 3 KÍNH NHÂN */}
+                  <div className="border-t border-[#C9A55A]/22 pt-3">
+                    {ritualStage < 3 ? (
+                      <button
+                        type="button"
+                        id="btn-hero-start-divination"
+                        onClick={() => handleStartDivinationOrShuffle(false)}
+                        className="cuunhi-gold-ingot-cta inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-3 font-serif text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3] sm:text-[15px]"
+                      >
+                        <span className="relative z-10 text-base leading-none" aria-hidden="true">
+                          ☯
+                        </span>
+                        <span className="relative z-10">
+                          {ritualStage === 0
+                            ? t("Bắt Đầu Bốc Quẻ (Lần 1 · Kính Thiên)", "Start Divination (Tap 1 · Heaven)")
+                            : ritualStage === 1
+                            ? t("Bắt Đầu Bốc Quẻ (Lần 2 · Kính Địa)", "Start Divination (Tap 2 · Earth)")
+                            : t("Bắt Đầu Bốc Quẻ (Lần 3 · Kính Nhân)", "Start Divination (Tap 3 · Human)")}
+                        </span>
+                      </button>
+                    ) : (
+                      /* SAU LẦN NHẤN 3 (KÍNH NHÂN): MỞ RA NÚT CHÉP TOÀN BỘ QUẺ BÀI & CÂU HỎI CHO AI */
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          id="btn-hero-start-divination"
+                          onClick={handleCopyCardsForAI}
+                          className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-3 font-serif text-sm font-bold transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] sm:text-[15px] ${
+                            copiedAI
+                              ? "border border-emerald-300 bg-emerald-700 text-white shadow-lg"
+                              : "cuunhi-gold-ingot-cta"
+                          }`}
+                        >
+                          <span className="relative z-10 text-base leading-none" aria-hidden="true">
+                            {copiedAI ? "✓" : "⚡"}
+                          </span>
+                          <span className="relative z-10">
+                            {copiedAI
+                              ? t("Đã Sao Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI!", "Copied Full Spread & Question for AI!")
+                              : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question for AI")}
+                          </span>
+                        </button>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const sec = document.getElementById("destiny-cards");
+                              if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-serif font-semibold text-[#E6D3A3] hover:text-[#FFF4DC] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                          >
+                            <span>↓ {t("Xem Bàn Trải Bài Rộng Bên Dưới", "View Full Spread Below")}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleResetThreeStepRitual}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#C9A55A]/35 bg-[#19140E] px-2.5 py-1 text-[11px] font-sans font-medium text-[#CFC4B0] hover:border-[#E6D3A3]/70 hover:text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                          >
+                            <RefreshCw className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
+                            <span>{t("Bốc Quẻ Khác", "New Draw")}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Dải liên kết phụ tinh gọn */}
@@ -10103,8 +11144,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   onClick={handleStartUserGuideTour}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] transition hover:text-[#E6D3A3] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
                   title={t(
-                    `Khởi chạy hướng dẫn sử dụng tương tác ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} bước`,
-                    `Launch the ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7}-step interactive walkthrough`
+                    "Khởi chạy hướng dẫn sử dụng ban đầu 4 bước",
+                    "Launch the 4-step initial onboarding walkthrough"
                   )}
                 >
                   <Compass className="h-4 w-4 text-[#C9A55A]" aria-hidden="true" />
@@ -10177,6 +11218,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
             {/* ── CỘT PHẢI: THIÊN BÀN HUYỀN ĐÀN (CELESTIAL ASTROLABE SHRINE) ── */}
             <div
+              id="thien-ban-huyen-dan"
               ref={altarCardRef}
               className="cuunhi-obsidian-glass relative flex min-h-[470px] w-full flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6 lg:min-h-[560px]"
             >
@@ -10189,28 +11231,94 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 z-10 h-4 w-4 border-b-[1.5px] border-l-[1.5px] border-[#D6B97A]/70" />
               <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 z-10 h-4 w-4 border-b-[1.5px] border-r-[1.5px] border-[#D6B97A]/70" />
 
-              {/* Thanh đầu Thiên Bàn + nút Đổi Quẻ tức thì */}
-              <div className="relative z-10 flex items-center justify-between border-b border-[#C9A55A]/18 pb-3">
+              {/* Thanh đầu Thiên Bàn + nút Tạm dừng / Khởi Quẻ / Đổi Quẻ */}
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[#C9A55A]/18 pb-3">
                 <span className="inline-flex items-center gap-2 text-[11px] font-sans font-semibold uppercase tracking-[0.2em] text-[#E6D3A3]">
                   <BrandMark size={20} title={t("Cửu Nhị", "Cuu Nhi")} />
                   <span>{t("Thiên Bàn Huyền Đàn", "Celestial Oracle Stage")}</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={handleQuickShuffleInPlace}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#C9A55A]/35 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#EFE2C0] transition hover:border-[#E6D3A3]/75 hover:bg-[#241F19] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
-                  title={t("Rút thử một quẻ mới ngay trên Thiên Bàn", "Draw another hexagram right here")}
-                >
-                  <RefreshCw
-                    className={`h-3 w-3 text-[#D6B97A] transition-transform duration-500 ${isQuickShuffling ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  />
-                  <span>{t("Đổi Quẻ", "Redraw")}</span>
-                </button>
+
+                <div className="flex items-center gap-1.5">
+                  {!hasActiveSpread ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIsOrbitPaused((p) => !p)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#C9A55A]/30 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#CFC4B0] transition hover:border-[#E6D3A3]/75 hover:text-[#FFF4DC] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        title={
+                          isOrbitPaused
+                            ? t("Tiếp tục xoay vòng 64 lá bài trên Thiên Bàn", "Resume revolving 64-card wheel")
+                            : t("Tạm dừng vòng xoay 64 lá bài để soi từng lá", "Pause revolving 64-card wheel")
+                        }
+                      >
+                        {isOrbitPaused ? (
+                          <Play className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
+                        ) : (
+                          <Pause className="h-3 w-3 text-[#D6B97A]" aria-hidden="true" />
+                        )}
+                        <span>
+                          {isOrbitPaused
+                            ? t("Xoay tiếp", "Spin")
+                            : t("Tạm dừng", "Pause")}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleStartDivinationOrShuffle(false)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6D3A3]/60 bg-[#241C13]/90 px-3 py-1 text-[11px] font-sans font-semibold text-[#FFF4DC] transition hover:border-[#FFF4DC] hover:bg-[#2F2418] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        title={t("Thực hiện từng bước Kính Thiên -> Kính Địa -> Kính Nhân", "Advance 3-step ritual: Heaven -> Earth -> Human")}
+                      >
+                        <Sparkles className="h-3 w-3 text-[#E6D3A3]" aria-hidden="true" />
+                        <span>
+                          {ritualStage === 0
+                            ? t("Lần 1 · Kính Thiên", "Tap 1 · Heaven")
+                            : t("Lần 2 · Kính Địa", "Tap 2 · Earth")}
+                        </span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleResetThreeStepRitual}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#C9A55A]/30 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#CFC4B0] transition hover:border-[#E6D3A3]/75 hover:text-[#FFF4DC] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        title={t("Đưa các bộ bài trở lại xoay vòng và làm lại từ Lần 1 (Kính Thiên)", "Return to revolving decks and restart from Step 1")}
+                      >
+                        <span aria-hidden="true" className="text-[11px] text-[#D6B97A]">☯</span>
+                        <span>{t("Vòng Bộ Bài", "Deck Wheel")}</span>
+                      </button>
+
+                      {ritualStage === 2 ? (
+                        <button
+                          type="button"
+                          onClick={() => handleStartDivinationOrShuffle(false)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6D3A3] bg-[#8B231E] px-3 py-1 text-[11px] font-sans font-bold text-[#FFF8E7] shadow-[0_0_14px_rgba(214,185,122,0.35)] transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                        >
+                          <Sparkles className="h-3 w-3 text-[#FDE68A]" aria-hidden="true" />
+                          <span>{t("Lần 3 · Kính Nhân", "Tap 3 · Human")}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleQuickShuffleInPlace}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#C9A55A]/35 bg-[#1A1612]/80 px-2.5 py-1 text-[11px] font-sans font-medium text-[#EFE2C0] transition hover:border-[#E6D3A3]/75 hover:bg-[#241F19] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                          title={t("Rút thử một quẻ mới ngay trên Thiên Bàn", "Draw another hexagram right here")}
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 text-[#D6B97A] transition-transform duration-500 ${isQuickShuffling ? "rotate-180" : ""}`}
+                            aria-hidden="true"
+                          />
+                          <span>{t("Đổi Quẻ", "Redraw")}</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
 
-              {/* Tâm điểm Thiên Bàn: Vòng Bát Quái kép ngược chiều + Hào quang nến + Điểm neo lá bài */}
-              <div className="relative z-10 flex min-h-[300px] flex-1 items-center justify-center py-6 sm:min-h-[316px]">
+              {/* Tâm điểm Thiên Bàn: Vòng Bát Quái kép ngược chiều + Vòng 64 Lá Bài Xoay Tròn (khi chưa khởi trận) hoặc Điểm neo lá bài */}
+              <div className="relative z-10 flex min-h-[312px] flex-1 items-center justify-center py-4 sm:min-h-[356px]">
                 {/* Hào quang 2800K ấm áp phía sau lá bài */}
                 <div
                   aria-hidden="true"
@@ -10244,64 +11352,130 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 {/* Vòng La Bàn chia độ bên trong xoay ngược chiều */}
                 <LuopanRing className="cuunhi-spin-ccw pointer-events-none absolute h-[250px] w-[250px] opacity-[0.22] sm:h-[290px] sm:w-[290px]" />
 
+                {/* 1 Vòng tròn lớn xoay từng lá bài một qua màn hình (khi mới vào trang chưa khởi trận pháp) */}
+                {!hasActiveSpread && (
+                  <div className="relative z-20 flex w-full flex-col items-center justify-center">
+                    <CelestialOrbitDeck
+                      isEn={isEn}
+                      isPaused={isOrbitPaused}
+                      deckId={selectedDeckId}
+                      onSelectHexagram={handleInspectOrbitHexagram}
+                      onHoverHexagram={setHoveredOrbitCard}
+                      onFrontCardChange={setFrontOrbitCard}
+                      onTriggerDraw={() => handleStartDivinationOrShuffle(false)}
+                    />
+                  </div>
+                )}
+
                 {/* Điểm neo vật lý cho lớp bài 3D bay theo cuộn */}
                 <div
                   ref={heroAnchorRef}
                   id="hero-card-anchor"
-                  className="pointer-events-none h-56 w-40 shrink-0 rounded-2xl opacity-0 sm:h-64 sm:w-44 md:h-[264px] md:w-48"
+                  className="pointer-events-none absolute h-56 w-40 shrink-0 rounded-2xl opacity-0 sm:h-64 sm:w-44 md:h-[264px] md:w-48"
                   aria-hidden="true"
                 />
               </div>
 
-              {/* Thẻ định danh Quẻ Đang Hiển Thị — Bấm để mở hộp gấm 2 mặt ngay */}
-              {featuredCard && featuredDisp && (
+              {/* Thẻ định danh trạng thái Thiên Bàn hoặc Quẻ Đang Hiển Thị */}
+              {!hasActiveSpread ? (
                 <div className="relative z-20 mb-3 flex justify-center">
-                  <button
-                    type="button"
-                    data-hero-card-pill="true"
-                    onClick={() => {
-                      setModalCardView("both");
-                      setSelectedCard(mode === "khong_minh" && cards[2] ? cards[2] : featuredCard);
-                    }}
-                    className={`group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/80 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] ${
-                      isPreviewingPulledCard
-                        ? "border-[#E6D3A3]/80 bg-[#231C13]/95 shadow-[0_8px_24px_rgba(212,175,55,0.24)]"
-                        : "border-[#C9A55A]/38 bg-[#18140F]/92"
-                    }`}
-                    title={t("Nhấp để mở chi tiết 2 mặt thẻ bài & Hào Từ", "Inspect both sides and line text")}
-                  >
-                    <span
-                      className={`h-2 w-2 shrink-0 rounded-full transition-colors ${
-                        isPreviewingPulledCard
-                          ? "bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)]"
-                          : "bg-[#C25A44] shadow-[0_0_8px_rgba(194,90,68,0.85)]"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
-                      {featuredCard.symbol}
-                    </span>
-                    <span className="truncate font-serif font-semibold text-[#F2EBDD]">
-                      {featuredDisp.name}
-                    </span>
-                    <span
-                      className={`items-center gap-0.5 text-[11px] font-sans text-[#C9A55A] group-hover:text-[#EFE2C0] ${
-                        isPreviewingPulledCard ? "inline-flex text-[#EFE2C0]" : "hidden sm:inline-flex"
-                      }`}
-                    >
-                      <span>{t("Soi quẻ", "Inspect")}</span>
-                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                    </span>
-                  </button>
+                  {(() => {
+                    const activeOrbitInfo = hoveredOrbitCard || frontOrbitCard;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          activeOrbitInfo
+                            ? handleInspectOrbitHexagram(
+                                activeOrbitInfo.hexNumber,
+                                activeOrbitInfo.yaoNumber ?? null,
+                                activeOrbitInfo.deckId
+                              )
+                            : handleStartDivinationOrShuffle(false)
+                        }
+                        className="group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-[#C9A55A]/45 bg-[#18140F]/92 px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/85 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3]"
+                      >
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)] animate-pulse"
+                          aria-hidden="true"
+                        />
+                        {activeOrbitInfo ? (
+                          <>
+                            <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                              {activeOrbitInfo.symbol}
+                            </span>
+                            <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                              {isEn ? activeOrbitInfo.nameEn : activeOrbitInfo.nameVi}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
+                              <span>{t("Soi thẻ", "Inspect")}</span>
+                              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                              ☯
+                            </span>
+                            <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                              {t(
+                                "Bộ 64 Lá Bài Đang Xoay Vòng · Chưa Mở Trận Pháp",
+                                "64-Card Deck Revolving · No Spread Drawn Yet"
+                              )}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })()}
                 </div>
+              ) : (
+                featuredCard &&
+                featuredDisp && (
+                  <div className="relative z-20 mb-3 flex justify-center">
+                    <button
+                      type="button"
+                      data-hero-card-pill="true"
+                      onClick={() => {
+                        setModalCardView("both");
+                        setSelectedCard(mode === "khong_minh" && cards[2] ? cards[2] : featuredCard);
+                      }}
+                      className={`group inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition hover:border-[#E6D3A3]/80 hover:bg-[#221C14] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6D3A3] ${
+                        isPreviewingPulledCard
+                          ? "border-[#E6D3A3]/80 bg-[#231C13]/95 shadow-[0_8px_24px_rgba(212,175,55,0.24)]"
+                          : "border-[#C9A55A]/38 bg-[#18140F]/92"
+                      }`}
+                      title={t("Nhấp để mở chi tiết 2 mặt thẻ bài & Hào Từ", "Inspect both sides and line text")}
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full transition-colors ${
+                          isPreviewingPulledCard
+                            ? "bg-[#E6D3A3] shadow-[0_0_10px_rgba(230,211,163,0.9)]"
+                            : "bg-[#C25A44] shadow-[0_0_8px_rgba(194,90,68,0.85)]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                        {featuredCard.symbol}
+                      </span>
+                      <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                        {featuredDisp.name}
+                      </span>
+                      <span
+                        className={`items-center gap-0.5 text-[11px] font-sans text-[#C9A55A] group-hover:text-[#EFE2C0] ${
+                          isPreviewingPulledCard ? "inline-flex text-[#EFE2C0]" : "hidden sm:inline-flex"
+                        }`}
+                      >
+                        <span>{t("Soi quẻ", "Inspect")}</span>
+                        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    </button>
+                  </div>
+                )
               )}
 
               {/* Dải số liệu kiến trúc dưới chân Thiên Bàn */}
-              <dl
-                className={`relative z-10 grid divide-x divide-[#C9A55A]/20 border-t border-[#C9A55A]/18 pt-3.5 text-center ${
-                  TEMPORARILY_HIDE_OTHER_SPREADS ? "grid-cols-3" : "grid-cols-4"
-                }`}
-              >
+              <dl className="relative z-10 grid grid-cols-4 divide-x divide-[#C9A55A]/20 border-t border-[#C9A55A]/18 pt-3.5 text-center">
                 <div className="px-2">
                   <dd className="font-display text-2xl font-semibold [font-variant-numeric:lining-nums_tabular-nums] text-[#E6D3A3] sm:text-3xl">
                     64
@@ -10318,35 +11492,22 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     {t("Hào Tượng", "Moving Lines")}
                   </dt>
                 </div>
-                {TEMPORARILY_HIDE_OTHER_SPREADS ? (
-                  <div className="px-2">
-                    <dd className="font-display text-2xl font-semibold [font-variant-numeric:lining-nums_tabular-nums] text-[#E6D3A3] sm:text-3xl">
-                      384
-                    </dd>
-                    <dt className="mt-0.5 font-sans text-[10px] uppercase tracking-[0.12em] text-[#9C907C]">
-                      {t("Quẻ Xăm Khổng Minh", "Zhuge Liang Oracles")}
-                    </dt>
-                  </div>
-                ) : (
-                  <>
-                    <div className="px-2">
-                      <dd className="font-display text-2xl font-semibold [font-variant-numeric:lining-nums_tabular-nums] text-[#E6D3A3] sm:text-3xl">
-                        12
-                      </dd>
-                      <dt className="mt-0.5 font-sans text-[10px] uppercase tracking-[0.12em] text-[#9C907C]">
-                        {t("Trận Pháp", "Spreads")}
-                      </dt>
-                    </div>
-                    <div className="px-2">
-                      <dd className="font-display text-2xl font-semibold [font-variant-numeric:lining-nums_tabular-nums] text-[#E6D3A3] sm:text-3xl">
-                        9+
-                      </dd>
-                      <dt className="mt-0.5 font-sans text-[10px] uppercase tracking-[0.12em] text-[#9C907C]">
-                        {t("Phương Pháp", "Methods")}
-                      </dt>
-                    </div>
-                  </>
-                )}
+                <div className="px-2">
+                  <dd className="font-display text-2xl font-semibold [font-variant-numeric:lining-nums_tabular-nums] text-[#E6D3A3] sm:text-3xl">
+                    12
+                  </dd>
+                  <dt className="mt-0.5 font-sans text-[10px] uppercase tracking-[0.12em] text-[#9C907C]">
+                    {t("Trận Pháp", "Spreads")}
+                  </dt>
+                </div>
+                <div className="px-2">
+                  <dd className="font-display text-2xl font-semibold [font-variant-numeric:lining-nums_tabular-nums] text-[#E6D3A3] sm:text-3xl">
+                    384
+                  </dd>
+                  <dt className="mt-0.5 font-sans text-[10px] uppercase tracking-[0.12em] text-[#9C907C]">
+                    {t("Quẻ Khổng Minh", "Zhuge Oracles")}
+                  </dt>
+                </div>
               </dl>
             </div>
           </div>
@@ -10467,6 +11628,41 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
 
           {/* Tiêu đề thanh nhã, giữ vị trí tự nhiên phía trên các lá bài để không bao giờ bị lá bài che khuất */}
           <div ref={destinyTitleRef} className="relative z-[38] mx-auto max-w-4xl px-4 pt-2 pb-4 text-center sm:px-0 sm:pt-4 sm:pb-6">
+            {!hasActiveSpread ? (
+              <div className="relative mx-auto max-w-2xl py-6">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#16130F] border border-[#C4963E]/70 text-[#F3E5AB] text-xs font-semibold mb-3.5 tracking-widest uppercase shadow-[0_4px_18px_rgba(20,16,10,0.16)]">
+                  <span className="text-[#D4AF37]">✦</span>
+                  <span>
+                    {t(
+                      "Thiên Bàn Đang Vận Chuyển Bộ 64 Quẻ Chu Dịch",
+                      "64 Hexagram Deck Revolving on the Celestial Stage"
+                    )}
+                  </span>
+                  <span className="text-[#D4AF37]">✦</span>
+                </div>
+                <h2 className="mb-3 text-3xl font-bold text-[#1C1813] sm:text-5xl tracking-tight font-serif drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
+                  {t("Bàn Bài Chờ Khởi Trận Pháp", "Altar Ready for Your Spread")}
+                </h2>
+                <p className="mx-auto max-w-xl text-base leading-relaxed text-[#5C5346] sm:text-lg font-serif">
+                  {t(
+                    "Khi mới vào trang, toàn bộ 64 lá bài đang hiện dần và xoay tròn tụ khí trên Thiên Bàn Huyền Đàn. Hãy điền câu hỏi tâm niệm ở đầu trang rồi bấm nút dưới đây (hoặc chọn một Trận Pháp ở Cửu Nhị Command Dock) để trải quẻ!",
+                    "All 64 cards are gradually emerging and revolving in orbit on the Celestial Stage above. Enter your 4-step question at the top, then click below or choose a Spread in the Command Dock to lay out your reading!"
+                  )}
+                </p>
+                <div className="mt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => handleStartDivinationOrShuffle(false)}
+                    className="cuunhi-gold-ingot-cta inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-3 font-serif text-sm sm:text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E2A2B]"
+                  >
+                    <span className="relative z-10 text-base leading-none" aria-hidden="true">☯</span>
+                    <span className="relative z-10">
+                      {t("Bắt Đầu Bốc Quẻ & Mở Trận Pháp", "Draw & Unveil Spread Now")}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="relative">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#16130F] border border-[#C4963E]/70 text-[#F3E5AB] text-xs font-semibold mb-3.5 tracking-widest uppercase shadow-[0_4px_18px_rgba(20,16,10,0.16)]">
                 <span className="text-[#D4AF37]">✦</span>
@@ -10493,6 +11689,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     ? "Trận Pháp Tam Tài (3 Lá - Thiên Địa Nhân)"
                     : mode === "khong_minh"
                     ? "Quẻ Khổng Minh Thần Toán (3 Lá · Lấy Lá Cuối Làm Quẻ)"
+                    : mode === "ngu_che"
+                    ? "Ngự Chế Đoán Dịch Tinh Túy (3 Lá Tam Tài · Xí Ngầu 12 Mặt & Ca Đoán Ngày)"
                     : mode === "3_to_5"
                     ? "Trận Pháp Ngũ Hành (5 Lá - Kim Mộc Thủy Hỏa Thổ)"
                     : "Hệ Thống 64 Quẻ & 384 Hào Chu Dịch"}
@@ -10532,6 +11730,8 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   ? "Trận Pháp Tam Tài"
                   : mode === "khong_minh"
                   ? "Quẻ Khổng Minh Thần Toán"
+                  : mode === "ngu_che"
+                  ? "Đoán Dịch Tinh Túy"
                   : mode === "3_to_5"
                   ? "Trận Pháp Ngũ Hành"
                   : "Bộ Bài I Ching Tarot Phong Cách Đông Phương"}
@@ -10554,6 +11754,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                           🎲 Reroll Moving Line
                         </button>
                       )}
+                    </>
+                  ) : mode === "ngu_che" ? (
+                    <>
+                      Draw 3 Three-Powers cards (Heaven · Earth · Human) — the 3rd card locks{" "}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-950 text-[#FDE68A] text-xs sm:text-sm font-bold border border-amber-500/80 shadow-xs">
+                        ★ Card 3 (Primary): #{cards[2]?.hexNumber || 1} {getHexagramEn(cards[2]?.hexNumber || 1)?.name || "The Creative"} · Auto-Rolled Die #{nguCheDice}/12 ({NGU_CHE_DICE_EN[nguCheDice]?.short || "Yang Judgment"})
+                      </span>{" "}
+                      <span className="text-xs sm:text-sm font-semibold text-amber-900">
+                        [{NGU_CHE_DAY_STEMS_EN[getTodayNguCheDayMeta(nguCheCastTimestamp).activeCanIdx]?.stem || "Jia Day"}]
+                      </span>
                     </>
                   ) : mode === "thap_nhi" ? (
                     <>
@@ -10609,6 +11819,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                         [Bốc trúng Bộ 384 Hào ➔ Động ngay Hào {cards[2]?.khongMinhLine || 1}]
                       </span>
                     )}
+                  </>
+                ) : mode === "ngu_che" ? (
+                  <>
+                    Bốc 3 lá Tam Tài (Thiên · Địa · Nhân), lấy{" "}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-950 text-[#FDE68A] text-xs sm:text-sm font-bold border border-amber-500/80 shadow-xs">
+                      ★ Lá 3 (Quẻ Chủ): #{cards[2]?.hexNumber || 1} {cards[2]?.name || "Thuần Càn"} · Xí Ngầu Tự Gieo #{nguCheDice}/12 (
+                      {NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === nguCheDice)?.titleVi || "Thoán Dương"})
+                    </span>{" "}
+                    <span className="text-xs sm:text-sm font-semibold text-amber-900">
+                      [Ứng Ngày {getTodayNguCheDayMeta(nguCheCastTimestamp).dayStem.canVi} ({getTodayNguCheDayMeta(nguCheCastTimestamp).dayStem.canHan}日)]
+                    </span>
                   </>
                 ) : mode === "thap_tinh" ? (
                   <>
@@ -10671,13 +11892,16 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 )}
               </p>
             </div>
+            )}
           </div>
 
           {/* Điểm neo cho các lá bài xòe ra ở giữa phần Giấy Tuyên Thành */}
           <div
             id="destiny-tour-frame"
             className={`relative z-10 flex items-center justify-center pt-4 pb-4 ${
-              mode === "thap_nhat" || mode === "thap_nhi"
+              !hasActiveSpread
+                ? "min-h-[40px]"
+                : mode === "thap_nhat" || mode === "thap_nhi"
                 ? "min-h-[760px] sm:min-h-[840px] md:min-h-[910px]"
                 : mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_la"
                 ? "min-h-[680px] sm:min-h-[760px] md:min-h-[820px]"
@@ -10693,18 +11917,228 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
           </div>
 
           {/* Chú thích gợi ý tương tác đặt riêng biệt phía dưới xa, hoàn toàn không chạm hay che vào đáy lá bài */}
-          <div ref={captionRef} className="relative z-10 mt-6 mb-10 text-center pointer-events-auto">
-            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EFE9DA]/90 border border-[#C4963E]/35 text-xs sm:text-sm text-[#6E5626] font-serif tracking-wide shadow-2xs">
-              <span className="text-[#C4963E]">✦</span>
-              <span>
-                {t(
-                  "Nhấp vào từng lá bài để soi Mặt Trước & Mặt Sau, tra cứu Hào Từ & Luận Giải Cửu Nhị",
-                  "Click any card to view Front & Back art, Moving Line text & Cuu Nhi's full interpretation"
-                )}
+          {hasActiveSpread && (
+            <div ref={captionRef} className="relative z-10 mt-6 mb-10 text-center pointer-events-auto">
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EFE9DA]/90 border border-[#C4963E]/35 text-xs sm:text-sm text-[#6E5626] font-serif tracking-wide shadow-2xs">
+                <span className="text-[#C4963E]">✦</span>
+                <span>
+                  {t(
+                    "Nhấp vào từng lá bài để soi Mặt Trước & Mặt Sau, tra cứu Hào Từ & Luận Giải Cửu Nhị",
+                    "Click any card to view Front & Back art, Moving Line text & Cuu Nhi's full interpretation"
+                  )}
+                </span>
+                <span className="text-[#C4963E]">✦</span>
               </span>
-              <span className="text-[#C4963E]">✦</span>
-            </span>
-          </div>
+            </div>
+          )}
+
+          {/* ── KHỐI HỌA CẢNH & THƠ ĐOÁN CỐ CUNG (1482) KHI ĐANG Ở CHẾ ĐỘ ĐOÁN DỊCH TINH TÚY (XÍ NGẦU TỰ GIEO & CAN NGÀY XEM TỰ ĐỘNG) ── */}
+          {hasActiveSpread && mode === "ngu_che" && cards[2] && (() => {
+            const primaryCard = cards[2];
+            const activeDiceNum = primaryCard.nguCheDice || nguCheDice || 9;
+            const diceMetaVi = NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === activeDiceNum) || NGU_CHE_DICE_ITEMS[8];
+            const diceMetaEn = NGU_CHE_DICE_EN[activeDiceNum] || NGU_CHE_DICE_EN[9];
+            const todayMeta = getTodayNguCheDayMeta(nguCheCastTimestamp);
+            const dayMetaEn = NGU_CHE_DAY_STEMS_EN[todayMeta.activeCanIdx] || NGU_CHE_DAY_STEMS_EN[0];
+            const isMatchingHex = nguCheHexData && nguCheHexData.hexNumber === primaryCard.hexNumber;
+            const diceSec = isMatchingHex ? nguCheHexData.sections[diceMetaVi.mucIdx] || null : null;
+            const daySec = isMatchingHex ? nguCheHexData.sections[todayMeta.dayStem.mucIdx] || null : null;
+            const diceParsed = extractNguCheSectionPoem(diceSec);
+            const dayParsed = extractNguCheSectionPoem(daySec);
+
+            return (
+              <div
+                id="ngu-che-home-palace-showcase"
+                className="relative z-30 mx-auto mt-4 w-full max-w-6xl rounded-3xl border-2 border-[#C4963E]/65 bg-gradient-to-b from-[#1A130D] via-[#130E09] to-[#0E0A07] p-5 sm:p-7 text-[#F5EAD4] shadow-[0_22px_55px_rgba(20,14,8,0.32)] pointer-events-auto"
+              >
+                {/* Header Cố Cung — Chỉ hiển thị kết quả Xí Ngầu Tự Gieo & Thiên Can Ngày Xem (ẩn toàn bộ nút chọn thủ công) */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#C4963E]/30 pb-4">
+                  <div className="space-y-1.5 text-left">
+                    <div className="inline-flex flex-wrap items-center gap-2">
+                      <span className="px-3 py-0.5 rounded-full bg-[#8B1E14] border border-[#E6B86A]/65 text-[#FCE6B4] text-[10.5px] font-serif font-bold uppercase tracking-wider">
+                        {t("御製新集斷易精粹 · Cố Cung Bản (1482)", "Imperial Essence of Changes · 1482 Palace Edition")}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#261B11] border border-[#C4963E]/45 text-[#E6D3A3] text-[11px] font-serif font-semibold">
+                        {isEn
+                          ? `★ Card 3 Primary: #${primaryCard.hexNumber} ${getHexagramEn(primaryCard.hexNumber)?.name || primaryCard.name}`
+                          : `★ Lá 3 Quẻ Chủ: Quyển ${primaryCard.hexNumber}/64 · ${nguCheHexData?.quyen.tenQue || primaryCard.name}`}
+                      </span>
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-serif font-bold text-[#FCE6B4]">
+                      {t(
+                        "Tranh Lụa Cố Cung & Thơ Đoán Của Quẻ · Ca Đoán Thiên Can Ngày",
+                        "Imperial Silk Paintings & Classical Verses (Auto-Rolled Die & Cast-Day Stem)"
+                      )}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#291B0E] border border-[#F3D787]/55 px-3 py-1 text-xs font-serif font-semibold text-[#FFF2C6]">
+                        <Dices className="w-3.5 h-3.5 text-[#F3D787] shrink-0" aria-hidden="true" />
+                        <span>
+                          {isEn
+                            ? `Auto-Rolled Die: Face #${activeDiceNum}/12 · ${diceMetaEn.title}`
+                            : `Xí Ngầu Tự Gieo: Mặt #${activeDiceNum}/12 · ${diceMetaVi.titleVi} (${diceMetaVi.titleHan})`}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E1512] border border-rose-400/45 px-3 py-1 text-xs font-serif font-semibold text-rose-100">
+                        <span>☀️</span>
+                        <span>
+                          {isEn
+                            ? `Cast Date ${String(todayMeta.dd).padStart(2, "0")}/${String(todayMeta.mm).padStart(2, "0")}/${todayMeta.yy} · ${dayMetaEn.stem} (${todayMeta.dayStem.titleHan})`
+                            : `Ngày xem ${String(todayMeta.dd).padStart(2, "0")}/${String(todayMeta.mm).padStart(2, "0")}/${todayMeta.yy} (Âm ${todayMeta.lunar.day}/${todayMeta.lunar.month} · Ngày ${todayMeta.dayCC.fullName}) · ${todayMeta.dayStem.titleVi}`}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hai Khung Họa Cảnh & Thơ Đoán Song Hành (Chuẩn semantic <article> card) */}
+                {nguCheLoading && !isMatchingHex ? (
+                  <div className="mt-5 rounded-2xl border border-[#C4963E]/25 bg-[#120D09] py-10 text-center font-serif text-sm text-[#E6D3A3]">
+                    {t(
+                      "📜 Đang khai mở quyển họa cảnh lụa màu Cố Cung & thơ đoán của Quẻ Chủ...",
+                      "📜 Loading Imperial Palace silk paintings & classical verses..."
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5 text-left">
+                    {/* Card 1: Họa Cảnh & Thơ Đoán Của Quẻ Theo Xí Ngầu 12 Mặt */}
+                    <article className="[container-type:inline-size] flex flex-col overflow-hidden rounded-2xl border border-[#C4963E]/45 bg-[#150F0A] shadow-lg">
+                      {diceSec?.painting && (
+                        <img
+                          src={diceSec.painting}
+                          alt={`${primaryCard.name} — ${diceMetaVi.titleVi}`}
+                          loading="lazy"
+                          className="w-full aspect-[4/3] object-cover border-b border-[#C4963E]/30 bg-[#0B0806]"
+                        />
+                      )}
+                      <header className="px-4 pt-4 pb-2 space-y-1">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-950/90 border border-amber-500/50 text-[10.5px] font-serif font-bold text-[#FDE68A]">
+                          {isEn
+                            ? `🎲 12-Sided Die #${activeDiceNum}/12 · ${diceMetaEn.title}`
+                            : `🎲 Xí Ngầu Mặt #${activeDiceNum}/12 · ${diceMetaVi.titleVi} (${diceMetaVi.titleHan})`}
+                        </span>
+                        <h4 className="text-base sm:text-lg font-serif font-bold text-[#FCE6B4]">
+                          {diceParsed.headerVi || diceMetaVi.titleVi}
+                        </h4>
+                      </header>
+                      <div className="px-4 py-2 space-y-3 flex-1 font-serif text-xs sm:text-[13px] leading-relaxed text-[#E6D7B8]">
+                        {diceParsed.dichTho && (
+                          <blockquote className="rounded-xl bg-[#21160D] border-l-2 border-[#D4AF37] p-3 italic text-[#FFF2C6] whitespace-pre-line">
+                            {diceParsed.dichTho}
+                          </blockquote>
+                        )}
+                        {diceParsed.poemSegs.length > 0 && (
+                          <div className="space-y-1.5 rounded-xl bg-[#0E0A07] border border-[#C4963E]/20 p-3">
+                            {diceParsed.poemSegs.map((seg, sIdx) => (
+                              <div key={sIdx} className="border-b border-white/5 last:border-b-0 pb-1.5 last:pb-0">
+                                <div className="text-[#F3D787] font-semibold">
+                                  {seg.han} {seg.hv ? <span className="text-[#C9A55A] font-normal">({seg.hv})</span> : null}
+                                </div>
+                                {seg.vi && <div className="text-[#D8C8AE] text-xs mt-0.5">➔ {seg.vi}</div>}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {diceSec?.moTaTranh && (
+                          <p className="text-xs text-[#C8B69E] bg-[#1B130C] rounded-xl p-3 border border-[#C4963E]/20">
+                            <strong className="text-[#E6D3A3]">{t("🎨 Họa cảnh Cố Cung:", "🎨 Palace Painting:")}</strong>{" "}
+                            {diceSec.moTaTranh}
+                          </p>
+                        )}
+                      </div>
+                      {diceSec?.painting && (
+                        <footer className="px-4 pt-2 pb-4 mt-auto flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNguCheLightbox({
+                                src: diceSec.painting,
+                                title: `${primaryCard.name} · ${diceMetaVi.titleVi}`,
+                                subtitle: `Xí Ngầu Mặt #${activeDiceNum}/12 (${diceMetaVi.titleHan})`,
+                                moTa: diceSec.moTaTranh || "",
+                                poem: diceParsed.dichTho || diceParsed.poemSegs.map((s) => s.hv).join(" / "),
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#261B11] hover:bg-[#342517] border border-[#C4963E]/50 px-3 py-1.5 text-xs font-serif font-semibold text-[#FCE6B4] transition cursor-pointer"
+                          >
+                            <ZoomIn className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+                            <span>{t("Phóng to Tranh Quẻ", "Zoom Hexagram Painting")}</span>
+                          </button>
+                        </footer>
+                      )}
+                    </article>
+
+                    {/* Card 2: Họa Cảnh & Ca Đoán Theo Thiên Can Ngày Xem Quẻ */}
+                    <article className="[container-type:inline-size] flex flex-col overflow-hidden rounded-2xl border border-[#C4963E]/45 bg-[#150F0A] shadow-lg">
+                      {daySec?.painting && (
+                        <img
+                          src={daySec.painting}
+                          alt={`${primaryCard.name} — ${todayMeta.dayStem.titleVi}`}
+                          loading="lazy"
+                          className="w-full aspect-[4/3] object-cover border-b border-[#C4963E]/30 bg-[#0B0806]"
+                        />
+                      )}
+                      <header className="px-4 pt-4 pb-2 space-y-1">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-950/90 border border-rose-400/50 text-[10.5px] font-serif font-bold text-rose-100">
+                          {isEn
+                            ? `☀️ Day-Stem Reading · ${dayMetaEn.stem} (${todayMeta.dayStem.titleHan})`
+                            : `☀️ Ca Đoán Thiên Can Ngày · ${todayMeta.dayStem.titleVi} (${todayMeta.dayStem.titleHan})`}
+                        </span>
+                        <h4 className="text-base sm:text-lg font-serif font-bold text-[#FCE6B4]">
+                          {dayParsed.headerVi || todayMeta.dayStem.titleVi}
+                        </h4>
+                      </header>
+                      <div className="px-4 py-2 space-y-3 flex-1 font-serif text-xs sm:text-[13px] leading-relaxed text-[#E6D7B8]">
+                        {dayParsed.dichTho && (
+                          <blockquote className="rounded-xl bg-[#241410] border-l-2 border-rose-400/80 p-3 italic text-[#FFF2C6] whitespace-pre-line">
+                            {dayParsed.dichTho}
+                          </blockquote>
+                        )}
+                        {dayParsed.poemSegs.length > 0 && (
+                          <div className="space-y-1.5 rounded-xl bg-[#0E0A07] border border-[#C4963E]/20 p-3">
+                            {dayParsed.poemSegs.map((seg, sIdx) => (
+                              <div key={sIdx} className="border-b border-white/5 last:border-b-0 pb-1.5 last:pb-0">
+                                <div className="text-[#F3D787] font-semibold">
+                                  {seg.han} {seg.hv ? <span className="text-[#C9A55A] font-normal">({seg.hv})</span> : null}
+                                </div>
+                                {seg.vi && <div className="text-[#D8C8AE] text-xs mt-0.5">➔ {seg.vi}</div>}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {daySec?.moTaTranh && (
+                          <p className="text-xs text-[#C8B69E] bg-[#1B130C] rounded-xl p-3 border border-[#C4963E]/20">
+                            <strong className="text-[#E6D3A3]">{t("🎨 Họa cảnh Ngày xem:", "🎨 Day-Stem Painting:")}</strong>{" "}
+                            {daySec.moTaTranh}
+                          </p>
+                        )}
+                      </div>
+                      {daySec?.painting && (
+                        <footer className="px-4 pt-2 pb-4 mt-auto flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNguCheLightbox({
+                                src: daySec.painting,
+                                title: `${primaryCard.name} · ${todayMeta.dayStem.titleVi}`,
+                                subtitle: `Ca Đoán Ngày ${todayMeta.dayStem.canVi} (${todayMeta.dayStem.titleHan})`,
+                                moTa: daySec.moTaTranh || "",
+                                poem: dayParsed.dichTho || dayParsed.poemSegs.map((s) => s.hv).join(" / "),
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#261B11] hover:bg-[#342517] border border-[#C4963E]/50 px-3 py-1.5 text-xs font-serif font-semibold text-[#FCE6B4] transition cursor-pointer"
+                          >
+                            <ZoomIn className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+                            <span>{t("Phóng to Tranh Ngày", "Zoom Day Painting")}</span>
+                          </button>
+                        </footer>
+                      )}
+                    </article>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </section>
       </div>
 
@@ -10714,8 +12148,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
       <div
         ref={layerRef}
         id="cards-stack-layer"
-        className="pointer-events-none fixed inset-0 z-[42] flex items-center justify-center overflow-visible"
-        style={{ opacity: 1, pointerEvents: "none" }}
+        className={`pointer-events-none fixed inset-0 z-[42] flex items-center justify-center overflow-visible ${
+          !hasActiveSpread ? "invisible opacity-0" : ""
+        }`}
+        style={{ opacity: hasActiveSpread ? 1 : 0, visibility: hasActiveSpread ? "visible" : "hidden", pointerEvents: "none" }}
       >
         <div
           ref={stageRef}
@@ -10840,7 +12276,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
               }}
             >
               {/* Nhãn vị trí trận pháp phía trên lá bài: chỉ hiện khi mở rộng xuống Bàn Trải Bài Giấy Tuyên Thành, giữ Thiên Bàn Hero tinh khiết không đè chữ */}
-              {(mode === "khong_minh" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") &&
+              {(mode === "khong_minh" || mode === "ngu_che" || mode === "that_tinh" || mode === "cuu_cung" || mode === "thap_tinh" || mode === "thap_nhat" || mode === "thap_nhi") &&
                 card.positionLabel && (
                   <div
                     className={`absolute -top-7 sm:-top-8 md:-top-9 left-1/2 -translate-x-1/2 whitespace-nowrap text-center z-40 select-none transition-opacity duration-300 ${
@@ -10850,6 +12286,10 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     {mode === "khong_minh" && idx === 2 ? (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.55)] backdrop-blur-sm">
                         <span>{cardDisp.shortBadgeLabel || t("★ 3. Quẻ Khổng Minh", "★ 3. Zhuge Liang Oracle")}</span>
+                      </span>
+                    ) : mode === "ngu_che" && idx === 2 ? (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.55)] backdrop-blur-sm">
+                        <span>{cardDisp.shortBadgeLabel || t("★ 3. Đoán Dịch Tinh Túy", "★ 3. Essence of Changes")}</span>
                       </span>
                     ) : mode === "cuu_cung" && idx === 0 ? (
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-serif font-bold bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_18px_rgba(245,158,11,0.55)] backdrop-blur-sm">
@@ -10955,7 +12395,9 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       ? "rotate-180"
                       : ""
                   } ${
-                    (mode === "thap_nhi" && card.isMenhCung) || (mode === "cuu_cung" && idx === 0) || (mode === "khong_minh" && idx === 2)
+                    (mode === "thap_nhi" && card.isMenhCung) ||
+                    (mode === "cuu_cung" && idx === 0) ||
+                    ((mode === "khong_minh" || mode === "ngu_che") && idx === 2)
                       ? "ring-2 ring-[#F59E0B] shadow-[0_0_28px_rgba(245,158,11,0.45)]"
                       : ""
                   }`}
@@ -11085,117 +12527,33 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   <span className="text-sm sm:text-base text-[#3D352B]">
                     {TEMPORARILY_HIDE_OTHER_SPREADS
                       ? t(
-                          "Quẻ Khổng Minh Thần Toán: Bốc 3 lá, lấy lá thứ 3 cuối cùng định hào & 384 quẻ xăm linh ứng",
-                          "Zhuge Liang Divine Oracle: Draw 3 cards — the 3rd card locks the moving line & maps to 384 classical oracles"
+                          "Quẻ Khổng Minh & Đoán Dịch Tinh Túy: Bốc 3 lá Tam Tài (lấy lá cuối làm Quẻ Chủ), 384 quẻ xăm Gia Cát & Xí ngầu 12 mặt Cố Cung",
+                          "Zhuge Liang Oracle & Imperial Essence of Changes: Draw 3 cards (3rd card as Primary), 384 classical oracles & 12-sided Palace die"
                         )
                       : t(
-                          "Đa dạng phương pháp: Bốc bài, Xăm Khổng Minh, Cỏ Thi, 3 Đồng Xu, Mai Hoa, Lục Nhâm",
-                          "Multiple classical methods: Card Draw, Zhuge Liang Oracle, Yarrow Stalks, Three Coins, Plum Blossom & Six Ren"
+                          "Đa dạng phương pháp: Bốc bài, Xăm Khổng Minh, Đoán Dịch Tinh Túy, Cỏ Thi, 3 Đồng Xu, Mai Hoa, Lục Nhâm",
+                          "Multiple classical methods: Card Draw, Zhuge Liang Oracle, Essence of Changes, Yarrow Stalks, Three Coins, Plum Blossom & Six Ren"
                         )}
                   </span>
                 </div>
 
-                {!TEMPORARILY_HIDE_OTHER_SPREADS && (
-                  <div className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-[rgba(196,150,62,0.18)] border border-[#C4963E]/40">
-                      <div className="w-2 h-2 rounded-full bg-[#C4963E]" />
-                    </div>
-                    <span className="text-sm sm:text-base text-[#3D352B]">
-                      {t(
-                        "12 trận pháp trải bài từ đơn giản đến chuyên sâu (Thất Tinh, Cửu Cung, Thập Nhị Cung)",
-                        "12 sacred spread layouts from single-card focus to Seven Stars, Nine Palaces, and Twelve Houses"
-                      )}
-                    </span>
+                <div className="flex items-start gap-3">
+                  <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 bg-[rgba(196,150,62,0.18)] border border-[#C4963E]/40">
+                    <div className="w-2 h-2 rounded-full bg-[#C4963E]" />
                   </div>
-                )}
-              </div>
-
-              {/* MODULE 1: HƯƠNG ÁN KHỞI NIỆM (TRỤC LỤA GIẤY TUYÊN THÀNH VIỀN KÉP CHỈ VÀNG ĐỒNG BỘ TRANG CHỦ) */}
-              <div id="huong-an-khoi-niem" className="mt-6 w-full scroll-mt-24">
-                <div
-                  className={`relative overflow-hidden rounded-2xl border-[1.5px] p-4 sm:p-5 backdrop-blur-md transition-all duration-300 focus-within:border-[#9E2A2B] focus-within:shadow-[0_18px_42px_-6px_rgba(158,42,43,0.18),0_4px_14px_rgba(150,108,35,0.16),inset_0_0_0_2.5px_#FFFDF8,inset_0_0_0_3.5px_rgba(158,42,43,0.38)] ${
-                    isHuongAnHighlighted
-                      ? "border-[#9E2A2B] ring-4 ring-[#D4AF37]/55 shadow-[0_0_36px_rgba(212,175,55,0.5),inset_0_0_0_2.5px_#FFFDF8,inset_0_0_0_3.5px_rgba(158,42,43,0.45)]"
-                      : "border-[#966C23] shadow-[0_16px_36px_-8px_rgba(62,42,14,0.20),0_4px_12px_rgba(62,42,14,0.09),inset_0_0_0_2.5px_#FFFDF8,inset_0_0_0_3.5px_rgba(150,108,35,0.36)]"
-                  }`}
-                  style={{
-                    background: "linear-gradient(180deg, #FBF4E4 0%, #EFE1C2 100%)",
-                  }}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <label
-                      htmlFor="user-intent-question-input"
-                      className="flex items-center gap-2 text-xs sm:text-[13px] font-serif font-bold uppercase tracking-[0.15em] text-[#4A320A]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#9E2A2B] text-[#FFF8E7] text-[11px] font-serif border border-[#E5C158]/80 shadow-xs"
-                      >
-                        {isEn ? "✦" : "印"}
-                      </span>
-                      <span>{t("Hương Án Khởi Niệm · Câu Hỏi Chiêm Bốc", "Incense Altar · Your Divination Question")}</span>
-                    </label>
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleToggleVoiceQuestion}
-                        disabled={isTranscribingVoiceQ}
-                        className={`inline-flex min-h-7 items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer border shadow-2xs ${
-                          isTranscribingVoiceQ
-                            ? "bg-amber-100 text-amber-950 border-amber-600 opacity-90 cursor-wait"
-                            : isRecordingVoiceQ
-                            ? "bg-[#9E2A2B] text-amber-50 border-[#D4AF37] animate-pulse"
-                            : "bg-[#FFFDF8] hover:bg-[#FAF0D7] text-[#4A320A] border-[#8A6220]/80"
-                        }`}
-                        title={t("Nhập câu hỏi bằng giọng nói tiếng Việt", "Dictate your question by voice")}
-                      >
-                        <span aria-hidden="true">
-                          {isTranscribingVoiceQ ? "⏳" : isRecordingVoiceQ ? "🔴" : "🎙️"}
-                        </span>
-                        <span>
-                          {isTranscribingVoiceQ
-                            ? t("Đang dịch...", "Transcribing...")
-                            : isRecordingVoiceQ
-                            ? t(`Đang nghe (${formatSecondsMMSS(voiceRecordSec)}) · Bấm để xong`, `Listening (${formatSecondsMMSS(voiceRecordSec)}) · Tap to stop`)
-                            : t("Nói câu hỏi", "Speak Question")}
-                        </span>
-                      </button>
-                      {userIntentQuestion.trim() ? (
-                        <button
-                          type="button"
-                          onClick={() => handleQuestionChange("")}
-                          className="min-h-7 px-2 py-1 rounded-md text-[11px] text-[#5C3D0E] hover:text-[#9E2A2B] hover:bg-[#FFFDF8]/70 font-semibold transition cursor-pointer flex items-center gap-1"
-                          title={t("Xóa nội dung câu hỏi & câu trả lời Hương Án", "Clear question")}
-                        >
-                          <span aria-hidden="true">✕</span>
-                          <span>{t("Xóa", "Clear")}</span>
-                        </button>
-                      ) : (
-                        <span className="hidden sm:inline text-xs italic text-[#6B532E] font-serif">
-                          {t("“Tâm tĩnh tắc linh”", "“Still the mind, and clarity arises”")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <textarea
-                    id="user-intent-question-input"
-                    name="divinationQuestion"
-                    rows={2}
-                    value={userIntentQuestion}
-                    onChange={(e) => handleQuestionChange(e.target.value)}
-                    placeholder={t(
-                      "Nhập câu hỏi hoặc sự việc đang trăn trở (VD: Sự nghiệp tháng tới diễn biến ra sao? Có nên ký kết hợp tác này không?...)",
-                      "Enter the question or crossroads on your mind (e.g., How will my career unfold next month? Should I sign this partnership?...)"
+                  <span className="text-sm sm:text-base text-[#3D352B]">
+                    {t(
+                      "12 trận pháp trải bài từ đơn giản đến chuyên sâu (Đơn Quẻ, Khổng Minh, Tinh Túy, Thất Tinh, Cửu Cung, Thập Nhị Cung) kèm chế độ Random linh hoạt",
+                      "12 sacred spread layouts from single-card focus to Zhuge Liang, Essence of Changes, Seven Stars, Nine Palaces, and Twelve Houses with instant Random mode"
                     )}
-                    className="w-full h-auto min-h-[5.25rem] max-h-56 [field-sizing:content] resize-y rounded-xl bg-[#FFFFFF] border-[1.5px] border-[#8A6220] hover:border-[#6B4A14] px-4 py-3 text-base text-[#18120B] font-medium placeholder:text-[#6B5638] placeholder:font-normal focus-visible:border-[#9E2A2B] focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[#9E2A2B]! transition leading-relaxed font-serif shadow-[0_2px_10px_rgba(62,42,14,0.08),inset_0_1px_0_rgba(255,255,255,1)]"
-                  />
+                  </span>
                 </div>
               </div>
 
-              {/* MODULE 2: CỬU NHỊ COMMAND DOCK */}
+              {/* MODULE: CỬU NHỊ COMMAND DOCK */}
               <div
-                className="mt-4 w-full rounded-2xl border border-[#C4963E]/45 p-4 sm:p-5 backdrop-blur-xl flex flex-col gap-3.5"
+                id="cuunhi-command-dock"
+                className="mt-6 w-full scroll-mt-24 rounded-2xl border border-[#C4963E]/45 p-4 sm:p-5 backdrop-blur-xl flex flex-col gap-3.5"
                 style={{
                   background: "linear-gradient(180deg, rgba(253, 251, 247, 0.92) 0%, rgba(243, 236, 224, 0.88) 100%)",
                   boxShadow:
@@ -11203,22 +12561,20 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 }}
               >
                 {/* Header Thanh Pháp Khí */}
-                <div className="flex items-center justify-between border-b border-[#C4963E]/25 pb-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C4963E]/25 pb-2.5">
                   <span className="text-[11px] font-serif font-bold uppercase tracking-[0.18em] text-[#6E4E16] flex items-center gap-1.5">
-                    <span className="text-[#B8862D] text-xs">☯</span>
+                    <span className="text-[#B8862D] text-xs" aria-hidden="true">☯</span>
                     <span>
-                      {TEMPORARILY_HIDE_OTHER_SPREADS
-                        ? `${t("Cửu Nhị Command Dock", "Cuu Nhi Command Dock")} · ${getSpreadName(mode)}`
-                        : t("Cửu Nhị Command Dock · Chọn Trận Pháp", "Cuu Nhi Command Dock · Select Spread")}
+                      {t("Cửu Nhị Command Dock · Chọn Trận Pháp", "Cuu Nhi Command Dock · Select Spread")}
                     </span>
                   </span>
                   <div className="flex items-center gap-1.5">
-                    {isRitualCompleted && (
+                    {hasActiveSpread && isRitualCompleted && (
                       <span className="text-[10px] font-bold text-[#F3E5AB] bg-[#1C1610] border border-[#D4AF37] px-2.5 py-0.5 rounded-full shadow-2xs">
                         {t("✦ Đắc Pháp", "✦ Empowered")}
                       </span>
                     )}
-                    {isKeepCards && (
+                    {hasActiveSpread && isKeepCards && (
                       <span className="text-[10px] font-semibold text-[#7A5518] bg-[#FAF0D7] border border-[#C4963E]/55 px-2.5 py-0.5 rounded-full">
                         {t("🔒 Đang khóa bài", "🔒 Cards Locked")}
                       </span>
@@ -11228,109 +12584,34 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                       onClick={handleStartUserGuideTour}
                       className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-serif font-bold text-[#6E4E16] hover:text-[#1C1610] bg-[#FAF0D7]/90 hover:bg-[#F3E5AB] border border-[#C4963E]/60 transition cursor-pointer shadow-2xs active:scale-95"
                       title={t(
-                        `Mở hướng dẫn sử dụng tương tác ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7} bước`,
-                        `Open ${TEMPORARILY_HIDE_OTHER_SPREADS ? 6 : 7}-step interactive guide`
+                        "Mở hướng dẫn sử dụng tương tác 4 bước",
+                        "Open 4-step interactive guide"
                       )}
                     >
-                      <Compass className="w-3 h-3 text-[#B8862D]" />
+                      <Compass className="w-3 h-3 text-[#B8862D]" aria-hidden="true" />
                       <span>{t("Hướng dẫn", "Guide")}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Thanh thông báo trạng thái khóa chế độ cho khách / mở full cho thành viên (tạm ẩn khi chỉ mở Quẻ Khổng Minh) */}
-                {!TEMPORARILY_HIDE_OTHER_SPREADS && (
-                  !isRegisteredMember ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/65 text-[11.5px] font-serif text-[#5C3D0E]">
-                      <span className="flex items-center gap-1.5">
-                        <Lock aria-hidden="true" className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" />
-                        <span>
-                          Đang mở tự do <strong>Quẻ Khổng Minh (3 Lá)</strong> · Chỉ thành viên <strong>đăng ký, đăng nhập</strong> mới sử dụng <strong>Full Quẻ Trận</strong>
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onOpenAuthModal?.("register")}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-b from-[#2A2118] to-[#1C1610] text-[#F3E5AB] border border-[#D4AF37] text-[10.5px] font-bold hover:brightness-110 transition cursor-pointer shrink-0 shadow-2xs"
-                      >
-                        <span>Mở khóa Full Trận →</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-500/50 text-[11.5px] font-serif text-emerald-950">
-                      <span className="flex items-center gap-1.5 font-semibold">
-                        <span aria-hidden="true" className="text-emerald-700 font-bold">✓</span>
-                        <span>
-                          Thành viên <strong>{currentUser?.name}</strong>: Đã mở khóa sử dụng trọn bộ <strong>Full 11 Quẻ Trận</strong>
-                        </span>
-                      </span>
-                    </div>
-                  )
-                )}
-
-                {/* CỤM 1: BẢNG CHỌN TRẬN PHÁP TRANG CHỦ (TẠM ẨN KHI BẬT CỜ TEMPORARILY_HIDE_OTHER_SPREADS) */}
-                {!TEMPORARILY_HIDE_OTHER_SPREADS && (
-                  <div
-                    id="cuunhi-spread-selector-grid"
-                    className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5"
-                  >
-                    {(
-                      [
-                        { id: "1_single" as SpreadMode, short: "1 Lá · Đơn Quẻ" },
-                        { id: "1_to_2" as SpreadMode, short: "2 Lá · Âm Dương" },
-                        { id: "1_to_3" as SpreadMode, short: "3 Lá · Tam Tài" },
-                        { id: "khong_minh" as SpreadMode, short: "3 Lá · Khổng Minh" },
-                        { id: "3_to_5" as SpreadMode, short: "5 Lá · Ngũ Hành" },
-                        { id: "that_tinh" as SpreadMode, short: "7 Lá · Thất Tinh" },
-                        { id: "cuu_cung" as SpreadMode, short: "9 Lá · Cửu Cung" },
-                        { id: "thap_tinh" as SpreadMode, short: "10 Lá · Thập Tinh" },
-                        { id: "thap_nhat" as SpreadMode, short: "11 Lá · Mở Rộng" },
-                        { id: "thap_nhi" as SpreadMode, short: "12 Lá · 12 Cung" },
-                        { id: "thap_la" as SpreadMode, short: "Tháp La Dịch" },
-                      ] as const
-                    ).map((sp) => {
-                      const isActive = mode === sp.id;
-                      const isLockedForGuest = !isRegisteredMember && sp.id !== "khong_minh";
-                      return (
-                        <RitualHoldButton
-                          key={sp.id}
-                          id={`cmd-dock-mode-${sp.id}`}
-                          active={isActive}
-                          locked={isLockedForGuest}
-                          onClick={(isRitual) => handleSwitchModeAndScroll(sp.id, isRitual)}
-                          className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-serif font-bold transition cursor-pointer select-none px-2 py-1.5 text-[11px] ${
-                            isActive
-                              ? "bg-gradient-to-b from-[#2A2118] to-[#1C1610] text-[#F3E5AB] border border-[#D4AF37] shadow-sm"
-                              : isLockedForGuest
-                              ? "bg-[#F3ECE0]/75 hover:bg-[#EAE0CE] text-[#7A6B56] border border-[#C4963E]/30 opacity-85"
-                              : !isRegisteredMember && sp.id === "khong_minh"
-                              ? "bg-[#FFF7E2] hover:bg-[#F7E8C3] text-[#4A320A] border-2 border-[#B8862D] shadow-2xs"
-                              : "bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] border border-[#C4963E]/35"
-                          }`}
-                          title={
-                            isLockedForGuest
-                              ? isEn
-                                ? `🔒 ${SPREAD_MODE_EN[sp.id]?.name || sp.id} locked — Sign in to unlock all spreads`
-                                : `🔒 Đã khóa ${SPREAD_MODE_NAMES[sp.id]} — Đăng ký / Đăng nhập thành viên để mở khóa Full Quẻ Trận`
-                              : isEn
-                              ? `Click to draw ${SPREAD_MODE_EN[sp.id]?.name || sp.id} (each position draws from a full 448-card I Ching deck)`
-                              : `Bấm để rút mới ${SPREAD_MODE_NAMES[sp.id]} (mỗi vị trí là 1 bộ 448 lá riêng: 384 Hào Từ + 64 Quẻ Chính chia đều tỷ lệ)`
-                          }
-                        >
-                          <span className="truncate">
-                            {isEn ? SPREAD_MODE_EN[sp.id]?.short || sp.short : sp.short}
-                          </span>
-                          {isLockedForGuest && (
-                            <Lock aria-hidden="true" className="w-3 h-3 text-[#8C6826] shrink-0" />
-                          )}
-                        </RitualHoldButton>
-                      );
-                    })}
-                  </div>
-                )}
+                {/* CỤM 1: BẢNG CHỌN 12 TRẬN PHÁP & NÚT RANDOM (MỞ TỰ DO TRÊN TRANG CHỦ) */}
+                <SpreadSelectorToolbar
+                  idPrefix="cmd-dock-mode"
+                  containerId="cuunhi-spread-selector-grid"
+                  variant="xuan-dock"
+                  isEn={isEn}
+                  hasActiveSpread={hasActiveSpread}
+                  activeMode={mode}
+                  spreadChoice={spreadChoice}
+                  ritualStage={ritualStage}
+                  isRandomRolling={isRandomRolling}
+                  ariaControls="destiny-cards"
+                  onSelectSpread={(spMode) => handleSelectSpreadOption(spMode, true)}
+                  onSelectRandom={() => handleSelectRandomOption(true)}
+                />
 
                 {/* Nút Đổi Chiều Lá 2 khi đang ở Thập Tinh Trận (10 Lá) */}
-                {mode === "thap_tinh" && (
+                {hasActiveSpread && mode === "thap_tinh" && (
                   <button
                     type="button"
                     onClick={handleToggleCard2Reversed}
@@ -11354,7 +12635,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 )}
 
                 {/* Cụm Đổi Chiều Lá 2A & 2B khi đang ở Thập Tinh Mở Rộng (11 Lá) */}
-                {mode === "thap_nhat" && (
+                {hasActiveSpread && mode === "thap_nhat" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     <button
                       type="button"
@@ -11400,7 +12681,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                 )}
 
                 {/* Thanh hiển thị ★ Lá 3 Quẻ Khổng Minh & Gieo lại Hào Động khi đang ở Quẻ Khổng Minh (3 Lá) */}
-                {mode === "khong_minh" && cards[2] && (
+                {hasActiveSpread && mode === "khong_minh" && cards[2] && (
                   <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/70 text-xs font-serif text-[#5C3D0E] shadow-2xs">
                     <span className="font-bold flex flex-wrap items-center gap-1.5">
                       <span className="text-[#B8862D]">★</span>
@@ -11438,8 +12719,33 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   </div>
                 )}
 
+                {/* Thanh hiển thị ★ Lá 3 Đoán Dịch Tinh Túy (Xí Ngầu Tự Gieo & Can Ngày Xem Tự Động) */}
+                {hasActiveSpread && mode === "ngu_che" && cards[2] && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/70 text-xs font-serif text-[#5C3D0E] shadow-2xs">
+                    <span className="font-bold flex flex-wrap items-center gap-1.5">
+                      <span className="text-[#B8862D]">★</span>
+                      <span>
+                        {isEn ? (
+                          <>
+                            Card 3 (Imperial Essence of Changes): #{cards[2].hexNumber}{" "}
+                            {getHexagramEn(cards[2].hexNumber)?.name || cards[2].name} · Auto-Rolled Die #{nguCheDice}/12 (
+                            {NGU_CHE_DICE_EN[nguCheDice]?.short || "Yang Judgment"}) ·{" "}
+                            {NGU_CHE_DAY_STEMS_EN[getTodayNguCheDayMeta(nguCheCastTimestamp).activeCanIdx]?.stem || "Jia Day"}
+                          </>
+                        ) : (
+                          <>
+                            Lá 3 (Quẻ Chủ Đoán Dịch Tinh Túy): #{cards[2].hexNumber} {cards[2].name} · Xí Ngầu Tự Gieo #{nguCheDice}/12 (
+                            {NGU_CHE_DICE_ITEMS.find((d) => d.diceNumber === nguCheDice)?.shortLabel || "Thoán Dương"}) · Ngày{" "}
+                            {getTodayNguCheDayMeta(nguCheCastTimestamp).dayStem.canVi}
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </div>
+                )}
+
                 {/* Thanh hiển thị & Gieo lại ★ Cung Mệnh ngẫu nhiên khi đang ở Thập Nhị Cung (12 Lá) */}
-                {mode === "thap_nhi" && (
+                {hasActiveSpread && mode === "thap_nhi" && (
                   <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FAF0D7]/95 border border-[#C4963E]/70 text-xs font-serif text-[#5C3D0E] shadow-2xs">
                     <span className="font-bold flex items-center gap-1.5">
                       <span className="text-[#B8862D]">★</span>
@@ -11503,7 +12809,18 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     {/* Nút Lưu Quẻ */}
                     <button
                       type="button"
-                      onClick={() => setIsSaveDialogOpen(true)}
+                      onClick={() => {
+                        if (!hasActiveSpread) {
+                          setCopiedToast(
+                            isEn
+                              ? "🕯️ Please draw a spread first before saving!"
+                              : "🕯️ Bạn chưa khởi trận pháp! Hãy bấm “☯ Bắt Đầu Bốc Quẻ” hoặc chọn một Trận Pháp để rút bài trước."
+                          );
+                          setTimeout(() => setCopiedToast(null), 3500);
+                          return;
+                        }
+                        setIsSaveDialogOpen(true);
+                      }}
                       className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF6EE]/90 hover:bg-[#EFE6D5] text-[#4A3B28] hover:text-[#1C1610] border border-[#C4963E]/35 transition cursor-pointer active:scale-95 select-none shadow-2xs"
                       title={t("Lưu trải bài hiện tại kèm Câu hỏi AI và Đáp án tự điền", "Save this reading with your question and notes")}
                     >
@@ -11550,54 +12867,67 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                     </button>
                   </div>
 
-                  {/* CỤM 3: HERO CTA - CHÉP QUẺ BÀI & CÂU HỎI CHO AI */}
+                  {/* CỤM 3: HERO CTA - MỞ RA SAU LẦN NHẤN 3 (KÍNH NHÂN) */}
                   <div className="relative w-full">
-                    <button
-                      type="button"
-                      id="btn-copy-all-for-ai"
-                      onClick={handleCopyCardsForAI}
-                      data-copied={copiedAI ? "" : undefined}
-                      data-failed={copyAiFailed ? "" : undefined}
-                      className={`min-w-[24px] min-h-[24px] inline-flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl text-xs sm:text-sm font-serif font-bold transition shadow-md select-none ${
-                        copiedAI
-                          ? "bg-emerald-700 text-white border border-emerald-400 cursor-pointer active:scale-[0.99]"
-                          : copyAiFailed
-                          ? "bg-rose-700 text-white border border-rose-400 cursor-pointer active:scale-[0.99]"
-                          : "text-[#F5E6C4] border border-[#D4AF37]/85 hover:brightness-110 cursor-pointer active:scale-[0.99]"
-                      }`}
-                      style={
-                        copiedAI || copyAiFailed
-                          ? undefined
-                          : {
-                              background: "linear-gradient(135deg, #2A2118 0%, #1C1610 55%, #261D14 100%)",
-                              boxShadow: "0 10px 24px -4px rgba(28, 22, 16, 0.28), inset 0 1px 0 rgba(212, 175, 55, 0.35)",
-                            }
-                      }
-                      title={t(
-                        "Sao chép hồ sơ Quẻ Khổng Minh Thần Toán Gia Kinh Dịch (kèm câu hỏi & phương pháp luận giải)",
-                        "Copy the full English spread, moving lines & your question for deep reading"
-                      )}
-                    >
-                      <span className="text-base text-[#E5C158] shrink-0" aria-hidden="true">
-                        {copiedAI ? "✓" : copyAiFailed ? "!" : mode === "khong_minh" ? "⚡" : isRitualCompleted ? "✨" : "⚡"}
-                      </span>
-                      <span>
-                        {copiedAI
-                          ? t("Đã Sao Chép Toàn Bộ Quẻ Cho AI!", "Copied Full Spread to Clipboard!")
-                          : copyAiFailed
-                          ? t("Sao Chép Lỗi — Bấm Để Thử Lại", "Copy Failed — Click to Retry")
-                          : mode === "khong_minh"
-                          ? t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question")
-                          : isRitualCompleted
-                          ? t("Chép Toàn Thư Bách Khoa Cho AI (Đắc Pháp)", "Copy Full Encyclopedia Reading")
-                          : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question")}
-                      </span>
-                      {(userIntentQuestion.trim() || userCustomAnswer.trim()) && !copiedAI && !copyAiFailed && (
-                        <span className="text-[10px] font-sans font-bold text-[#1C1610] bg-[#F3E5AB] px-2 py-0.5 rounded-full border border-[#D4AF37]">
-                          {t("+Kèm Tâm Niệm", "+With Question")}
+                    {ritualStage < 3 ? (
+                      <button
+                        type="button"
+                        onClick={() => handleStartDivinationOrShuffle(false)}
+                        className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#B8862D]/70 bg-[#FAF2DF] px-4 py-3 text-xs sm:text-sm font-serif font-bold text-[#5C3D0E] transition hover:border-[#9E2A2B] hover:bg-[#F5E6C4] active:scale-[0.99]"
+                      >
+                        <span aria-hidden="true">☯</span>
+                        <span>
+                          {ritualStage === 0
+                            ? t("Bắt Đầu Bốc Quẻ (Lần 1 · Kính Thiên)", "Start Divination (Tap 1 · Heaven)")
+                            : ritualStage === 1
+                            ? t("Bắt Đầu Bốc Quẻ (Lần 2 · Kính Địa)", "Start Divination (Tap 2 · Earth)")
+                            : t("Bắt Đầu Bốc Quẻ (Lần 3 · Kính Nhân)", "Start Divination (Tap 3 · Human)")}
                         </span>
-                      )}
-                    </button>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        id="btn-copy-all-for-ai"
+                        onClick={handleCopyCardsForAI}
+                        data-copied={copiedAI ? "" : undefined}
+                        data-failed={copyAiFailed ? "" : undefined}
+                        className={`min-w-[24px] min-h-[24px] inline-flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl text-xs sm:text-sm font-serif font-bold transition shadow-md select-none ${
+                          copiedAI
+                            ? "bg-emerald-700 text-white border border-emerald-400 cursor-pointer active:scale-[0.99]"
+                            : copyAiFailed
+                            ? "bg-rose-700 text-white border border-rose-400 cursor-pointer active:scale-[0.99]"
+                            : "text-[#F5E6C4] border border-[#D4AF37]/85 hover:brightness-110 cursor-pointer active:scale-[0.99]"
+                        }`}
+                        style={
+                          copiedAI || copyAiFailed
+                            ? undefined
+                            : {
+                                background: "linear-gradient(135deg, #2A2118 0%, #1C1610 55%, #261D14 100%)",
+                                boxShadow: "0 10px 24px -4px rgba(28, 22, 16, 0.28), inset 0 1px 0 rgba(212, 175, 55, 0.35)",
+                              }
+                        }
+                        title={t(
+                          "Sao chép toàn bộ quẻ bài & câu hỏi cho AI luận giải",
+                          "Copy the full spread, moving lines & your question for deep reading"
+                        )}
+                      >
+                        <span className="text-base text-[#E5C158] shrink-0" aria-hidden="true">
+                          {copiedAI ? "✓" : copyAiFailed ? "!" : "⚡"}
+                        </span>
+                        <span>
+                          {copiedAI
+                            ? t("Đã Sao Chép Toàn Bộ Quẻ Cho AI!", "Copied Full Spread to Clipboard!")
+                            : copyAiFailed
+                            ? t("Sao Chép Lỗi — Bấm Để Thử Lại", "Copy Failed — Click to Retry")
+                            : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question for AI")}
+                        </span>
+                        {(userIntentQuestion.trim() || userCustomAnswer.trim()) && !copiedAI && !copyAiFailed && (
+                          <span className="text-[10px] font-sans font-bold text-[#1C1610] bg-[#F3E5AB] px-2 py-0.5 rounded-full border border-[#D4AF37]">
+                            {t("+Kèm Tâm Niệm", "+With Question")}
+                          </span>
+                        )}
+                      </button>
+                    )}
                     <span
                       role="status"
                       className={`sr-only transition-opacity duration-150 ${
@@ -12158,7 +13488,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   className={`inline-block px-3.5 py-1 rounded-full text-xs font-bold font-serif tracking-wider ${
                     (mode === "thap_nhi" && selectedCard.isMenhCung) ||
                     (mode === "cuu_cung" && selectedCard.id === cards[0]?.id) ||
-                    (mode === "khong_minh" && selectedCard.slotIndex === 2)
+                    ((mode === "khong_minh" || mode === "ngu_che") && selectedCard.slotIndex === 2)
                       ? "bg-amber-950 text-[#FEF08A] border-2 border-[#F59E0B] shadow-[0_0_16px_rgba(245,158,11,0.45)]"
                       : "bg-[#C4963E]/20 text-[#F3E5AB] border border-[#C4963E]/55"
                   }`}
@@ -12174,6 +13504,17 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   >
                     <span>🎲 {t(`Đổi Hào Động (Hào ${selectedCard.khongMinhLine || 1})`, `Reroll Line (Line ${selectedCard.khongMinhLine || 1})`)}</span>
                   </button>
+                )}
+                {mode === "ngu_che" && selectedCard.slotIndex === 2 && (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#1C1610] text-[#F3E5AB] border border-[#D4AF37]/80 flex items-center gap-1 shadow-md">
+                    <span>
+                      🎲{" "}
+                      {t(
+                        `Xí Ngầu Tự Gieo #${selectedCard.nguCheDice || nguCheDice}/12 · Ngày ${getTodayNguCheDayMeta(nguCheCastTimestamp).dayStem.canVi}`,
+                        `Auto-Rolled Die #${selectedCard.nguCheDice || nguCheDice}/12 · ${NGU_CHE_DAY_STEMS_EN[getTodayNguCheDayMeta(nguCheCastTimestamp).activeCanIdx]?.stem || "Jia Day"}`
+                      )}
+                    </span>
+                  </span>
                 )}
                 {mode === "thap_tinh" && selectedCard.id === cards[1]?.id && (
                   <button
@@ -12295,6 +13636,51 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
         </div>
         );
       })()}
+
+      {/* ══════════════════════════════════════════════════════════════════
+          7.5. MODAL PHÓNG TO TRANH LỤA CỐ CUNG (ĐOÁN DỊCH TINH TÚY 1482)
+          ══════════════════════════════════════════════════════════════════ */}
+      {nguCheLightbox && (
+        <div
+          className="fixed inset-0 z-[220] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md overflow-y-auto"
+          onClick={() => setNguCheLightbox(null)}
+        >
+          <div
+            className="relative w-full max-w-3xl my-auto rounded-3xl bg-gradient-to-b from-[#1A130D] to-[#0E0A07] border-2 border-[#C4963E]/65 shadow-[0_0_65px_rgba(212,175,55,0.28)] p-5 sm:p-6 text-[#F5EAD4]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setNguCheLightbox(null)}
+              aria-label={t("Đóng tranh phóng to", "Close painting viewer")}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-[#C4963E]/30 border border-[#C4963E]/40 flex items-center justify-center text-stone-200 hover:text-white transition cursor-pointer"
+            >
+              ✕
+            </button>
+            <div className="mb-3 pr-10">
+              <span className="text-[11px] font-serif font-bold uppercase tracking-wider text-[#D4AF37] block">
+                {nguCheLightbox.subtitle}
+              </span>
+              <h3 className="text-lg sm:text-xl font-serif font-bold text-[#FCE6B4]">{nguCheLightbox.title}</h3>
+            </div>
+            <img
+              src={nguCheLightbox.src}
+              alt={nguCheLightbox.title}
+              className="w-full max-h-[62vh] object-contain rounded-2xl border border-[#C4963E]/40 bg-[#080604]"
+            />
+            {nguCheLightbox.poem && (
+              <blockquote className="mt-3 rounded-xl bg-[#21160D] border-l-2 border-[#D4AF37] p-3 font-serif text-xs sm:text-sm italic text-[#FFF2C6] whitespace-pre-line">
+                {nguCheLightbox.poem}
+              </blockquote>
+            )}
+            {nguCheLightbox.moTa && (
+              <p className="mt-2.5 text-xs sm:text-[13px] font-serif leading-relaxed text-[#D8C8AE]">
+                {nguCheLightbox.moTa}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════
           8. MODAL: PHÒNG GIEO QUẺ TUNG 3 ĐỒNG XU (DIVINATION STUDIO)
@@ -12444,7 +13830,7 @@ ${questionInstruction}Xin hãy phân tích chi tiết và sâu sắc lá bài Ki
                   className="w-full py-2.5 rounded-xl bg-[#C4963E] text-stone-950 font-bold text-xs hover:bg-[#d4a344] transition shadow cursor-pointer"
                 >
                   {TEMPORARILY_HIDE_OTHER_SPREADS
-                    ? t("Vào Bàn Bốc Quẻ Khổng Minh Chuyên Sâu →", "Enter Deep Divination Studio →")
+                    ? t("Vào Bàn Bốc Quẻ Chuyên Sâu →", "Enter Deep Divination Studio →")
                     : t("Vào Bàn Bốc Quẻ Chuyên Sâu 12 Trận Pháp →", "Enter Full 12-Spread Studio →")}
                 </button>
               </div>

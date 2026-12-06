@@ -46,5 +46,18 @@
       "preferredDeckId": "deck_cuu_nhi_vi"
     },
     "passwordHash": "MTIzNDU2"
+  },
+  "thanhvien_1794669296259@cuunhi.vn": {
+    "user": {
+      "id": "usr_1794669342630_v81ql",
+      "email": "thanhvien_1794669296259@cuunhi.vn",
+      "name": "Đạo Hữu Thử Nghiệm",
+      "isMember": true,
+      "memberTier": "vip",
+      "memberExpiryDate": "2027-11-14",
+      "registeredAt": 1794669342630,
+      "incenseSticks": 30
+    },
+    "passwordHash": "UGFzc3dvcmQxMjMh"
   }
 }

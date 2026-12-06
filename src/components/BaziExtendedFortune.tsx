@@ -39,6 +39,14 @@ import {
   Loader2,
 } from "lucide-react";
 import { SIXTY_JIAZI, JiaziEnrichedEntry } from "../data/jiazi";
+import {
+  ALL_CAN_DOCTRINES,
+  CanName,
+  getLamCungDuongGian,
+  getCanPairAnalysis,
+  getCanChiAnalysis,
+} from "../data/baziCanChiPhoiTuong";
+import { BaziLaSoHoaGiapPhoiTuong } from "./BaziLaSoHoaGiapPhoiTuong";
 import { BaziKetCauThien, KetCauSettings } from "./BaziKetCauThien";
 import { BaziKetCauVanThien, KetCauVanSettings } from "./BaziKetCauVanThien";
 import { BaziGiaCauThien, GiaCauSettings } from "./BaziGiaCauThien";
@@ -297,8 +305,8 @@ export const HIDDEN_STEMS_MAP: Record<string, { can: string; role: "chính" | "t
   ],
   Tỵ: [
     { can: "Bính", role: "chính", percent: 60 },
-    { can: "Mậu", role: "trung", percent: 30 },
-    { can: "Canh", role: "dư", percent: 10 },
+    { can: "Canh", role: "trung", percent: 30 },
+    { can: "Mậu", role: "dư", percent: 10 },
   ],
   Ngọ: [
     { can: "Đinh", role: "chính", percent: 70 },
@@ -342,17 +350,18 @@ const TRUONG_SINH_ORDER = [
   "Dưỡng",
 ];
 
+// Vòng 12 Lâm Cung Dương Gian (Đếm thuận 1 chiều cho cả 10 Thiên Can)
 const TRUONG_SINH_START: Record<string, { startBranch: string; isForward: boolean }> = {
   Giáp: { startBranch: "Hợi", isForward: true },
-  Ất: { startBranch: "Ngọ", isForward: false },
+  Ất: { startBranch: "Hợi", isForward: true },
   Bính: { startBranch: "Dần", isForward: true },
+  Đinh: { startBranch: "Dần", isForward: true },
   Mậu: { startBranch: "Dần", isForward: true },
-  Đinh: { startBranch: "Dậu", isForward: false },
-  Kỷ: { startBranch: "Dậu", isForward: false },
+  Kỷ: { startBranch: "Dần", isForward: true },
   Canh: { startBranch: "Tỵ", isForward: true },
-  Tân: { startBranch: "Tý", isForward: false },
+  Tân: { startBranch: "Tỵ", isForward: true },
   Nhâm: { startBranch: "Thân", isForward: true },
-  Quý: { startBranch: "Mão", isForward: false },
+  Quý: { startBranch: "Thân", isForward: true },
 };
 
 const BRANCH_NAMES_LIST = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
@@ -974,16 +983,30 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
   // Refs chụp hình
   const fullBaziContainerRef = React.useRef<HTMLDivElement>(null);
   const onlyBaziContainerRef = React.useRef<HTMLDivElement>(null);
+  const hoaGiapPhoiTuongRef = React.useRef<HTMLDivElement>(null);
   const giaCauContainerRef = React.useRef<HTMLDivElement>(null);
   const ketCauContainerRef = React.useRef<HTMLDivElement>(null);
   const ketCauVanContainerRef = React.useRef<HTMLDivElement>(null);
   const hanhViContainerRef = React.useRef<HTMLDivElement>(null);
   const thucThiContainerRef = React.useRef<HTMLDivElement>(null);
 
+  // Yêu cầu mở modal luận chi tiết 1 trụ Hoa Giáp ngay trên Lá Số
+  const [pillarModalTarget, setPillarModalTarget] = useState<{
+    can: string;
+    chi: string;
+    pillarLabel: string;
+    nonce: number;
+  } | null>(null);
+
+  const handleOpenPillarCombatModal = (can: string, chi: string, pillarLabel: string) => {
+    if (!can || !chi) return;
+    setPillarModalTarget({ can, chi, pillarLabel, nonce: Date.now() });
+  };
+
   // Trạng thái modal xuất hình ảnh
   const [captureDropdownOpen, setCaptureDropdownOpen] = useState<boolean>(false);
   const [isCapturingTarget, setIsCapturingTarget] = useState<
-    "full" | "only" | "giaCau" | "ketCau" | "ketCauVan" | "hanhVi" | "thucThi" | null
+    "full" | "only" | "hoaGiapLaSo" | "giaCau" | "ketCau" | "ketCauVan" | "hanhVi" | "thucThi" | null
   >(null);
   const [exportedImageUrl, setExportedImageUrl] = useState<string | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
@@ -994,7 +1017,7 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
     targetRef: React.RefObject<HTMLElement | null>,
     title: string,
     filename: string,
-    targetKey: "full" | "only" | "giaCau" | "ketCau" | "ketCauVan" | "hanhVi" | "thucThi",
+    targetKey: "full" | "only" | "hoaGiapLaSo" | "giaCau" | "ketCau" | "ketCauVan" | "hanhVi" | "thucThi",
     isDirectDownload: boolean = false
   ) => {
     if (isCapturingTarget) return;
@@ -2035,8 +2058,8 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                 </div>
 
                 {/* Bát Tự Riêng */}
-                <div className="px-2.5 py-1.5 hover:bg-[#FAF6EE] flex items-center justify-between gap-1 text-xs text-[#1C1813] border-b border-[#C4963E]/45">
-                  <span className="truncate flex-1 font-medium">Bát Tự Riêng (8 Ô & Vận)</span>
+                <div className="px-2.5 py-1.5 hover:bg-[#FAF6EE] flex items-center justify-between gap-1 text-xs text-[#1C1813]">
+                  <span className="truncate flex-1 font-medium">Bát Tự Riêng (8 Ô &amp; Vận)</span>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
@@ -2069,6 +2092,48 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                       }}
                       className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-stone-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                       title="Tải trực tiếp PNG Bát Tự Riêng"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Tải</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 60 Hoa Giáp & Phối Tượng Lá Số */}
+                <div className="px-2.5 py-1.5 hover:bg-[#FAF6EE] flex items-center justify-between gap-1 text-xs text-[#1C1813] border-b border-[#C4963E]/45">
+                  <span className="truncate flex-1 font-medium">60 Hoa Giáp &amp; Phối Tượng Lá Số</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaptureDropdownOpen(false);
+                        handleCaptureElement(
+                          hoaGiapPhoiTuongRef,
+                          `60 Hoa Giáp Lá Số (${dayCan} ${dayChi})`,
+                          `hoa-giap-la-so-${dayCan}-${dayChi}.png`,
+                          "hoaGiapLaSo"
+                        );
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#FAF6EE] hover:bg-[#F3ECE0] text-[#78350F] border border-[#C4963E]/45 text-[11px] flex items-center gap-1 cursor-pointer"
+                      title="Chụp & Xem ảnh 60 Hoa Giáp Lá Số"
+                    >
+                      <Camera className="w-3 h-3 text-[#92400E]" />
+                      <span>Chụp</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaptureDropdownOpen(false);
+                        handleCaptureElement(
+                          hoaGiapPhoiTuongRef,
+                          `60 Hoa Giáp Lá Số (${dayCan} ${dayChi})`,
+                          `hoa-giap-la-so-${dayCan}-${dayChi}.png`,
+                          "hoaGiapLaSo",
+                          true
+                        );
+                      }}
+                      className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-stone-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                      title="Tải trực tiếp PNG 60 Hoa Giáp Lá Số"
                     >
                       <Download className="w-3 h-3" />
                       <span>Tải</span>
@@ -2951,33 +3016,60 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                       </div>
                     </div>
 
-                    {/* FOOTER: HOA GIÁP, NẠP ÂM, PHỐI TƯỢNG 60 HOA GIÁP & QUẺ DỊCH */}
+                    {/* FOOTER: HOA GIÁP, NẠP ÂM, LÂM CUNG THUẬN, TÀNG CAN & PHỐI TƯỢNG THỰC CHIẾN */}
                     <div className="flex-1 flex flex-col pt-2 border-t border-[#EAE2D0] text-center">
+                      {chi && HIDDEN_STEMS_MAP[chi] && (
+                        <div className="mb-1.5 pb-1 border-b border-[#EAE2D0]/70 flex items-center justify-center gap-1 flex-wrap text-[6.8px] sm:text-[8.5px] text-[#5C4D3C]">
+                          {HIDDEN_STEMS_MAP[chi].map((hs) => (
+                            <span
+                              key={hs.can}
+                              className="px-1 py-0.2 rounded bg-[#FAF6EE] border border-[#E5D8BE] whitespace-nowrap"
+                            >
+                              <strong className="text-[#1C1813]">{hs.can}</strong> {hs.percent}%
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {matchedJiazi ? (
                         <>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
+                            onClick={() => handleOpenPillarCombatModal(can, chi, pillar.title)}
                             className="text-[8.5px] sm:text-[11px] text-[#2C241B] hover:text-[#9E2A2B] font-serif font-bold truncate cursor-pointer transition-colors"
-                            title={`Nhấp xem chi tiết Hoa Giáp #${matchedJiazi.order} ${matchedJiazi.name} (${matchedJiazi.chinese})`}
+                            title={`Nhấp xem luận giải thực chiến Hoa Giáp #${matchedJiazi.order} ${matchedJiazi.name} (${matchedJiazi.chinese})`}
                           >
                             #{matchedJiazi.order} {matchedJiazi.name}
                           </div>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                            title={matchedJiazi.elementNapAm}
+                            onClick={() => handleOpenPillarCombatModal(can, chi, pillar.title)}
+                            title={matchedJiazi.combatEntry?.napAmDynamicSound || matchedJiazi.elementNapAm}
                             className="mt-0.5 text-[7px] sm:text-[9px] text-[#6E4E16] font-serif font-semibold truncate cursor-pointer"
                           >
                             {matchedJiazi.elementNapAm}
                           </div>
+                          <div className="mt-0.5 text-[6.8px] sm:text-[8.5px] text-[#15803D] font-semibold truncate">
+                            {getLamCungDuongGian(can, chi)}
+                          </div>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                            title={matchedJiazi.symbolicCreature}
+                            onClick={() => handleOpenPillarCombatModal(can, chi, pillar.title)}
+                            title={matchedJiazi.combatEntry?.coreSymbolism || matchedJiazi.symbolicCreature}
                             className="mt-1 min-h-[28px] sm:min-h-[38px] flex items-center justify-center text-[7.5px] sm:text-[9.5px] text-[#9E2A2B] font-serif font-semibold italic leading-tight px-0.5 cursor-pointer"
                           >
-                            <span className="line-clamp-3">{matchedJiazi.symbolicCreature}</span>
+                            <span className="line-clamp-3">
+                              {matchedJiazi.combatEntry?.coreSymbolism || matchedJiazi.symbolicCreature}
+                            </span>
                           </div>
                           <div className="mt-1 pt-1 border-t border-[#EAE2D0]/70 text-left space-y-0.5 flex-1">
-                            {matchedJiazi.part1.items.map((item, idx) => (
+                            {matchedJiazi.combatEntry && (
+                              <div
+                                onClick={() => handleOpenPillarCombatModal(can, chi, pillar.title)}
+                                title={matchedJiazi.combatEntry.combatHighlights}
+                                className="text-[7px] sm:text-[8.5px] text-[#2C241B] hover:text-[#9E2A2B] font-serif leading-snug line-clamp-2 cursor-pointer transition-colors"
+                              >
+                                <span className="text-[#9E2A2B] font-bold">⚡</span>{" "}
+                                {matchedJiazi.combatEntry.combatHighlights}
+                              </div>
+                            )}
+                            {matchedJiazi.part1.items.slice(0, 3).map((item, idx) => (
                               <div
                                 key={idx}
                                 onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
@@ -2989,15 +3081,24 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                               </div>
                             ))}
                           </div>
-                          {matchedJiazi.hexagramLink && (
-                            <div
-                              onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                              title={`Xem chi tiết #${matchedJiazi.order} ${matchedJiazi.name} — Quẻ #${matchedJiazi.hexagramLink.hexagramNumber}: ${matchedJiazi.hexagramLink.hexagramName}`}
-                              className="mt-auto pt-1.5 border-t border-[#EAE2D0]/60 text-[7.5px] sm:text-[9.5px] text-[#8A6A2F] hover:text-[#9E2A2B] font-serif truncate cursor-pointer transition-colors"
+                          <div className="mt-auto pt-1.5 border-t border-[#EAE2D0]/60 flex flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPillarCombatModal(can, chi, pillar.title)}
+                              className="w-full py-0.5 px-1 rounded bg-[#FAF6EE] hover:bg-[#F3E8D2] border border-[#C4963E]/50 text-[7px] sm:text-[8.5px] font-serif font-bold text-[#9E2A2B] truncate cursor-pointer transition-colors"
                             >
-                              ☯ {matchedJiazi.hexagramLink.hexagramName} ↗
-                            </div>
-                          )}
+                              📜 Luận Hoa Giáp
+                            </button>
+                            {matchedJiazi.hexagramLink && (
+                              <div
+                                onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
+                                title={`Xem chi tiết #${matchedJiazi.order} ${matchedJiazi.name} — Quẻ #${matchedJiazi.hexagramLink.hexagramNumber}: ${matchedJiazi.hexagramLink.hexagramName}`}
+                                className="text-[7.5px] sm:text-[9px] text-[#8A6A2F] hover:text-[#9E2A2B] font-serif truncate cursor-pointer transition-colors"
+                              >
+                                ☯ {matchedJiazi.hexagramLink.hexagramName} ↗
+                              </div>
+                            )}
+                          </div>
                         </>
                       ) : (
                         <span className="my-auto text-[8px] sm:text-[10px] text-[#9A8B74] italic">
@@ -3059,31 +3160,82 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                     </div>
 
                     <div className="flex-1 flex flex-col pt-2 border-t border-[#EAE2D0] text-center">
+                      {dvChi && HIDDEN_STEMS_MAP[dvChi] && (
+                        <div className="mb-1.5 pb-1 border-b border-[#EAE2D0]/70 flex items-center justify-center gap-1 flex-wrap text-[6.8px] sm:text-[8.5px] text-[#5C4D3C]">
+                          {HIDDEN_STEMS_MAP[dvChi].map((hs) => (
+                            <span
+                              key={hs.can}
+                              className="px-1 py-0.2 rounded bg-[#FFFDF8] border border-[#E5D8BE] whitespace-nowrap"
+                            >
+                              <strong className="text-[#1C1813]">{hs.can}</strong> {hs.percent}%
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {matchedJiazi ? (
                         <>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
+                            onClick={() =>
+                              handleOpenPillarCombatModal(
+                                dvCan,
+                                dvChi,
+                                `Đại Vận ${activeDaiVan?.step || ""}`
+                              )
+                            }
                             className="text-[8.5px] sm:text-[11px] text-[#2C241B] hover:text-[#9E2A2B] font-serif font-bold truncate cursor-pointer transition-colors"
-                            title={`Nhấp xem chi tiết Hoa Giáp #${matchedJiazi.order} ${matchedJiazi.name} (${matchedJiazi.chinese})`}
+                            title={`Nhấp xem luận giải thực chiến Hoa Giáp #${matchedJiazi.order} ${matchedJiazi.name} (${matchedJiazi.chinese})`}
                           >
                             #{matchedJiazi.order} {matchedJiazi.name}
                           </div>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                            title={matchedJiazi.elementNapAm}
+                            onClick={() =>
+                              handleOpenPillarCombatModal(
+                                dvCan,
+                                dvChi,
+                                `Đại Vận ${activeDaiVan?.step || ""}`
+                              )
+                            }
+                            title={matchedJiazi.combatEntry?.napAmDynamicSound || matchedJiazi.elementNapAm}
                             className="mt-0.5 text-[7px] sm:text-[9px] text-[#6E4E16] font-serif font-semibold truncate cursor-pointer"
                           >
                             {matchedJiazi.elementNapAm}
                           </div>
+                          <div className="mt-0.5 text-[6.8px] sm:text-[8.5px] text-[#15803D] font-semibold truncate">
+                            {getLamCungDuongGian(dvCan, dvChi)}
+                          </div>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                            title={matchedJiazi.symbolicCreature}
+                            onClick={() =>
+                              handleOpenPillarCombatModal(
+                                dvCan,
+                                dvChi,
+                                `Đại Vận ${activeDaiVan?.step || ""}`
+                              )
+                            }
+                            title={matchedJiazi.combatEntry?.coreSymbolism || matchedJiazi.symbolicCreature}
                             className="mt-1 min-h-[28px] sm:min-h-[38px] flex items-center justify-center text-[7.5px] sm:text-[9.5px] text-[#9E2A2B] font-serif font-semibold italic leading-tight px-0.5 cursor-pointer"
                           >
-                            <span className="line-clamp-3">{matchedJiazi.symbolicCreature}</span>
+                            <span className="line-clamp-3">
+                              {matchedJiazi.combatEntry?.coreSymbolism || matchedJiazi.symbolicCreature}
+                            </span>
                           </div>
                           <div className="mt-1 pt-1 border-t border-[#EAE2D0]/70 text-left space-y-0.5 flex-1">
-                            {matchedJiazi.part1.items.map((item, idx) => (
+                            {matchedJiazi.combatEntry && (
+                              <div
+                                onClick={() =>
+                                  handleOpenPillarCombatModal(
+                                    dvCan,
+                                    dvChi,
+                                    `Đại Vận ${activeDaiVan?.step || ""}`
+                                  )
+                                }
+                                title={matchedJiazi.combatEntry.combatHighlights}
+                                className="text-[7px] sm:text-[8.5px] text-[#2C241B] hover:text-[#9E2A2B] font-serif leading-snug line-clamp-2 cursor-pointer transition-colors"
+                              >
+                                <span className="text-[#9E2A2B] font-bold">⚡</span>{" "}
+                                {matchedJiazi.combatEntry.combatHighlights}
+                              </div>
+                            )}
+                            {matchedJiazi.part1.items.slice(0, 3).map((item, idx) => (
                               <div
                                 key={idx}
                                 onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
@@ -3095,14 +3247,29 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                               </div>
                             ))}
                           </div>
-                          {matchedJiazi.hexagramLink && (
-                            <div
-                              onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                              className="mt-auto pt-1.5 border-t border-[#EAE2D0]/60 text-[7.5px] sm:text-[9.5px] text-[#8A6A2F] hover:text-[#9E2A2B] font-serif truncate cursor-pointer transition-colors"
+                          <div className="mt-auto pt-1.5 border-t border-[#EAE2D0]/60 flex flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenPillarCombatModal(
+                                  dvCan,
+                                  dvChi,
+                                  `Đại Vận ${activeDaiVan?.step || ""}`
+                                )
+                              }
+                              className="w-full py-0.5 px-1 rounded bg-[#FFFDF8] hover:bg-[#F3E8D2] border border-[#C4963E]/50 text-[7px] sm:text-[8.5px] font-serif font-bold text-[#9E2A2B] truncate cursor-pointer transition-colors"
                             >
-                              ☯ {matchedJiazi.hexagramLink.hexagramName} ↗
-                            </div>
-                          )}
+                              📜 Luận Hoa Giáp
+                            </button>
+                            {matchedJiazi.hexagramLink && (
+                              <div
+                                onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
+                                className="text-[7.5px] sm:text-[9px] text-[#8A6A2F] hover:text-[#9E2A2B] font-serif truncate cursor-pointer transition-colors"
+                              >
+                                ☯ {matchedJiazi.hexagramLink.hexagramName} ↗
+                              </div>
+                            )}
+                          </div>
                         </>
                       ) : (
                         <span className="my-auto text-[8px] sm:text-[10px] text-[#9A8B74] italic">Chưa xác định</span>
@@ -3162,31 +3329,82 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                     </div>
 
                     <div className="flex-1 flex flex-col pt-2 border-t border-[#EAE2D0] text-center">
+                      {lnChi && HIDDEN_STEMS_MAP[lnChi] && (
+                        <div className="mb-1.5 pb-1 border-b border-[#EAE2D0]/70 flex items-center justify-center gap-1 flex-wrap text-[6.8px] sm:text-[8.5px] text-[#5C4D3C]">
+                          {HIDDEN_STEMS_MAP[lnChi].map((hs) => (
+                            <span
+                              key={hs.can}
+                              className="px-1 py-0.2 rounded bg-[#FFFDF8] border border-[#E5D8BE] whitespace-nowrap"
+                            >
+                              <strong className="text-[#1C1813]">{hs.can}</strong> {hs.percent}%
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {matchedJiazi ? (
                         <>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
+                            onClick={() =>
+                              handleOpenPillarCombatModal(
+                                lnCan,
+                                lnChi,
+                                `Lưu Niên ${activeLuuNien?.year || ""}`
+                              )
+                            }
                             className="text-[8.5px] sm:text-[11px] text-[#2C241B] hover:text-[#9E2A2B] font-serif font-bold truncate cursor-pointer transition-colors"
-                            title={`Nhấp xem chi tiết Hoa Giáp #${matchedJiazi.order} ${matchedJiazi.name} (${matchedJiazi.chinese})`}
+                            title={`Nhấp xem luận giải thực chiến Hoa Giáp #${matchedJiazi.order} ${matchedJiazi.name} (${matchedJiazi.chinese})`}
                           >
                             #{matchedJiazi.order} {matchedJiazi.name}
                           </div>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                            title={matchedJiazi.elementNapAm}
+                            onClick={() =>
+                              handleOpenPillarCombatModal(
+                                lnCan,
+                                lnChi,
+                                `Lưu Niên ${activeLuuNien?.year || ""}`
+                              )
+                            }
+                            title={matchedJiazi.combatEntry?.napAmDynamicSound || matchedJiazi.elementNapAm}
                             className="mt-0.5 text-[7px] sm:text-[9px] text-[#6E4E16] font-serif font-semibold truncate cursor-pointer"
                           >
                             {matchedJiazi.elementNapAm}
                           </div>
+                          <div className="mt-0.5 text-[6.8px] sm:text-[8.5px] text-[#15803D] font-semibold truncate">
+                            {getLamCungDuongGian(lnCan, lnChi)}
+                          </div>
                           <div
-                            onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                            title={matchedJiazi.symbolicCreature}
+                            onClick={() =>
+                              handleOpenPillarCombatModal(
+                                lnCan,
+                                lnChi,
+                                `Lưu Niên ${activeLuuNien?.year || ""}`
+                              )
+                            }
+                            title={matchedJiazi.combatEntry?.coreSymbolism || matchedJiazi.symbolicCreature}
                             className="mt-1 min-h-[28px] sm:min-h-[38px] flex items-center justify-center text-[7.5px] sm:text-[9.5px] text-[#9E2A2B] font-serif font-semibold italic leading-tight px-0.5 cursor-pointer"
                           >
-                            <span className="line-clamp-3">{matchedJiazi.symbolicCreature}</span>
+                            <span className="line-clamp-3">
+                              {matchedJiazi.combatEntry?.coreSymbolism || matchedJiazi.symbolicCreature}
+                            </span>
                           </div>
                           <div className="mt-1 pt-1 border-t border-[#EAE2D0]/70 text-left space-y-0.5 flex-1">
-                            {matchedJiazi.part1.items.map((item, idx) => (
+                            {matchedJiazi.combatEntry && (
+                              <div
+                                onClick={() =>
+                                  handleOpenPillarCombatModal(
+                                    lnCan,
+                                    lnChi,
+                                    `Lưu Niên ${activeLuuNien?.year || ""}`
+                                  )
+                                }
+                                title={matchedJiazi.combatEntry.combatHighlights}
+                                className="text-[7px] sm:text-[8.5px] text-[#2C241B] hover:text-[#9E2A2B] font-serif leading-snug line-clamp-2 cursor-pointer transition-colors"
+                              >
+                                <span className="text-[#9E2A2B] font-bold">⚡</span>{" "}
+                                {matchedJiazi.combatEntry.combatHighlights}
+                              </div>
+                            )}
+                            {matchedJiazi.part1.items.slice(0, 3).map((item, idx) => (
                               <div
                                 key={idx}
                                 onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
@@ -3198,14 +3416,29 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                               </div>
                             ))}
                           </div>
-                          {matchedJiazi.hexagramLink && (
-                            <div
-                              onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
-                              className="mt-auto pt-1.5 border-t border-[#EAE2D0]/60 text-[7.5px] sm:text-[9.5px] text-[#8A6A2F] hover:text-[#9E2A2B] font-serif truncate cursor-pointer transition-colors"
+                          <div className="mt-auto pt-1.5 border-t border-[#EAE2D0]/60 flex flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenPillarCombatModal(
+                                  lnCan,
+                                  lnChi,
+                                  `Lưu Niên ${activeLuuNien?.year || ""}`
+                                )
+                              }
+                              className="w-full py-0.5 px-1 rounded bg-[#FFFDF8] hover:bg-[#F3E8D2] border border-[#C4963E]/50 text-[7px] sm:text-[8.5px] font-serif font-bold text-[#9E2A2B] truncate cursor-pointer transition-colors"
                             >
-                              ☯ {matchedJiazi.hexagramLink.hexagramName} ↗
-                            </div>
-                          )}
+                              📜 Luận Hoa Giáp
+                            </button>
+                            {matchedJiazi.hexagramLink && (
+                              <div
+                                onClick={() => onSelectJiazi && onSelectJiazi(matchedJiazi.id)}
+                                className="text-[7.5px] sm:text-[9px] text-[#8A6A2F] hover:text-[#9E2A2B] font-serif truncate cursor-pointer transition-colors"
+                              >
+                                ☯ {matchedJiazi.hexagramLink.hexagramName} ↗
+                              </div>
+                            )}
+                          </div>
                         </>
                       ) : (
                         <span className="my-auto text-[8px] sm:text-[10px] text-[#9A8B74] italic">Chưa xác định</span>
@@ -3218,6 +3451,29 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
           </div>
           </XuanBaguaStage>
 
+          </div>
+
+          {/* =================================================================
+              PHẦN MỚI CẬP NHẬT TRONG LÁ SỐ:
+              LUẬN GIẢI 60 HOA GIÁP & PHỐI TƯỢNG 10 THIÊN CAN × 12 ĐỊA CHI TOÀN TẬP
+              ================================================================= */}
+          <div ref={hoaGiapPhoiTuongRef}>
+            <BaziLaSoHoaGiapPhoiTuong
+              pillars={pillars}
+              activeDaiVan={activeDaiVan}
+              activeLuuNien={activeLuuNien}
+              birthHour={appliedSolarInfo ? appliedSolarInfo.hour : null}
+              onSelectJiazi={onSelectJiazi}
+              externalModalTarget={pillarModalTarget}
+              onCapture={() =>
+                handleCaptureElement(
+                  hoaGiapPhoiTuongRef,
+                  `60 Hoa Giáp Lá Số (${dayCan} ${dayChi})`,
+                  `hoa-giap-la-so-${dayCan}-${dayChi}.png`,
+                  "hoaGiapLaSo"
+                )
+              }
+            />
           </div>
 
           {/* =================================================================
@@ -3585,8 +3841,11 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
             {/* KHUNG PHÂN TÍCH CHI TIẾT LƯU NIÊN ĐANG CHỌN */}
             {activeLuuNien && (() => {
               const activeLnJiazi = getMatchedJiazi(activeLuuNien.can, activeLuuNien.chi);
+              const lnCanDoc = ALL_CAN_DOCTRINES[activeLuuNien.can as CanName];
+              const lnVsDayCan = dayCan ? getCanPairAnalysis(dayCan, activeLuuNien.can) : undefined;
+              const lnVsDayChi = dayCan ? getCanChiAnalysis(dayCan, activeLuuNien.chi) : undefined;
               return (
-              <div className="mt-4 p-4 rounded-xl bg-[#FFFDF8] border border-[#C4963E]/45 text-xs">
+              <div className="mt-4 p-4 rounded-xl bg-[#FFFDF8] border border-[#C4963E]/45 text-xs space-y-3">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-[#C4963E]/45">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] font-bold border border-emerald-800">
@@ -3595,27 +3854,56 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                     <span className="text-[#5C4D3C]">
                       Nạp Âm: <strong className="text-[#1C1813]">{activeLuuNien.napAm || "—"}</strong>
                     </span>
+                    {lnCanDoc && (
+                      <span className="px-2 py-0.5 rounded bg-[#FAF6EE] text-[#9E2A2B] border border-[#C4963E]/50 font-semibold">
+                        Chân Thái Tuế đóng tại: <strong>{lnCanDoc.meta.kyCung}</strong>
+                      </span>
+                    )}
                   </div>
-                  {activeLnJiazi && (
-                    <div className="text-[#78350F] font-serif font-semibold">
-                      Phối tượng: <span className="italic">{activeLnJiazi.symbolicCreature}</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {activeLnJiazi && (
+                      <div className="text-[#78350F] font-serif font-semibold">
+                        Phối tượng:{" "}
+                        <span className="italic">
+                          {activeLnJiazi.combatEntry?.coreSymbolism || activeLnJiazi.symbolicCreature}
+                        </span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenPillarCombatModal(
+                          activeLuuNien.can,
+                          activeLuuNien.chi,
+                          `Lưu Niên ${activeLuuNien.year}`
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-[#9E2A2B] hover:bg-[#7F1E20] text-white font-serif font-bold text-[11px] cursor-pointer transition-colors"
+                    >
+                      📜 Luận Hoa Giáp Năm {activeLuuNien.year}
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="p-2.5 rounded-lg bg-[#FFFDF8] border border-[#C4963E]/45">
                     <div className="font-semibold text-[#1C1813] mb-1 flex items-center gap-1.5">
                       <Heart className="w-3.5 h-3.5 text-[#991B1B]" />
                       <span>Với Trụ Ngày (Bản thân / Hôn nhân):</span>
                     </div>
-                    <div className="text-[11px] text-[#5C4D3C]">
+                    <div className="text-[11px] text-[#5C4D3C] space-y-1">
                       {activeLuuNien.interactions.withDayChi.length > 0 ? (
-                        <span className="text-[#92400E] font-medium">
+                        <div className="text-[#92400E] font-medium">
                           {activeLuuNien.interactions.withDayChi.join(" • ")}
-                        </span>
+                        </div>
                       ) : (
-                        <span>Khí thế tương hòa, không phạm xung khắc trực tiếp.</span>
+                        <div>Khí thế tương hòa, không phạm xung khắc trực tiếp.</div>
+                      )}
+                      {lnVsDayCan && (
+                        <div className="text-[#2C241B] pt-1 border-t border-[#EAE2D0]">
+                          <strong className="text-[#9E2A2B]">{dayCan} gặp {activeLuuNien.can}:</strong>{" "}
+                          {lnVsDayCan.naturalImage}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -3625,13 +3913,21 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                       <Flame className="w-3.5 h-3.5 text-[#92400E]" />
                       <span>Với Đại Vận {activeDaiVan?.fullName}:</span>
                     </div>
-                    <div className="text-[11px] text-[#5C4D3C]">
+                    <div className="text-[11px] text-[#5C4D3C] space-y-1">
                       {activeLuuNien.interactions.withDaiVanChi.length > 0 ? (
-                        <span className="text-[#92400E] font-medium">
+                        <div className="text-[#92400E] font-medium">
                           {activeLuuNien.interactions.withDaiVanChi.join(" • ")}
-                        </span>
+                        </div>
                       ) : (
-                        <span>Đồng điệu vận khí, trợ lực cho kế hoạch dài hạn.</span>
+                        <div>Đồng điệu vận khí, trợ lực cho kế hoạch dài hạn.</div>
+                      )}
+                      {lnVsDayChi && (
+                        <div className="text-[#2C241B] pt-1 border-t border-[#EAE2D0]">
+                          <strong className="text-[#6E4E16]">
+                            Nhật Chủ lâm {activeLuuNien.chi} ({getLamCungDuongGian(dayCan, activeLuuNien.chi)}):
+                          </strong>{" "}
+                          {lnVsDayChi.pillarOrCombo}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -3639,10 +3935,12 @@ export const BaziExtendedFortune: React.FC<BaziExtendedFortuneProps> = ({
                   <div className="p-2.5 rounded-lg bg-[#FFFDF8] border border-[#C4963E]/45">
                     <div className="font-semibold text-[#1C1813] mb-1 flex items-center gap-1.5">
                       <Briefcase className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                      <span>Tượng Hình & Phối Tượng Năm {activeLuuNien.year}:</span>
+                      <span>Điểm Nhấn Thực Chiến Năm {activeLuuNien.year}:</span>
                     </div>
-                    <div className="text-[11px] text-[#5C4D3C]">
-                      {activeLnJiazi
+                    <div className="text-[11px] text-[#2C241B] leading-relaxed">
+                      {activeLnJiazi?.combatEntry
+                        ? activeLnJiazi.combatEntry.combatHighlights
+                        : activeLnJiazi
                         ? activeLnJiazi.part1.items.map((it) => it.title).join(" • ")
                         : "Chưa xác định phối tượng."}
                     </div>

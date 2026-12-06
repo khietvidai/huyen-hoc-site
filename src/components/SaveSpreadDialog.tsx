@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Bookmark, Check } from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
+import { StructuredQuestionFields } from "./StructuredQuestionInput";
 
 interface SaveSpreadDialogProps {
   isOpen: boolean;
@@ -25,7 +26,7 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
   onConfirmSave,
   onGeneratePrediction,
 }) => {
-  const { t } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [questionText, setQuestionText] = useState(question);
   const [predictionText, setPredictionText] = useState(prediction);
   const [answerText, setAnswerText] = useState(initialAnswer);
@@ -82,18 +83,19 @@ export const SaveSpreadDialog: React.FC<SaveSpreadDialogProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {/* 1. Câu hỏi */}
-          <div className="space-y-1">
-            <label className="text-xs font-serif font-bold text-amber-300 flex items-center gap-1.5">
+          {/* 1. Câu hỏi (4 bước Hương Án Tâm Niệm) */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-serif font-bold text-amber-300 flex items-center gap-1.5">
               <span>🕊️</span>
-              <span>{t("1. Nội dung tâm niệm / Câu hỏi:", "1. Your Question / Intention:")}</span>
-            </label>
-            <textarea
-              rows={2}
+              <span>{t("1. Hương Án Tâm Niệm / Câu hỏi (4 bước thực địa):", "1. Incense Altar / 4-Step Question:")}</span>
+            </div>
+            <StructuredQuestionFields
               value={questionText}
-              onChange={(e) => setQuestionText(e.target.value)}
-              placeholder={t("Câu hỏi hoặc việc đang trăn trở khi bốc quẻ này...", "The question or situation on your mind for this reading...")}
-              className="w-full p-2.5 rounded-xl bg-[#0D0A08] border border-[#3E2F1F] text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400 leading-relaxed shadow-inner"
+              onChange={setQuestionText}
+              isEn={isEn}
+              variant="dark-compact"
+              showSamples={false}
+              showHeaderBadge={true}
             />
           </div>
 

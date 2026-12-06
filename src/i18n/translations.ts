@@ -27,6 +27,11 @@ export const SPREAD_MODE_EN: Record<string, SpreadModeMetaEn> = {
     short: "3 Cards · Zhuge Liang Oracle",
     subtitle: "Draw 3 Cards (Heaven · Earth · Human) — 3rd Card unlocks the Moving Line & 384 Zhuge Liang Oracles",
   },
+  ngu_che: {
+    name: "Imperial Essence of Changes (3 Cards · 12-Sided Die)",
+    short: "3 Cards · Essence of Changes",
+    subtitle: "Draw 3 Cards (Heaven · Earth · Human) — 3rd Card as Primary + 12-Sided Die & Day-Stem Palace Verse",
+  },
   "3_to_5": {
     name: "Five Elements Spread (5 Cards)",
     short: "5 Cards · Five Elements",
@@ -125,11 +130,14 @@ export const SLOT_POSITION_LABELS_EN: Record<string, string> = {
   "Quá Khứ · Nguyên Nhân": "Past · Root Cause",
   "Hiện Tại · Thời Thế": "Present · Turning Point",
   "Tương Lai · Xu Thế": "Future · Trajectory",
-  // 3-card Zhuge Liang Oracle
+  // 3-card Zhuge Liang Oracle & Imperial Essence of Changes
   "Lá 1 · Thiên Thời": "Card 1 · Heaven's Timing",
   "Lá 2 · Địa Lợi": "Card 2 · Earth's Ground",
+  "1. Thiên Thời (Khởi Cơ)": "1. Heaven's Timing · Opening Force",
+  "2. Địa Lợi (Nền Tảng)": "2. Earth's Ground · Practical Context",
   "Lá 3 · Nhân Hòa (Quẻ Khổng Minh)": "Card 3 · Human Harmony (Zhuge Liang Oracle)",
   "★ 3. Quẻ Khổng Minh": "★ 3. Zhuge Liang Oracle",
+  "★ 3. Đoán Dịch Tinh Túy": "★ 3. Essence of Changes",
   // 5-card Five Elements
   "1. Kim (Quyết Đoán)": "1. Metal · Decisiveness",
   "2. Mộc (Sinh Khí)": "2. Wood · Growth",
@@ -214,6 +222,34 @@ const EARTHLY_BRANCH_NAMES_EN: Record<string, string> = {
   "Hợi": "Pig (Hai)",
 };
 
+export const NGU_CHE_DICE_EN: Record<number, { short: string; title: string; desc: string }> = {
+  1: { short: "Line 1 (Initial)", title: "Line 1 Moving · Initial Line Reading", desc: "Bottom line (Line 1) activates — early foundation and initial step." },
+  2: { short: "Line 2 (Second)", title: "Line 2 Moving · Second Line Reading", desc: "Inner center (Line 2) activates — domestic core and steady internal progress." },
+  3: { short: "Line 3 (Third)", title: "Line 3 Moving · Third Line Reading", desc: "Inner crest (Line 3) activates — threshold between inner preparation and outer action." },
+  4: { short: "Line 4 (Fourth)", title: "Line 4 Moving · Fourth Line Reading", desc: "Outer entry (Line 4) activates — stepping into broader circumstances and new openings." },
+  5: { short: "Line 5 (Fifth)", title: "Line 5 Moving · Fifth Line Reading", desc: "Sovereign seat (Line 5) activates — central authority, noble allies, and decisive leadership." },
+  6: { short: "Line 6 (Top)", title: "Line 6 Moving · Top Line Reading", desc: "Culmination (Line 6) activates — peak of the cycle where extremes turn." },
+  7: { short: "All Lines Still", title: "No Moving Lines · Full Stillness Reading", desc: "All six lines remain tranquil — hold the primary hexagram steady and govern motion with stillness." },
+  8: { short: "Self Line Moving", title: "Self (Shi) Line Moving", desc: "The Self line activates — the seeker's own stance and initiative drive the change." },
+  9: { short: "Yang Judgment", title: "Yang Judgment · Core Momentum", desc: "Macro Yang Judgment — overarching active trajectory of the entire hexagram." },
+  10: { short: "Yin Image", title: "Yin Image · Symbolic Form", desc: "Macro Yin Image — subtle structural and situational symbolism of the hexagram." },
+  11: { short: "Response Moving", title: "Response (Ying) Line Moving", desc: "The Response line activates — counterpart, environment, or target goal shifts." },
+  12: { short: "All 6 Moving", title: "All Six Lines Moving · Total Transformation", desc: "All six lines transform simultaneously — sweeping structural renewal." },
+};
+
+export const NGU_CHE_DAY_STEMS_EN: Record<number, { stem: string; element: string }> = {
+  0: { stem: "Jia (Yang Wood)", element: "Wood" },
+  1: { stem: "Yi (Yin Wood)", element: "Wood" },
+  2: { stem: "Bing (Yang Fire)", element: "Fire" },
+  3: { stem: "Ding (Yin Fire)", element: "Fire" },
+  4: { stem: "Wu (Yang Earth)", element: "Earth" },
+  5: { stem: "Ji (Yin Earth)", element: "Earth" },
+  6: { stem: "Geng (Yang Metal)", element: "Metal" },
+  7: { stem: "Xin (Yin Metal)", element: "Metal" },
+  8: { stem: "Ren (Yang Water)", element: "Water" },
+  9: { stem: "Gui (Yin Water)", element: "Water" },
+};
+
 export function translatePositionLabel(viLabel: string, lang: AppLang): string {
   if (lang !== "en") return viLabel;
   if (SLOT_POSITION_LABELS_EN[viLabel]) return SLOT_POSITION_LABELS_EN[viLabel];
@@ -261,6 +297,8 @@ export function translatePositionLabel(viLabel: string, lang: AppLang): string {
     .replace(/Quẻ\s*Chủ/gi, "Primary Hexagram")
     .replace(/Quẻ\s*Biến/gi, "Transformed Hexagram")
     .replace(/Quẻ\s*Khổng Minh/gi, "Zhuge Liang Oracle")
+    .replace(/(?:Ngự Chế\s*)?Đoán Dịch Tinh Túy/gi, "Essence of Changes")
+    .replace(/Xí Ngầu\s*#?(\d+)/gi, "Die #$1")
     .replace(/Hỗ Trợ/gi, "Support")
     .replace(/Trở Ngại/gi, "Obstacle")
     .replace(/Hiện Tại/gi, "Present")

@@ -32,11 +32,14 @@ import { InkWashCardInput } from "../utils/inkWashEngine";
 import { XuanBaguaStage, JadeCommandPanel, CardTwoSidedModal } from "./XuanBaguaStage";
 import { zenAudio } from "../utils/zenAudio";
 import { useLanguage } from "../i18n/LanguageContext";
+import { StructuredQuestionFields } from "./StructuredQuestionInput";
 
 interface ThapLaDivinationProps {
   cardImages?: Record<number, string>;
   cardVideos?: Record<number, string>;
   cardBackImage?: string | null;
+  externalQuestion?: string;
+  onExternalQuestionChange?: (val: string) => void;
   onComplete: (
     primary: Hexagram,
     changingLines: number[],
@@ -53,20 +56,24 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
   cardImages = {},
   cardVideos = {},
   cardBackImage = null,
+  externalQuestion,
+  onExternalQuestionChange,
   onComplete,
   onShowToast,
   onNavigateToDetail,
 }) => {
-  const { t } = useLanguage();
+  const { isEn, t } = useLanguage();
   // Step: 'ready' (chưa rút), 'shuffling' (đang xáo bài), 'drawn' (đã có kết quả)
   const [step, setStep] = useState<"ready" | "shuffling" | "drawn">("ready");
 
-  // Input câu hỏi & chuyên mục (Mặc định mỗi lần vào web sẽ luôn reset về chưa điền chữ)
-  const [question, setQuestion] = useState<string>("");
+  // Input câu hỏi & chuyên mục (Đồng bộ với Hương Án Khởi Niệm bên ngoài nếu có)
+  const [localQuestion, setLocalQuestion] = useState<string>(externalQuestion || "");
+  const question = externalQuestion !== undefined ? externalQuestion : localQuestion;
   const [category, setCategory] = useState("Tổng quát");
 
   const handleQuestionChange = (val: string) => {
-    setQuestion(val);
+    setLocalQuestion(val);
+    onExternalQuestionChange?.(val);
   };
 
   // Kết quả bốc bài
@@ -338,25 +345,33 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
     lines.push("");
 
     lines.push(`========================================`);
-    lines.push(`[YÊU CẦU LUẬN GIẢI CHO AI (THEO PHƯƠNG PHÁP THÁP LA KINH DỊCH)]:`);
+    lines.push(`[PHƯƠNG PHÁP & YÊU CẦU LUẬN GIẢI · CHUẨN QUÂN SƯ THƯỢNG KHÁCH × THÁP LA KINH DỊCH]:`);
+    lines.push(
+      `Định vị vai trò: Đóng vai bậc Quân sư Thượng khách (Tân vu vương) đứng ngang hàng phò tá người ra quyết định, soi điểm mù nhân quả và quản trị rủi ro thực chứng. Cấm mở đầu rào đón sáo rỗng, cấm chép lại dài dòng sách cổ (chặn bẫy Quẻ Bác); cấm thần bí hóa hay phán số mệnh áp đặt (chặn bẫy Quẻ Bĩ). Cô đọng để đọc trọn trong 3 phút.`
+    );
     if (cleanedQuestion) {
-      lines.push(`▶ Trọng tâm giải đáp: Tập trung luận giải và tháo gỡ dứt khoát câu hỏi/tâm niệm: "${cleanedQuestion}"`);
-    }
-    if (hasChanging) {
-      lines.push(`Xin hãy phân tích trải bài Tháp La Kinh Dịch theo đúng 3 tầng thứ tự và ý nghĩa thực tiễn trong đời sống:`);
-      lines.push(`1. BẢN QUÁI (Định vị bối cảnh): Dựa vào Thoán Từ (Quái Từ) và Đại Tượng Truyện, nhận diện bản chất loại hoàn cảnh thực tại đương số đang đối mặt. Cục diện đang ở đâu? Cơ hội và trở lực tiềm ẩn xung quanh là gì?`);
-      lines.push(`2. HÀO ĐỘNG (Lời khuyên then chốt): Dựa vào Hào Từ của chính các hào biến động (phân tích tuần tự từ Hào Sơ lên Hào Lục). Đâu là trọng tâm hành động và biến số mấu chốt đương số cần lưu tâm? Chỉ rõ việc nên làm, việc cần tránh và thời điểm chuyển hóa quyết định.`);
-      lines.push(`3. BIẾN QUÁI (Định hướng tương lai): Dựa vào Quái Từ của Quẻ Biến, dự báo xu thế phát triển tiếp theo sau khi sự chuyển hóa hoàn tất. Đưa ra chiến lược tổng thể và tâm thế sáng suốt nhất để đương số chủ động kiến tạo cát tường.`);
-      if (cleanedQuestion) {
-        lines.push(`4. Đúc kết lời đáp trực tiếp cho câu hỏi/tâm niệm của đương số.`);
-      }
+      lines.push(`▶ Trọng tâm giải quyết: Soi chiếu và tháo gỡ trực diện bài toán thực tế: "${cleanedQuestion}"`);
     } else {
-      lines.push(`Xin hãy phân tích trải bài Tháp La Kinh Dịch (Quẻ Tĩnh - Quẻ Chủ và Quẻ Biến cùng 1 quẻ, không có hào động):`);
-      lines.push(`1. BẢN QUÁI & BIẾN QUÁI ĐỒNG NHẤT (Định vị bối cảnh & Định hướng tương lai): Dựa vào Thoán Từ (Quái Từ) và Đại Tượng Truyện, phân tích bản chất hoàn cảnh hiện tại và phương châm dĩ bất biến ứng vạn biến.`);
-      if (cleanedQuestion) {
-        lines.push(`2. Đúc kết lời đáp trực tiếp cho câu hỏi/tâm niệm của đương số.`);
-      }
+      lines.push(
+        `▶ Lưu ý Quan dân thiết giáo: Người hỏi chưa nhập hoàn cảnh cụ thể; hãy chẩn đoán ngắn gọn cấu trúc năng lượng của quẻ bài và hỏi ngay 3 câu ngắn (nghề nghiệp/vị thế, quyết định đang kẹt, giới hạn nguồn lực & thời gian) trước khi chốt sâu kế hoạch cá nhân hóa.`
+      );
     }
+    lines.push(`1. PHẦN 1 · Lọc nhiễu 30 giây đầu (Quán nhi bất tiến): Gọi thẳng tên nút thắt thực tế cốt lõi đang kẹt và đưa ra nhận định trực diện ngay trong 4 đến 6 dòng đầu.`);
+    if (hasChanging) {
+      lines.push(
+        `2. PHẦN 2 · Giải mã 3 tầng Tháp La & Hai cạm bẫy ẩn (Quán quốc chi quang): Phân tích sắc gọn từ Bản Quái (thực trạng & cạm bẫy nội tại) -> Từng Hào Động theo thứ tự từ Sơ lên Thượng (điểm xoay chuyển nhân quả) -> Biến Quái (xu thế chuyển dịch & nguy cơ lệch quỹ đạo), chỉ rõ 2 nguy cơ ẩn và 2 đòn bẩy chuyển tầng.`
+      );
+    } else {
+      lines.push(
+        `2. PHẦN 2 · Giải mã Quẻ Tĩnh Tháp La & Hai cạm bẫy ẩn (Quán quốc chi quang): Phân tích sắc gọn cấu trúc Bản Quái đồng nhất Biến Quái, chỉ rõ bẫy bào mòn nội tại, nguy cơ nóng vội phá thế tĩnh và đòn bẩy giữ vững nội lực.`
+      );
+    }
+    lines.push(
+      `3. PHẦN 3 · Bản đồ hành động Quân sư ba phần & Phép thử bước đầu (Tân vu vương): Xuất rõ (1) Nhân gốc cần gieo, (2) Bước kế tiếp giữ thành quả, (3) Vùng cấm tuyệt đối cần tránh, kèm (4) Đúng 01 việc nhỏ kiểm chứng ngoài đời khớp với nhịp thời gian câu hỏi.`
+    );
+    lines.push(
+      `4. PHẦN 4 · Nhật ký nghiệm chứng thực tế & Ranh giới tự quyết (theo khung thời gian câu hỏi của người gieo): Thiết lập bảng dấu hiệu thực tế cần đối chiếu dựa trực tiếp vào thời hạn câu hỏi của người gieo (không áp cứng mốc ngày cố định) để tự chấm độ khớp bằng dữ liệu thật; giữ tư thế ngang hàng, không thần bí dọa dẫm hay phán định mệnh áp đặt (chặn Quẻ biến Bĩ), phân định rõ ranh giới chuyên môn y tế, pháp lý, tài chính.`
+    );
 
     const text = lines.join("\n");
     try {
@@ -468,19 +483,22 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
       {/* 2. KHU VỰC BỐC BÀI KHI CHƯA RÚT (READY STATE) — Sân Khấu Giấy Tuyên Thành & Tinh Bàn Bát Quái */}
       {step !== "drawn" && (
         <XuanBaguaStage baguaSize="lg" className="text-center space-y-8 max-w-4xl mx-auto">
-          {/* Nhập câu hỏi nghi vấn */}
-          <div className="relative z-10 max-w-xl mx-auto text-left space-y-2">
-            <label className="text-xs font-serif font-bold text-[#7A1C18] tracking-wide uppercase flex items-center gap-1.5">
-              <span>Nghi Vấn / Câu Hỏi Cần Chiêm Đoán:</span>
-            </label>
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => handleQuestionChange(e.target.value)}
-              placeholder="Ví dụ: Kế hoạch kinh doanh mới trong 3 tháng tới sẽ phát triển ra sao?..."
-              className="w-full px-4 py-2.5 rounded-xl bg-[#FFFDF8] border-2 border-[#C4963E]/60 text-sm text-[#221A13] placeholder-[#8C7A64] focus:outline-none focus:border-[#9A1F1A] shadow-sm"
-            />
-          </div>
+          {/* Nhập câu hỏi nghi vấn 4 bước (chỉ hiện khi dùng độc lập, ẩn nếu phía trên đã có Hương Án Tâm Niệm) */}
+          {externalQuestion === undefined && (
+            <div className="relative z-10 max-w-2xl mx-auto text-left space-y-2">
+              <div className="text-xs font-serif font-bold text-[#7A1C18] tracking-wide uppercase flex items-center gap-1.5">
+                <span>{t("Hương Án Tâm Niệm / Câu Hỏi Cần Chiêm Đoán (4 Bước Thực Địa):", "Incense Altar / 4-Step Real-World Inquiry:")}</span>
+              </div>
+              <StructuredQuestionFields
+                value={question}
+                onChange={handleQuestionChange}
+                isEn={isEn}
+                variant="xuan-silk"
+                showSamples={true}
+                showHeaderBadge={true}
+              />
+            </div>
+          )}
 
           {/* Mô phỏng 2 bước: Bốc Quẻ Chủ & AI Khởi Hào Động */}
           <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-lg mx-auto">

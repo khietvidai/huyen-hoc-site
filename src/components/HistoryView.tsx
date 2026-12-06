@@ -26,6 +26,7 @@ import { CardVisual } from "./CardVisual";
 import { useLanguage } from "../i18n/LanguageContext";
 import { CATEGORIES_EN } from "../i18n/translations";
 import { localizeHexagram } from "../data/hexagramsEn";
+import { StructuredQuestionDisplay, isStructuredQuestion } from "./StructuredQuestionInput";
 
 interface HistoryViewProps {
   records: DivinationRecord[];
@@ -352,9 +353,19 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         </>
                       )}
                     </div>
-                    <h4 className="text-base font-serif font-bold text-[#F3E7D0]">
-                      "{record.question || t("Xem tổng quan thời vận", "General life & fortune overview")}"
-                    </h4>
+                    {isStructuredQuestion(record.question) ? (
+                      <div className="mt-1 rounded-xl border border-[#382E22] bg-[#16120D] p-3">
+                        <StructuredQuestionDisplay
+                          question={record.question}
+                          isEn={isEn}
+                          tone="dark-gold"
+                        />
+                      </div>
+                    ) : (
+                      <h4 className="text-base font-serif font-bold text-[#F3E7D0] whitespace-pre-line">
+                        "{record.question || t("Xem tổng quan thời vận", "General life & fortune overview")}"
+                      </h4>
+                    )}
                   </div>
 
                   {/* Actions */}
