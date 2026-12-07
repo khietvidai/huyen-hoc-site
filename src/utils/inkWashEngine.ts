@@ -12,6 +12,7 @@ import { convertNumbersToVietnameseWords } from "./edgeNeuralTts";
 
 import { HEXAGRAMS } from "../data/hexagrams";
 import { InkWashNarrationCue } from "./inkWashAudio";
+import { getPublicHexagramUrl } from "./hexagramUrl";
 
 export interface InkWashCardInput {
   id: string;
@@ -786,6 +787,7 @@ export function buildFullAIPromptForInkWash(
       lines.push(`• Thoán từ: "${hexObj.judgment}" | Đại Tượng: "${hexObj.image}"`);
       lines.push(`• Lời giải: ${c.desc || hexObj.overview || hexObj.advice}`);
     }
+    lines.push(`• 🔗 Link Bách Khoa: ${getPublicHexagramUrl(c.hexNumber, c.type === "yao" ? c.yaoNumber : undefined, "vi")}`);
     lines.push("");
   });
 

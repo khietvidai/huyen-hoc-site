@@ -33,6 +33,7 @@ import { XuanBaguaStage, JadeCommandPanel, CardTwoSidedModal } from "./XuanBagua
 import { zenAudio } from "../utils/zenAudio";
 import { useLanguage } from "../i18n/LanguageContext";
 import { StructuredQuestionFields } from "./StructuredQuestionInput";
+import { getPublicHexagramUrl } from "../utils/hexagramUrl";
 
 interface ThapLaDivinationProps {
   cardImages?: Record<number, string>;
@@ -289,23 +290,16 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
     lines.push(`• Ý Nghĩa Thực Tiễn Trong Đời Sống: Định vị bối cảnh: Nhận diện bản chất loại hoàn cảnh thực tại bạn đang đối mặt`);
     lines.push(`• Quẻ số: #${primaryHex.number} - ${primaryHex.name} (${primaryHex.hanzi || primaryHex.name}) [${primaryHex.symbol}]`);
     if (primaryHex.vietnameseName) lines.push(`• Tên thuần Việt: ${primaryHex.vietnameseName}`);
-    lines.push(`• Cấu tạo: Thượng [${primaryHex.upperTrigram}] vi Thượng • Hạ [${primaryHex.lowerTrigram}] vi Hạ | Ngũ hành: ${primaryHex.element} | Khí số: ${primaryHex.omen}`);
-    lines.push(`• Cấu trúc 6 hào (từ hào 1 lên hào 6): ${primaryHex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
-    lines.push(`• Thoán Từ (Quái Từ): "${primaryHex.judgment}"`);
-    lines.push(`• Đại Tượng Truyện: "${primaryHex.image}"`);
+    lines.push(`• Cấu tạo: Thượng [${primaryHex.upperTrigram}] • Hạ [${primaryHex.lowerTrigram}] | Ngũ hành: ${primaryHex.element} | Khí số: ${primaryHex.omen}`);
+    lines.push(`• Thoán Từ & Đại Tượng: "${primaryHex.judgment}" — "${primaryHex.image}"`);
     if (primaryHex.overview) lines.push(`• Bối cảnh thực tại & Thời vận: ${primaryHex.overview}`);
-    if (primaryHex.career) lines.push(`• Vận trình sự nghiệp: ${primaryHex.career}`);
-    if (primaryHex.wealth) lines.push(`• Vận trình tài lộc: ${primaryHex.wealth}`);
-    if (primaryHex.love) lines.push(`• Tình cảm nhân duyên: ${primaryHex.love}`);
-    if (primaryHex.health) lines.push(`• Sức khỏe thể chất: ${primaryHex.health}`);
     if (primaryHex.advice) lines.push(`• Lời khuyên nền tảng: ${primaryHex.advice}`);
+    lines.push(`• 🔗 Link Bách Khoa Bản Quái: ${getPublicHexagramUrl(primaryHex.number, undefined, "vi")}`);
     lines.push("");
 
     if (hasChanging) {
       lines.push(`----------------------------------------`);
       lines.push(`【2. HÀO ĐỘNG (BỘ 384 LÁ BÀI HÀO TỪ) — KẾ BÊN QUẺ CHỦ】`);
-      lines.push(`• Văn Bản Trọng Tâm: Hào Từ của chính hào biến động`);
-      lines.push(`• Ý Nghĩa Thực Tiễn Trong Đời Sống: Lời khuyên then chốt: Trọng tâm hành động và biến số mấu chốt bạn cần lưu tâm`);
       lines.push(`• Số lượng hào biến động: ${changingLines.length} hào (${changingLines.map((c) => `Hào ${c}`).join(", ")})`);
       lines.push("");
 
@@ -319,6 +313,7 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
         if (lineMeaning?.detailedExplanation) {
           lines.push(`  - Trọng tâm hành động & Biến số mấu chốt: ${lineMeaning.detailedExplanation}`);
         }
+        lines.push(`  - 🔗 Link Bách Khoa Hào ${lineNum}: ${getPublicHexagramUrl(primaryHex.number, lineNum, "vi")}`);
       });
       lines.push("");
     }
@@ -328,20 +323,13 @@ export const ThapLaDivination: React.FC<ThapLaDivinationProps> = ({
     if (!hasChanging) {
       lines.push(`• Ghi chú: Quẻ Tĩnh không có hào động, Quẻ Biến giữ nguyên là Quẻ Chủ (#${transformedHex.number} - ${transformedHex.name}).`);
     }
-    lines.push(`• Văn Bản Trọng Tâm: Quái Từ của Quẻ Biến (Thoán Từ, Đại Tượng Truyện)`);
-    lines.push(`• Ý Nghĩa Thực Tiễn Trong Đời Sống: Định hướng tương lai: Xu thế phát triển tiếp theo sau khi sự chuyển hóa hoàn tất`);
     lines.push(`• Quẻ số: #${transformedHex.number} - ${transformedHex.name} (${transformedHex.hanzi || transformedHex.name}) [${transformedHex.symbol}]`);
     if (transformedHex.vietnameseName) lines.push(`• Tên thuần Việt: ${transformedHex.vietnameseName}`);
-    lines.push(`• Cấu tạo: Thượng [${transformedHex.upperTrigram}] vi Thượng • Hạ [${transformedHex.lowerTrigram}] vi Hạ | Ngũ hành: ${transformedHex.element} | Khí số: ${transformedHex.omen}`);
-    lines.push(`• Cấu trúc 6 hào (từ hào 1 lên hào 6): ${transformedHex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
-    lines.push(`• Quái Từ (Thoán Từ Quẻ Biến): "${transformedHex.judgment}"`);
-    lines.push(`• Đại Tượng Truyện: "${transformedHex.image}"`);
+    lines.push(`• Cấu tạo: Thượng [${transformedHex.upperTrigram}] • Hạ [${transformedHex.lowerTrigram}] | Ngũ hành: ${transformedHex.element} | Khí số: ${transformedHex.omen}`);
+    lines.push(`• Quái Từ & Đại Tượng: "${transformedHex.judgment}" — "${transformedHex.image}"`);
     if (transformedHex.overview) lines.push(`• Định hướng xu thế tương lai & Thời vận: ${transformedHex.overview}`);
-    if (transformedHex.career) lines.push(`• Vận trình sự nghiệp: ${transformedHex.career}`);
-    if (transformedHex.wealth) lines.push(`• Vận trình tài lộc: ${transformedHex.wealth}`);
-    if (transformedHex.love) lines.push(`• Tình cảm nhân duyên: ${transformedHex.love}`);
-    if (transformedHex.health) lines.push(`• Sức khỏe thể chất: ${transformedHex.health}`);
     if (transformedHex.advice) lines.push(`• Phương châm hành động sáng suốt: ${transformedHex.advice}`);
+    lines.push(`• 🔗 Link Bách Khoa Biến Quái: ${getPublicHexagramUrl(transformedHex.number, undefined, "vi")}`);
     lines.push("");
 
     lines.push(`========================================`);

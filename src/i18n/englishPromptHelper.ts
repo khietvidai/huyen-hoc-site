@@ -3,6 +3,7 @@ import { getHexagramEn, localizeElement, localizeOmen } from "../data/hexagramsE
 import { getKhongMinhForHexagram } from "../data/khongMinhBridgeData";
 import { isKhongMinhOracleHung, KHONG_MINH_ORACLE_DETAILS } from "../data/khongMinhOracleDetails";
 import { SPREAD_MODE_EN, NGU_CHE_DICE_EN, translatePositionLabel } from "./translations";
+import { getPublicHexagramUrl } from "../utils/hexagramUrl";
 
 export interface PromptCardInput {
   hexNumber: number;
@@ -108,6 +109,7 @@ function buildRoyalGuestDirectiveEn(cleanedQ: string, specificBullets: string[])
     `- Block the Splitting-Apart Trap (Hexagram 23 Bo · Empty Verbosity): Zero throat-clearing openers, zero generic fortune-telling fluff, and do not regurgitate raw classical text. Keep the entire counsel crisp enough to read in ~3 minutes with immediate clarity.`,
     `- Block the Standstill Trap (Hexagram 12 Pi · Fatalistic Dogma): No mysticism, fear-mongering, or deterministic predictions overriding human agency. Maintain clear professional boundaries regarding medical, legal, or regulated financial advice.`,
     `- Ground in Reality (Guan Min She Jiao): Every recommendation must fit the seeker's actual role, options, and resource constraints.`,
+    `- Reference Link Lookup: Core structural data for every drawn card is already provided above alongside its 🔗 Encyclopedia Reference URL. If web browsing is available and deeper classical commentary is needed for the focal card(s), open the attached URL directly; otherwise rely strictly on the structured digest above without guessing.`,
     `\nMANDATORY 4-PART OUTPUT STRUCTURE:`,
     `PART 1 · 30-SECOND NOISE FILTER & CORE BOTTLENECK (WASH HANDS BEFORE OFFERINGS):`,
     `- Open immediately (4-6 lines max) by stripping away emotional noise, naming the exact real-world bottleneck, and answering${cleanedQ ? ` "${cleanedQ}"` : " the situation"} head-on.`,
@@ -176,10 +178,8 @@ export function formatSpreadForAIEn(params: {
       `• Moving Line Text: ${enLine?.text || ""}`,
       `• Moving Line Meaning: ${enLine?.meaning || ""}`,
       ...getMutualHexagramEnInfo(hexVi, activeLine),
-      enLine?.career ? `• Career Guidance: ${enLine.career}` : "",
-      enLine?.love ? `• Relationship Guidance: ${enLine.love}` : "",
-      enLine?.wealth ? `• Wealth Guidance: ${enLine.wealth}` : "",
-      enLine?.health ? `• Health Guidance: ${enLine.health}` : "",
+      enLine?.career ? `• Practical Guidance: ${enLine.career}` : "",
+      `• 🔗 Encyclopedia Reference URL: ${getPublicHexagramUrl(c.hexNumber, activeLine, "en")}`,
       `\n[ZHUGE LIANG ORACLE #${String(oracleNum).padStart(3, "0")} · 孔明神數]`,
       `• Oracle Polarity: ${omenClass}`,
       kmLine?.oracleText ? `• Classical Oracle Verse (Original Hanzi): 「${kmLine.oracleText}」` : "",
@@ -219,6 +219,7 @@ export function formatSpreadForAIEn(params: {
       enLine ? `• Activated Moving Line (Line ${activeLine} · ${enLine.name}): ${enLine.text} — ${enLine.meaning}` : `• Core Overview: ${hexEn2?.overview || ""}`,
       ...getMutualHexagramEnInfo(hexVi2, activeLine),
       hexEn2?.advice ? `• Strategic Counsel: ${hexEn2.advice}` : "",
+      `• 🔗 Primary Hexagram Reference URL: ${getPublicHexagramUrl(c2.hexNumber, activeLine, "en")}`,
       ...buildRoyalGuestDirectiveEn(cleanedQ, [
         `- Anchor your analysis on ★ Card 3 (#${c2.hexNumber} ${hexEn2?.name || hexVi2.name}) as the Primary Hexagram governed by 12-Sided Imperial Die Face #${activeDice}/12 (${diceEn.title}), while using Card 1 (Heaven's Timing) and Card 2 (Earth's Ground) as supporting context.`,
       ])
@@ -251,7 +252,8 @@ export function formatSpreadForAIEn(params: {
       ...getMutualHexagramEnInfo(hexVi, c.type === "yao" ? c.yaoNumber : undefined),
       yao
         ? `   • Moving Line Text: ${yao.text}\n   • Line Insight: ${yao.meaning}`
-        : `   • Overview: ${hexEn?.overview || ""}\n   • Advice: ${hexEn?.advice || ""}`
+        : `   • Overview: ${hexEn?.overview || ""}\n   • Advice: ${hexEn?.advice || ""}`,
+      `   • 🔗 Reference URL: ${getPublicHexagramUrl(c.hexNumber, c.type === "yao" ? c.yaoNumber : undefined, "en")}`
     );
   });
 
@@ -280,8 +282,9 @@ export function formatSingleCardForAIEn(card: PromptCardInput, question?: string
     `• Great Image: ${hexEn?.image || ""}`,
     ...getMutualHexagramEnInfo(hexVi, card.type === "yao" ? card.yaoNumber : undefined),
     yao
-      ? `\n[MOVING LINE ${yao.line} · ${yao.name}]\n• Theme: ${yao.title}\n• Line Text: ${yao.text}\n• Insight: ${yao.meaning}\n• Career: ${yao.career}\n• Relationships: ${yao.love}\n• Wealth: ${yao.wealth}\n• Health: ${yao.health}`
-      : `\n[HEXAGRAM COUNSEL]\n• Overview: ${hexEn?.overview || ""}\n• Career: ${hexEn?.career || ""}\n• Relationships: ${hexEn?.love || ""}\n• Wealth: ${hexEn?.wealth || ""}\n• Health: ${hexEn?.health || ""}\n• Advice: ${hexEn?.advice || ""}`,
+      ? `\n[MOVING LINE ${yao.line} · ${yao.name}]\n• Theme: ${yao.title}\n• Line Text: ${yao.text}\n• Insight: ${yao.meaning}`
+      : `\n[HEXAGRAM COUNSEL]\n• Overview: ${hexEn?.overview || ""}\n• Advice: ${hexEn?.advice || ""}`,
+    `• 🔗 Encyclopedia Reference URL: ${getPublicHexagramUrl(card.hexNumber, card.type === "yao" ? card.yaoNumber : undefined, "en")}`,
     ...buildRoyalGuestDirectiveEn(cleanedQ, [
       `- Unpack the 4 structural layers of this card (Judgment, Great Image${yao ? ", Moving Line & Line Position" : ""}, Trigram/Element interaction) directly against the seeker's real-world situation.`,
     ]),

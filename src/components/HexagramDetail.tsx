@@ -70,6 +70,7 @@ import { useLanguage } from "../i18n/LanguageContext";
 import { CATEGORIES_EN } from "../i18n/translations";
 import { StructuredQuestionDisplay, isStructuredQuestion } from "./StructuredQuestionInput";
 import { localizeHexagram } from "../data/hexagramsEn";
+import { getPublicHexagramUrl } from "../utils/hexagramUrl";
 
 interface HexagramDetailProps {
   question: string;
@@ -846,6 +847,16 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
 
     const locPrim = localizeHexagram(primaryHexagram, lang);
     const locTrans = transformedHexagram ? localizeHexagram(transformedHexagram, lang) : undefined;
+    const urlLang = isEn ? "en" : "vi";
+    const primRefUrl = getPublicHexagramUrl(
+      primaryHexagram.number,
+      changingLines.length === 1 ? changingLines[0] : undefined,
+      urlLang
+    );
+    const transRefUrl =
+      transformedHexagram && transformedHexagram.number !== primaryHexagram.number
+        ? getPublicHexagramUrl(transformedHexagram.number, undefined, urlLang)
+        : undefined;
     const text = isEn
       ? `【I CHING TAROT READING · CUU NHI】\n` +
         `Question: ${question || "General Outlook"}\n` +
@@ -859,6 +870,8 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
         `\nJudgment: ${locPrim.judgment}\n` +
         `Great Image: ${locPrim.image}\n` +
         `\nCounsel: ${locPrim.advice}\n` +
+        `🔗 Primary Reference URL: ${primRefUrl}\n` +
+        (transRefUrl ? `🔗 Transformed Reference URL: ${transRefUrl}\n` : "") +
         (initialAiText ? `\n【Little Dragon Cuu Nhi Interpretation】:\n${initialAiText}` : "")
       : `【BỐC BÀI KINH DỊCH】\n` +
         `Câu hỏi: ${question || "Không có"}\n` +
@@ -872,6 +885,8 @@ export const HexagramDetail: React.FC<HexagramDetailProps> = ({
         `\nThoán từ: ${primaryHexagram.judgment}\n` +
         `Đại tượng: ${primaryHexagram.image}\n` +
         `\nLời khuyên: ${primaryHexagram.advice}\n` +
+        `🔗 Link tra cứu Bách Khoa Quẻ Chủ: ${primRefUrl}\n` +
+        (transRefUrl ? `🔗 Link tra cứu Bách Khoa Quẻ Biến: ${transRefUrl}\n` : "") +
         (initialAiText ? `\n【Luận giải】:\n${initialAiText}` : "");
 
     navigator.clipboard.writeText(text);

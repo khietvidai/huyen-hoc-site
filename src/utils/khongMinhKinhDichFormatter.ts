@@ -12,6 +12,7 @@ import {
 } from "../data/khongMinhOracleDetails";
 import { getKhongMinhPdfHexagram, getKhongMinhPdfLine } from "../data/khongMinhPdfBookData";
 import { getMovingLineComprehensiveAnalysis } from "../data/ichingAuxiliaryAnalysis";
+import { getPublicHexagramUrl } from "./hexagramUrl";
 
 export interface KhongMinhLineStatus {
   line: number; // 6 down to 1
@@ -676,6 +677,9 @@ export function formatKhongMinhPromptForAI(params: {
 
   out.push("");
   out.push(kmFull.plainText);
+  out.push(
+    `\n🔗 Link tra cứu Bách Khoa chi tiết (Quẻ #${primaryHex.number} & Hào ${activeLine}): ${getPublicHexagramUrl(primaryHex.number, activeLine, "vi")}`
+  );
   out.push("");
   out.push(`========================================`);
   out.push(

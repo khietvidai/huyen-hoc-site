@@ -83,6 +83,7 @@ import { useLanguage } from "../i18n/LanguageContext";
 import { getHexagramEn, getCardImageUrls } from "../data/hexagramsEn";
 import { SPREAD_MODE_EN, TWELVE_BRANCHES_EN, NGU_CHE_DICE_EN, NGU_CHE_DAY_STEMS_EN, translatePositionLabel } from "../i18n/translations";
 import { formatSpreadForAIEn, formatSingleCardForAIEn } from "../i18n/englishPromptHelper";
+import { HEX_SLUGS, getPublicHexagramUrl } from "../utils/hexagramUrl";
 import {
   InkWashRenderer,
   decomposeCardToInkLayers,
@@ -218,22 +219,6 @@ export const HOME_BLOG_ITEMS: HomeBlogMonograph[] = [
   },
 ];
 
-
-const HEX_SLUGS: Record<number, string> = {
-  1: "qiangua1", 2: "kungua2", 3: "zhungua3", 4: "menggua4", 5: "xugua5",
-  6: "songgua6", 7: "shigua7", 8: "bigua8", 9: "xiaochu9", 10: "lvgua10",
-  11: "taigua11", 12: "pigua12", 13: "tongrengua13", 14: "dayougua14", 15: "qiangua15",
-  16: "yugua16", 17: "suigua17", 18: "gugua18", 19: "lingua19", 20: "guangua20",
-  21: "shikegua21", 22: "bigua22", 23: "bogua23", 24: "fugua24", 25: "wuwanggua25",
-  26: "dachugua26", 27: "yigua27", 28: "daguogua28", 29: "kangua29", 30: "ligua30",
-  31: "xiangua31", 32: "henggua32", 33: "dungua33", 34: "dazhuanggua34", 35: "jingua35",
-  36: "mingyigua36", 37: "jiarengua37", 38: "kuigua38", 39: "jiangua39", 40: "jiegua40",
-  41: "sungua41", 42: "yigua42", 43: "guaigua43", 44: "gougua44", 45: "cuigua45",
-  46: "shenggua46", 47: "kungua47", 48: "jinggua48", 49: "gegua49", 50: "dinggua50",
-  51: "zhengua51", 52: "gengua52", 53: "jiangua53", 54: "guimeigua54", 55: "fenggua55",
-  56: "lvgua56", 57: "xungua57", 58: "duigua58", 59: "huangua59", 60: "jiegua60",
-  61: "zhongfugua61", 62: "xiaoguogua62", 63: "jijigua63", 64: "weijigua64"
-};
 
 const getHexDetailUrl = (hexNumber: number, yaoNumber?: number, lang: "vi" | "en" = "vi") => {
   const slug = HEX_SLUGS[hexNumber] || `qiangua${hexNumber}`;
@@ -1008,111 +993,6 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/* ─── Cache chứa dữ liệu bài viết chuyên sâu của các quẻ & hào đã tải ─── */
-interface ExtractedArticleSection {
-  title: string;
-  text: string;
-}
-
-interface CardArticleData {
-  url: string;
-  sections: ExtractedArticleSection[];
-}
-
-const hexArticleCache = new Map<string, CardArticleData>();
-
-function cleanHtmlToText(s: string): string {
-  if (!s) return "";
-  return s
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
-    .replace(/<br\s*[\/]?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n\n")
-    .replace(/<\/h[1-6]>/gi, "\n\n")
-    .replace(/<\/li>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s+\n/g, "\n\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-async function fetchCardArticleSections(card: DynamicCardItem, lang: "vi" | "en" = "vi"): Promise<CardArticleData | null> {
-  const slug = HEX_SLUGS[card.hexNumber] || `qiangua${card.hexNumber}`;
-  const isYao = card.type === "yao" && card.yaoNumber && card.yaoNumber >= 1 && card.yaoNumber <= 6;
-  const prefix = lang === "en" ? "/en/hexagram" : "/vi/hexagram";
-  const path = isYao ? `${prefix}/${slug}/yao-${card.yaoNumber}/index.html` : `${prefix}/${slug}/index.html`;
-
-  if (hexArticleCache.has(path)) {
-    return hexArticleCache.get(path)!;
-  }
-
-  try {
-    let res = await fetch(path);
-    if (!res.ok) {
-      const altPath = isYao ? `${prefix}/${slug}/yao-${card.yaoNumber}/` : `${prefix}/${slug}/`;
-      res = await fetch(altPath);
-    }
-    if (!res.ok) return null;
-    const html = await res.text();
-
-    const mCol = html.match(/class=\"[^\"]*yilore-main-col[^\"]*\"/i);
-    if (!mCol || mCol.index === undefined) return null;
-    const start = mCol.index;
-    const end = html.indexOf('<footer', start);
-    const mainHtml = html.substring(start, end !== -1 ? end : undefined);
-
-    const rawSections = [...mainHtml.matchAll(/<section[\s\S]*?<\/section>/gi)];
-    const extracted: ExtractedArticleSection[] = [];
-
-    for (const s of rawSections) {
-      const sHtml = s[0];
-      const mHeading = sHtml.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i);
-      let title = mHeading ? mHeading[1].replace(/<[^>]+>/g, '').trim() : '';
-
-      // Bỏ qua thanh điều hướng mục lục, gợi ý liên quan hay widget gieo quẻ
-      if (!title || title.includes('Khám Phá Quẻ Liên Quan') || title.includes('Gieo Một Quẻ Dịch AI') || title.includes('Sản phẩm') || title.includes('Kho tri thức') || title.includes('Hỗ trợ')) {
-        continue;
-      }
-
-      // Đối với 64 lá bài chính (Quẻ chính, không phải lá Hào động): bỏ phần nội dung 6 hào động
-      if (!isYao && (sHtml.includes('id="yao-ci"') || title.includes('Giải Nghĩa Chi Tiết 6 Hào') || title.includes('Bộ Thẻ Bài Hào') || title.includes('Chi Tiết 6 Hào'))) {
-        continue;
-      }
-
-      let text = cleanHtmlToText(sHtml);
-      if (!isYao) {
-        title = title.replace(/,\s*Hào Từ/gi, '');
-        text = text
-          .replace(/,\s*Hào Từ/gi, '')
-          .replace(/,\s*trọn bộ ý nghĩa 6 hào\s*\([^)]*\)/gi, '');
-      }
-      if (text.length > 50) {
-        extracted.push({ title, text });
-      }
-    }
-
-    const canonicalUrl = `https://ichingtarot.com${isYao ? `${prefix}/${slug}/yao-${card.yaoNumber}/` : `${prefix}/${slug}/`}`;
-    const result: CardArticleData = {
-      url: canonicalUrl,
-      sections: extracted,
-    };
-
-    hexArticleCache.set(path, result);
-    return result;
-  } catch (err) {
-    console.warn("Could not fetch article sections for card:", path, err);
-    return null;
-  }
-}
-
 /* ─── Helper: Tính Quẻ Hỗ (Hỗ Quái từ Hào 2-3-4 làm Nội quái, Hào 3-4-5 làm Ngoại quái) ─── */
 function getMutualHexagram(hex: (typeof HEXAGRAMS)[0]): (typeof HEXAGRAMS)[0] {
   if (!hex?.lines || hex.lines.length < 6) return hex;
@@ -1151,7 +1031,29 @@ function buildHexStructuralTrapLines(
   return out;
 }
 
-/* ─── Helper: Định dạng thông tin tinh gọn chuẩn cấu trúc Dịch lý (chế độ cơ bản) ─── */
+/* ─── Helper: Lọc đúng dòng chiêm đoán theo lĩnh vực câu hỏi (tránh dán dàn trải cả 4 mảng) ─── */
+function buildDomainFocusLineVi(
+  hex: (typeof HEXAGRAMS)[0],
+  bookHex: (typeof BOOK_HEXAGRAMS)[0] | undefined,
+  domain: QuestionDomain = "general"
+): string {
+  if (domain === "career" && hex.career) {
+    return `• Chiêm đoán Sự nghiệp: ${hex.career}`;
+  }
+  if (domain === "wealth" && hex.wealth) {
+    return `• Chiêm đoán Tài lộc: ${hex.wealth}`;
+  }
+  if (domain === "love" && (bookHex?.love || hex.love)) {
+    return `• Chiêm đoán Tình cảm: ${bookHex?.love ? `${bookHex.love}${hex.love ? ` | ${hex.love}` : ""}` : hex.love}`;
+  }
+  if (domain === "health" && hex.health) {
+    return `• Chiêm đoán Sức khỏe: ${hex.health}`;
+  }
+  const generalInsight = bookHex?.destiny || hex.overview;
+  return generalInsight ? `• Vận thế cốt lõi: ${generalInsight}` : "";
+}
+
+/* ─── Helper: Định dạng thông tin tinh gọn chuẩn cấu trúc Dịch lý (chế độ cơ bản + kèm link) ─── */
 function formatBasicCardInfoVi(
   c: DynamicCardItem,
   posHeader?: string,
@@ -1162,13 +1064,17 @@ function formatBasicCardInfoVi(
     lines.push(`▶ ${posHeader}${extraBadge ? ` ${extraBadge}` : ""}`);
   }
   const hex = HEXAGRAMS.find((h) => h.number === c.hexNumber);
+  const detailUrl = getPublicHexagramUrl(
+    c.hexNumber,
+    c.type === "yao" ? c.yaoNumber : undefined,
+    "vi"
+  );
   lines.push(`• Quẻ tượng & Tên lá bài: ${c.symbol} ${c.name}`);
   if (hex) {
     lines.push(
       `• Cấu trúc quẻ gốc: #${hex.number} ${hex.name} (${hex.hanzi || hex.name}) | Thượng [${hex.upperTrigram}] • Hạ [${hex.lowerTrigram}] | Ngũ hành: ${hex.element} | Khí số: ${hex.omen}`
     );
-    lines.push(`• Thoán Từ (Quái Từ): "${hex.judgment}"`);
-    lines.push(`• Đại Tượng Truyện: "${hex.image}"`);
+    lines.push(`• Thoán Từ & Đại Tượng: "${hex.judgment}" — "${hex.image}"`);
     if (c.type === "yao" && c.yaoNumber) {
       const lm = hex.lineMeanings?.find((m) => m.line === c.yaoNumber);
       const isYang = hex.lines?.[c.yaoNumber - 1] === 1;
@@ -1182,18 +1088,25 @@ function formatBasicCardInfoVi(
   }
   if (c.sub) lines.push(`• Ý nghĩa thẻ bài: ${c.sub}`);
   if (c.desc) lines.push(`• Lời giải cốt lõi: ${c.desc}`);
+  lines.push(`• 🔗 Link tra cứu Bách Khoa: ${detailUrl}`);
   return lines;
 }
 
-/* ─── Helper: Lấy toàn bộ thông tin chi tiết đầy đủ từ Hexagram cho lá bài (Quẻ hoặc Hào) ─── */
+/* ─── Helper: Định dạng hồ sơ tinh hoa gọn sắc từ Hexagram + Sách Thuyết Minh + Link Bách Khoa ─── */
 function formatCardFullInfoFromHexagram(
   c: DynamicCardItem,
   posHeader?: string,
   extraBadge?: string,
-  articleData?: CardArticleData | null
+  questionDomain: QuestionDomain = "general"
 ): string[] {
   const lines: string[] = [];
   const hex = HEXAGRAMS.find((h) => h.number === c.hexNumber);
+  const bookHex = BOOK_HEXAGRAMS.find((b) => b.number === c.hexNumber);
+  const detailUrl = getPublicHexagramUrl(
+    c.hexNumber,
+    c.type === "yao" ? c.yaoNumber : undefined,
+    "vi"
+  );
 
   if (posHeader) {
     lines.push(`▶ 【${posHeader}】${extraBadge ? ` ${extraBadge}` : ""}`);
@@ -1203,6 +1116,7 @@ function formatCardFullInfoFromHexagram(
     lines.push(`• Quẻ tượng: ${c.symbol} - ${c.name}`);
     lines.push(`• Ý nghĩa: ${c.sub}`);
     lines.push(`• Lời giải: ${c.desc}`);
+    lines.push(`• 🔗 Link Bách Khoa chi tiết: ${detailUrl}`);
     return lines;
   }
 
@@ -1213,68 +1127,47 @@ function formatCardFullInfoFromHexagram(
     const isYang = hex.lines?.[lineNum - 1] === 1;
     const lineTypeStr = isYang ? "⚊ Hào Dương" : "⚏ Hào Âm";
 
-    lines.push(`• Lá bài hào: ${c.name}`);
-    lines.push(`• Vị trí: Hào thứ ${lineNum}/6 (${lineMeaning?.name || `Hào ${lineNum}`}) • Khí chất: ${lineTypeStr}`);
+    lines.push(
+      `• Lá bài hào: ${c.name} — Hào thứ ${lineNum}/6 (${lineMeaning?.name || `Hào ${lineNum}`} · ${lineTypeStr})`
+    );
+    lines.push(
+      `• Quẻ gốc: #${hex.number} ${hex.name} (${hex.hanzi || hex.name} ${hex.symbol})${bookHex?.redHeadline ? ` · Dòng chữ đỏ: "${bookHex.redHeadline}"` : ""}`
+    );
+    lines.push(
+      `• Cấu tạo: Thượng [${hex.upperTrigram}] • Hạ [${hex.lowerTrigram}] | Ngũ hành: ${hex.element} | Khí số: ${hex.omen}`
+    );
+    lines.push(`• Thoán Từ & Đại Tượng: "${hex.judgment}" — "${hex.image}"`);
     if (lineMeaning?.text) {
       lines.push(`• Hào Từ (Lời Kinh): "${lineMeaning.text}"`);
     }
     if (lineMeaning?.meaning) {
-      lines.push(`• Ý nghĩa cốt lõi: ${lineMeaning.meaning}`);
+      lines.push(`• Ý nghĩa cốt lõi hào động: ${lineMeaning.meaning}`);
     }
     if (lineMeaning?.detailedExplanation) {
-      lines.push(`• Luận giải chuyên sâu & Trọng tâm hành động: ${lineMeaning.detailedExplanation}`);
+      lines.push(`• Trọng tâm hành động tại hào này: ${lineMeaning.detailedExplanation}`);
     }
-
-    lines.push(`• Thuộc Quẻ gốc: #${hex.number} ${hex.name} (${hex.hanzi || hex.name}) [${hex.symbol}] - ${hex.vietnameseName || ""}`);
-    lines.push(`• Cấu tạo quẻ gốc: Thượng quái [${hex.upperTrigram}] vi Thượng • Hạ quái [${hex.lowerTrigram}] vi Hạ | Ngũ hành: ${hex.element} | Khí số: ${hex.omen}`);
-    lines.push(`• Cấu trúc 6 hào quẻ gốc (từ Hào 1 lên Hào 6): ${hex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
-    lines.push(`• Thoán Từ (Quái Từ) quẻ gốc: "${hex.judgment}"`);
-    lines.push(`• Đại Tượng Truyện quẻ gốc: "${hex.image}"`);
     lines.push(...buildHexStructuralTrapLines(hex, lineNum));
-    if (hex.overview) lines.push(`• Tổng quan thời vận quẻ: ${hex.overview}`);
-    if (hex.career) lines.push(`• Vận trình sự nghiệp: ${hex.career}`);
-    if (hex.wealth) lines.push(`• Vận trình tài lộc: ${hex.wealth}`);
-    if (hex.love) lines.push(`• Tình cảm nhân duyên: ${hex.love}`);
-    if (hex.health) lines.push(`• Sức khỏe thể chất: ${hex.health}`);
+    const domainLine = buildDomainFocusLineVi(hex, bookHex, questionDomain);
+    if (domainLine) lines.push(domainLine);
     if (hex.advice) lines.push(`• Lời khuyên hành đạo: ${hex.advice}`);
+    lines.push(`• 🔗 Link Bách Khoa chi tiết (Quẻ & Hào ${lineNum}): ${detailUrl}`);
   } else {
-    // 2. Nếu là Lá Bài Quẻ (thuộc bộ 64 Quẻ chính — không kèm nội dung 6 hào động)
-    lines.push(`• Lá bài quẻ: #${hex.number} - ${hex.name} (${hex.hanzi || hex.name}) [${hex.symbol}]`);
-    if (hex.vietnameseName) lines.push(`• Tên thuần Việt: ${hex.vietnameseName}`);
-    lines.push(`• Cấu tạo: Thượng quái [${hex.upperTrigram}] vi Thượng • Hạ quái [${hex.lowerTrigram}] vi Hạ | Ngũ hành: ${hex.element} | Khí số cát hung: ${hex.omen}`);
-    lines.push(`• Cấu trúc 6 vạch âm dương (từ Hào 1 dưới lên Hào 6 trên): ${hex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
-    lines.push(`• Thoán Từ (Quái Từ): "${hex.judgment}"`);
-    lines.push(`• Đại Tượng Truyện: "${hex.image}"`);
-    lines.push(...buildHexStructuralTrapLines(hex));
-    if (hex.overview) lines.push(`• Tổng quan thời vận: ${hex.overview}`);
-    if (hex.career) lines.push(`• Vận trình sự nghiệp: ${hex.career}`);
-    if (hex.wealth) lines.push(`• Vận trình tài lộc: ${hex.wealth}`);
-    if (hex.love) lines.push(`• Tình cảm nhân duyên: ${hex.love}`);
-    if (hex.health) lines.push(`• Sức khỏe thể chất: ${hex.health}`);
-    if (hex.advice) lines.push(`• Lời khuyên hành vi cốt lõi: ${hex.advice}`);
-  }
-
-  // 3. Toàn bộ thông tin bài viết chuyên sâu từ Bách khoa (Tổng quan, Cửu Nhị Luận Giải, Chiêm đoán, FAQ)
-  if (articleData && articleData.sections && articleData.sections.length > 0) {
-    const isYaoCard = c.type === "yao" && Boolean(c.yaoNumber);
-    const filteredSections = isYaoCard
-      ? articleData.sections
-      : articleData.sections.filter(
-          (sec) =>
-            !sec.title.includes("Giải Nghĩa Chi Tiết 6 Hào") &&
-            !sec.title.includes("Bộ Thẻ Bài Hào") &&
-            !sec.title.includes("Chi Tiết 6 Hào")
-        );
-    if (filteredSections.length > 0) {
-      lines.push("");
-      lines.push(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-      lines.push(`【BÁCH KHOA KINH DỊCH TOÀN THƯ (NGUỒN CHI TIẾT: ${articleData.url})】`);
-      filteredSections.forEach((sec) => {
-        lines.push("");
-        lines.push(`◆ ${sec.title.toUpperCase()}:`);
-        lines.push(sec.text);
-      });
+    // 2. Nếu là Lá Bài Quẻ (thuộc bộ 64 Quẻ chính)
+    lines.push(
+      `• Lá bài quẻ: #${hex.number} ${hex.name} (${hex.hanzi || hex.name} ${hex.symbol})${bookHex?.redHeadline ? ` · Dòng chữ đỏ: "${bookHex.redHeadline}"` : ""}`
+    );
+    lines.push(
+      `• Cấu tạo: Thượng [${hex.upperTrigram}] • Hạ [${hex.lowerTrigram}] | Ngũ hành: ${hex.element} | Khí số: ${hex.omen}`
+    );
+    if (bookHex?.poemMeaning) {
+      lines.push(`• Thơ tượng sách thuyết minh: ${bookHex.poemMeaning}`);
     }
+    lines.push(`• Thoán Từ & Đại Tượng: "${hex.judgment}" — "${hex.image}"`);
+    lines.push(...buildHexStructuralTrapLines(hex));
+    const domainLine = buildDomainFocusLineVi(hex, bookHex, questionDomain);
+    if (domainLine) lines.push(domainLine);
+    if (hex.advice) lines.push(`• Lời khuyên hành đạo: ${hex.advice}`);
+    lines.push(`• 🔗 Link Bách Khoa chi tiết: ${detailUrl}`);
   }
 
   return lines;
@@ -1869,6 +1762,9 @@ function buildRoyalGuestPromptSectionVi(opts: {
   lines.push(
     `- Khóa chặt bối cảnh thực địa (Quan dân thiết giáo): Mọi nhận định và hành động đề xuất phải bám sát nghề nghiệp, vị thế, phương án đang cân nhắc và giới hạn nguồn lực thật của người hỏi; thông tin chung chung tách rời hoàn cảnh thật có giá trị bằng không.`
   );
+  lines.push(
+    `- Tra cứu liên kết Bách Khoa đính kèm: Hồ sơ tinh hoa cốt lõi của từng lá bài (Thoán Từ, Đại Tượng, Hào Từ, Dòng chữ đỏ, Quẻ Hỗ, Quẻ Biến) đã có sẵn bên trên kèm 🔗 Link Bách Khoa chi tiết. Nếu công cụ của bạn hỗ trợ mở liên kết web và cần đối chiếu sâu hơn điển tích hoặc Cửu Nhị Luận Giải của lá trọng tâm, hãy vào đọc trực tiếp link đó; nếu không mở web thì luận thẳng từ hồ sơ cốt lõi đã cấp, tuyệt đối không tự suy diễn ngoài quẻ.`
+  );
   lines.push("");
   lines.push(`CẤU TRÚC ĐẦU RA BẮT BUỘC (4 PHẦN GỌN RÕ, THỰC CHỨNG):`);
   lines.push("");
@@ -1977,12 +1873,13 @@ async function formatSpreadForAI(
 
     lines.push(`----------------------------------------`);
     lines.push(`【I. TAM TÀI ĐỊNH QUẺ (3 LÁ BÀI ĐÃ RÚT — LẤY LÁ 3 LÀM QUẺ CHỦ)】`);
-    if (c0) lines.push(`• Lá 1 [Thiên Thời · Khởi Cơ]: Quẻ #${hex0.number} ${hex0.name} (${hex0.hanzi || hex0.name} ${hex0.symbol}) — ${hex0.overview || hex0.judgment}`);
-    if (c1) lines.push(`• Lá 2 [Địa Lợi · Nền Tảng]: Quẻ #${hex1.number} ${hex1.name} (${hex1.hanzi || hex1.name} ${hex1.symbol}) — ${hex1.overview || hex1.judgment}`);
+    if (c0) lines.push(`• Lá 1 [Thiên Thời · Khởi Cơ]: Quẻ #${hex0.number} ${hex0.name} (${hex0.hanzi || hex0.name} ${hex0.symbol}) — ${hex0.overview || hex0.judgment} | 🔗 ${getPublicHexagramUrl(hex0.number, undefined, "vi")}`);
+    if (c1) lines.push(`• Lá 2 [Địa Lợi · Nền Tảng]: Quẻ #${hex1.number} ${hex1.name} (${hex1.hanzi || hex1.name} ${hex1.symbol}) — ${hex1.overview || hex1.judgment} | 🔗 ${getPublicHexagramUrl(hex1.number, undefined, "vi")}`);
     lines.push(`• ★ Lá 3 [Nhân Hòa · QUẺ CHỦ ĐOÁN DỊCH TINH TÚY]: Quẻ #${hex2.number} ${hex2.name} (${hex2.hanzi || hex2.name} ${hex2.symbol}) — Thượng ${hex2.upperTrigram} / Hạ ${hex2.lowerTrigram} · Hành ${hex2.element} · ${hex2.omen}`);
     lines.push(`  - Thoán Từ: "${hex2.judgment}"`);
     lines.push(`  - Đại Tượng Truyện: "${hex2.image}"`);
     lines.push(...buildHexStructuralTrapLines(hex2, activeLine));
+    lines.push(`  - 🔗 Link Bách Khoa Quẻ Chủ: ${getPublicHexagramUrl(hex2.number, activeLine, "vi")}`);
     lines.push("");
 
     if (hexData) {
@@ -2082,12 +1979,8 @@ async function formatSpreadForAI(
     return lines.join("\n");
   }
 
-  // Chỉ tải bài viết bách khoa chuyên sâu khi đã đắc pháp nghi thức (Kính Thiên, Kính Địa, Kính Nhân)
-  const articles: (CardArticleData | null)[] = includeFullBakhKhoa
-    ? await Promise.all(cardsList.map((c) => fetchCardArticleSections(c)))
-    : cardsList.map(() => null);
-
-  const bakhKhoaNotice = includeFullBakhKhoa ? " - ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN (TOÀN THƯ BÁCH KHOA)" : "";
+  const { domain: qDomain } = analyzeQuestionIntent(cleanedQuestion);
+  const bakhKhoaNotice = includeFullBakhKhoa ? " - ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN (TINH HOA & LINK BÁCH KHOA)" : "";
 
   if (currentMode === "that_tinh") {
     const lines: string[] = [];
@@ -2101,7 +1994,7 @@ async function formatSpreadForAI(
       if (!includeFullBakhKhoa) {
         lines.push(...formatBasicCardInfoVi(c, posHeader));
       } else {
-        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, undefined, articles[idx]));
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, undefined, qDomain));
       }
       lines.push("");
     });
@@ -2138,7 +2031,7 @@ async function formatSpreadForAI(
       if (!includeFullBakhKhoa) {
         lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, qDomain));
       }
       lines.push("");
     });
@@ -2173,7 +2066,7 @@ async function formatSpreadForAI(
       if (!includeFullBakhKhoa) {
         lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, qDomain));
       }
       lines.push("");
     });
@@ -2223,7 +2116,7 @@ async function formatSpreadForAI(
       if (!includeFullBakhKhoa) {
         lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, qDomain));
       }
       lines.push("");
     });
@@ -2269,7 +2162,7 @@ async function formatSpreadForAI(
       if (!includeFullBakhKhoa) {
         lines.push(...formatBasicCardInfoVi(c, posHeader, extraBadge));
       } else {
-        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, articles[idx]));
+        lines.push(...formatCardFullInfoFromHexagram(c, posHeader, extraBadge, qDomain));
       }
       lines.push("");
     });
@@ -2339,50 +2232,28 @@ async function formatSpreadForAI(
       if (pri) {
         lines.push(`----------------------------------------`);
         lines.push(`【Lá 1 / ${totalThapLaCards} · BẢN QUÁI (QUẺ CHỦ) — LÁ TRÊN SONG SONG】`);
-        lines.push(`▶ Vị trí Lá 1 [Quẻ Chủ (Bản Quái)]: Định vị hiện trạng và bức tranh nền tảng tổng quan`);
-        lines.push(`• Văn Bản Trọng Tâm: Thoán Từ (Quái Từ), Đại Tượng Truyện`);
-        lines.push(`• Ý Nghĩa Thực Tiễn Trong Đời Sống: Định vị bối cảnh: Nhận diện bản chất loại hoàn cảnh thực tại bạn đang đối mặt`);
-        lines.push(`• Quẻ số: #${priHex.number} - ${priHex.name} (${priHex.hanzi || priHex.name}) [${priHex.symbol}]`);
-        if (priHex.vietnameseName) lines.push(`• Tên thuần Việt: ${priHex.vietnameseName}`);
-        lines.push(`• Cấu tạo: Thượng [${priHex.upperTrigram}] vi Thượng • Hạ [${priHex.lowerTrigram}] vi Hạ | Ngũ hành: ${priHex.element} | Khí số: ${priHex.omen}`);
-        lines.push(`• Cấu trúc 6 hào (từ hào 1 lên hào 6): ${priHex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
-        lines.push(`• Thoán Từ (Quái Từ): "${priHex.judgment}"`);
-        lines.push(`• Đại Tượng Truyện: "${priHex.image}"`);
-        lines.push(...buildHexStructuralTrapLines(priHex));
-        if (priHex.overview) lines.push(`• Bối cảnh thực tại & Thời vận: ${priHex.overview}`);
-        if (priHex.career) lines.push(`• Vận trình sự nghiệp: ${priHex.career}`);
-        if (priHex.wealth) lines.push(`• Vận trình tài lộc: ${priHex.wealth}`);
-        if (priHex.love) lines.push(`• Tình cảm nhân duyên: ${priHex.love}`);
-        if (priHex.health) lines.push(`• Sức khỏe thể chất: ${priHex.health}`);
-        if (priHex.advice) lines.push(`• Lời khuyên nền tảng: ${priHex.advice}`);
-
-        if (articles[0] && articles[0].sections && articles[0].sections.length > 0) {
-          lines.push("");
-          lines.push(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-          lines.push(`【BẢN QUÁI: TOÀN BỘ BÁCH KHOA CHUYÊN SÂU (${articles[0].url})】`);
-          articles[0].sections.forEach((sec) => {
-            lines.push("");
-            lines.push(`◆ ${sec.title.toUpperCase()}:`);
-            lines.push(sec.text);
-          });
-        }
+        lines.push(
+          ...formatCardFullInfoFromHexagram(
+            pri,
+            `Vị trí Lá 1 [Quẻ Chủ (Bản Quái)]: Định vị hiện trạng và bức tranh nền tảng tổng quan`,
+            undefined,
+            qDomain
+          )
+        );
         lines.push("");
       }
 
       if (yaos.length > 0) {
         lines.push(`----------------------------------------`);
         lines.push(`【CÁC LÁ HÀO ĐỘNG (LÁ 2 ĐẾN LÁ ${1 + yaos.length}) — BỘ 384 LÁ BÀI HÀO TỪ KẾ BÊN QUẺ CHỦ】`);
-        lines.push(`• Văn Bản Trọng Tâm: Hào Từ của chính hào biến động`);
-        lines.push(`• Ý Nghĩa Thực Tiễn Trong Đời Sống: Lời khuyên then chốt: Trọng tâm hành động và biến số mấu chốt bạn cần lưu tâm`);
-        lines.push(`• Số lượng hào biến động: ${yaos.length} hào (Sắp xếp theo thứ tự từ Hào Sơ ➔ Hào Lục, tương ứng từ Lá 2 đến Lá ${1 + yaos.length})`);
+        lines.push(`• Số lượng hào biến động: ${yaos.length} hào (Sắp xếp từ Hào Sơ ➔ Hào Lục, tương ứng từ Lá 2 đến Lá ${1 + yaos.length})`);
         lines.push("");
 
         yaos.forEach((y, idx) => {
           const cardNum = idx + 2;
-          const lineNum = y.yaoNumber || (idx + 1);
+          const lineNum = y.yaoNumber || idx + 1;
           const lineMeaning = priHex.lineMeanings?.find((m) => m.line === lineNum);
-          const isYangToYin = (priHex.lines?.[lineNum - 1] === 1);
-          const yaoArticle = articles[idx + 2];
+          const isYangToYin = priHex.lines?.[lineNum - 1] === 1;
 
           lines.push(`▶ Vị trí Lá ${cardNum} [Hào Động thứ ${idx + 1}]: ${y.name}`);
           lines.push(`  - Biến chuyển: ${isYangToYin ? "⚊ Dương biến sang ⚏ Âm" : "⚏ Âm biến sang ⚊ Dương"}`);
@@ -2391,17 +2262,7 @@ async function formatSpreadForAI(
           if (lineMeaning?.detailedExplanation) {
             lines.push(`  - Trọng tâm hành động & Biến số mấu chốt: ${lineMeaning.detailedExplanation}`);
           }
-
-          if (yaoArticle && yaoArticle.sections && yaoArticle.sections.length > 0) {
-            lines.push("");
-            lines.push(`  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-            lines.push(`  【HÀO ĐỘNG: TOÀN BỘ BÁCH KHOA CHUYÊN SÂU (${yaoArticle.url})】`);
-            yaoArticle.sections.forEach((sec) => {
-              lines.push("");
-              lines.push(`  ◆ ${sec.title.toUpperCase()}:`);
-              lines.push(sec.text);
-            });
-          }
+          lines.push(`  - 🔗 Link Bách Khoa Hào ${lineNum}: ${getPublicHexagramUrl(priHex.number, lineNum, "vi")}`);
         });
         lines.push("");
       }
@@ -2409,32 +2270,14 @@ async function formatSpreadForAI(
       if (trans) {
         lines.push(`----------------------------------------`);
         lines.push(`【Lá ${totalThapLaCards} / ${totalThapLaCards} · BIẾN QUÁI (QUẺ BIẾN) — LÁ DƯỚI SONG SONG】`);
-        lines.push(`▶ Vị trí Lá ${totalThapLaCards} [Quẻ Biến (Biến Quái)]: Định hướng xu thế phát triển và kết quả chuyển dịch`);
-        lines.push(`• Văn Bản Trọng Tâm: Quái Từ của Quẻ Biến (Thoán Từ, Đại Tượng Truyện)`);
-        lines.push(`• Ý Nghĩa Thực Tiễn Trong Đời Sống: Định hướng tương lai: Xu thế phát triển tiếp theo sau khi sự chuyển hóa hoàn tất`);
-        lines.push(`• Quẻ số: #${transHex.number} - ${transHex.name} (${transHex.hanzi || transHex.name}) [${transHex.symbol}]`);
-        if (transHex.vietnameseName) lines.push(`• Tên thuần Việt: ${transHex.vietnameseName}`);
-        lines.push(`• Cấu tạo: Thượng [${transHex.upperTrigram}] vi Thượng • Hạ [${transHex.lowerTrigram}] vi Hạ | Ngũ hành: ${transHex.element} | Khí số: ${transHex.omen}`);
-        lines.push(`• Cấu trúc 6 hào (từ hào 1 lên hào 6): ${transHex.lines.map((v, i) => `Hào ${i + 1}: ${v === 1 ? "⚊ Dương" : "⚏ Âm"}`).join(" | ")}`);
-        lines.push(`• Quái Từ (Thoán Từ Quẻ Biến): "${transHex.judgment}"`);
-        lines.push(`• Đại Tượng Truyện: "${transHex.image}"`);
-        if (transHex.overview) lines.push(`• Định hướng xu thế tương lai & Thời vận: ${transHex.overview}`);
-        if (transHex.career) lines.push(`• Vận trình sự nghiệp: ${transHex.career}`);
-        if (transHex.wealth) lines.push(`• Vận trình tài lộc: ${transHex.wealth}`);
-        if (transHex.love) lines.push(`• Tình cảm nhân duyên: ${transHex.love}`);
-        if (transHex.health) lines.push(`• Sức khỏe thể chất: ${transHex.health}`);
-        if (transHex.advice) lines.push(`• Phương châm hành động sáng suốt: ${transHex.advice}`);
-
-        if (articles[1] && articles[1].sections && articles[1].sections.length > 0) {
-          lines.push("");
-          lines.push(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-          lines.push(`【BIẾN QUÁI: TOÀN BỘ BÁCH KHOA CHUYÊN SÂU (${articles[1].url})】`);
-          articles[1].sections.forEach((sec) => {
-            lines.push("");
-            lines.push(`◆ ${sec.title.toUpperCase()}:`);
-            lines.push(sec.text);
-          });
-        }
+        lines.push(
+          ...formatCardFullInfoFromHexagram(
+            trans,
+            `Vị trí Lá ${totalThapLaCards} [Quẻ Biến (Biến Quái)]: Định hướng xu thế phát triển và kết quả chuyển dịch`,
+            undefined,
+            qDomain
+          )
+        );
         lines.push("");
       }
     }
@@ -2515,7 +2358,7 @@ async function formatSpreadForAI(
     if (!includeFullBakhKhoa) {
       lines.push(...formatBasicCardInfoVi(c));
     } else {
-      const cardLines = formatCardFullInfoFromHexagram(c, undefined, undefined, articles[idx]);
+      const cardLines = formatCardFullInfoFromHexagram(c, undefined, undefined, qDomain);
       lines.push(...cardLines);
     }
     lines.push("");
@@ -5612,7 +5455,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     } else if (mode === "ngu_che") {
       setCopiedToast("📜 Đang trích xuất hồ sơ Ngự Chế Đoán Dịch Tinh Túy (Xí ngầu 12 mặt & Ca đoán ngày) cho AI...");
     } else if (isRitualCompleted) {
-      setCopiedToast("✨ Đang trích xuất 100% Bách Khoa Toàn Thư Kinh Dịch (Cửu Nhị Luận Giải & FAQ) cho AI...");
+      setCopiedToast("✨ Đang chuẩn bị hồ sơ tinh gọn & Link Bách Khoa cho AI...");
     } else {
       setCopiedToast("Đang chuẩn bị dữ liệu quẻ & luận giải tiêu chuẩn cho AI...");
     }
@@ -5690,7 +5533,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           );
         } else if (isRitualCompleted) {
           setCopiedToast(
-            `✨ Đã sao chép 100% Bách Khoa Toàn Thư${suffix} cho AI!`
+            `✨ Đã sao chép hồ sơ tinh gọn kèm Link Bách Khoa${suffix} cho AI!`
           );
         } else {
           setCopiedToast(
@@ -5848,9 +5691,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       return;
     }
 
-    setCopiedToast(`✨ Đang trích xuất 100% bách khoa toàn thư cho lá bài ${card.name}...`);
-    const article = await fetchCardArticleSections(card);
-    const cardInfoLines = formatCardFullInfoFromHexagram(card, `LÁ BÀI KINH DỊCH: ${card.name}`, undefined, article);
+    const { domain: singleQDomain } = analyzeQuestionIntent(cleanedQuestion);
+    const cardInfoLines = formatCardFullInfoFromHexagram(
+      card,
+      `LÁ BÀI KINH DỊCH: ${card.name}`,
+      undefined,
+      singleQDomain
+    );
     const promptLines = buildRoyalGuestPromptSectionVi({
       cleanedQuestion,
       spreadLabel: `Đơn Quẻ Chí Tôn (${card.name})`,
@@ -5859,7 +5706,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       spreadAnalysisBullets: singleSpreadBullets,
     });
     const text = [
-      `=== HỒ SƠ 100% BÁCH KHOA TOÀN THƯ (ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN) · ĐƠN QUẺ KINH DỊCH ===`,
+      `=== HỒ SƠ TINH HOA & LINK BÁCH KHOA (ĐẮC PHÁP KÍNH THIÊN • ĐỊA • NHÂN) · ĐƠN QUẺ KINH DỊCH ===`,
       ...contextLines,
       `----------------------------------------`,
       ...cardInfoLines,
@@ -5872,8 +5719,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setCopiedSingle(true);
       setCopiedToast(
         cleanedQuestion
-          ? `✨ Đã sao chép 100% Bách Khoa lá ${card.name} (kèm Câu hỏi tâm niệm) cho AI!`
-          : `✨ Đã sao chép 100% bách khoa toàn thư lá bài ${card.name} cho AI!`
+          ? `✨ Đã sao chép tinh hoa lá ${card.name} kèm Link Bách Khoa & Câu hỏi cho AI!`
+          : `✨ Đã sao chép tinh hoa lá ${card.name} kèm Link Bách Khoa cho AI!`
       );
       setTimeout(() => setCopiedSingle(false), 2200);
       setTimeout(() => setCopiedToast(null), 3200);
@@ -13227,7 +13074,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {copiedSingle
                     ? t("Đã chép cho AI!", "Copied!")
                     : isRitualCompleted
-                    ? t("Chép Toàn Thư cho AI", "Copy Full Reading")
+                    ? t("Chép Tinh Gọn + Link cho AI", "Copy Digest + Link")
                     : t("Chép lá này cho AI", "Copy Card")}
                 </span>
               </button>
