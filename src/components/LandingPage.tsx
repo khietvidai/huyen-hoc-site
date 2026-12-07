@@ -5160,44 +5160,90 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       } else if (cardCount === 3 || mode === "1_to_3" || mode === "khong_minh" || mode === "ngu_che") {
         // ── CHẾ ĐỘ: 3 LÁ (TAM TÀI / QUẺ KHỔNG MINH / ĐOÁN DỊCH TINH TÚY) ──
         const isFocusThird = mode === "khong_minh" || mode === "ngu_che";
-        applySlotTransform(
-          slots[0],
-          getFanCardTransform(0, 3, w < 640, factor),
-          { x: -340 * factor, y: 3, rot: -4.5, scale: 1.02, zIndex: 10 },
-          f, heroF, false
-        );
-        applySlotTransform(
-          slots[1],
-          getFanCardTransform(1, 3, w < 640, factor),
-          { x: 0, y: 0, rot: 0, scale: isFocusThird ? 1.04 : 1.08, zIndex: isFocusThird ? 12 : 14 },
-          f, heroF, !isFocusThird
-        );
-        applySlotTransform(
-          slots[2],
-          getFanCardTransform(2, 3, w < 640, factor),
-          { x: 340 * factor, y: isFocusThird ? -4 : 3, rot: isFocusThird ? 0 : 4.5, scale: isFocusThird ? 1.08 : 1.02, zIndex: isFocusThird ? 16 : 10 },
-          f, heroF, isFocusThird
-        );
+        if (w < 768) {
+          // Bố cục Tam Giác Tam Tài trên di động: Lá 1 (Thiên Thời) ở đỉnh trên, Lá 2 (Địa Lợi) & Lá 3 (Nhân Hòa) bên dưới
+          const mobScale3 = w < 380 ? 0.72 : w < 480 ? 0.78 : 0.86;
+          const xSpread3 = w < 380 ? 74 : w < 480 ? 82 : 108;
+          const yTop3 = w < 480 ? -94 : -104;
+          const yBot3 = w < 480 ? 92 : 102;
+          applySlotTransform(
+            slots[0],
+            getFanCardTransform(0, 3, true, factor),
+            { x: 0, y: yTop3, rot: 0, scale: isFocusThird ? mobScale3 * 0.96 : mobScale3 * 1.02, zIndex: 14 },
+            f, heroF, !isFocusThird
+          );
+          applySlotTransform(
+            slots[1],
+            getFanCardTransform(1, 3, true, factor),
+            { x: -xSpread3, y: yBot3, rot: -2.5, scale: mobScale3, zIndex: 12 },
+            f, heroF, false
+          );
+          applySlotTransform(
+            slots[2],
+            getFanCardTransform(2, 3, true, factor),
+            { x: xSpread3, y: yBot3, rot: isFocusThird ? 0 : 2.5, scale: isFocusThird ? mobScale3 * 1.05 : mobScale3, zIndex: isFocusThird ? 16 : 13 },
+            f, heroF, isFocusThird
+          );
+        } else {
+          const deskStep3 = w < 1024 ? 228 : 340 * factor;
+          const deskScale3 = w < 1024 ? 0.88 : 1.02;
+          const deskCenterScale3 = w < 1024 ? 0.92 : isFocusThird ? 1.04 : 1.08;
+          applySlotTransform(
+            slots[0],
+            getFanCardTransform(0, 3, false, factor),
+            { x: -deskStep3, y: 3, rot: -4.5, scale: deskScale3, zIndex: 10 },
+            f, heroF, false
+          );
+          applySlotTransform(
+            slots[1],
+            getFanCardTransform(1, 3, false, factor),
+            { x: 0, y: 0, rot: 0, scale: deskCenterScale3, zIndex: isFocusThird ? 12 : 14 },
+            f, heroF, !isFocusThird
+          );
+          applySlotTransform(
+            slots[2],
+            getFanCardTransform(2, 3, false, factor),
+            { x: deskStep3, y: isFocusThird ? -4 : 3, rot: isFocusThird ? 0 : 4.5, scale: isFocusThird ? (w < 1024 ? 0.94 : 1.08) : deskScale3, zIndex: isFocusThird ? 16 : 10 },
+            f, heroF, isFocusThird
+          );
+        }
       } else if (cardCount === 2 || mode === "1_to_2") {
         // ── CHẾ ĐỘ: 2 LÁ (ÂM DƯƠNG) ──
-        applySlotTransform(
-          slots[0],
-          getFanCardTransform(0, 2, w < 640, factor),
-          { x: -220 * factor, y: 0, rot: -3, scale: 1.05, zIndex: 10 },
-          f, heroF, false
-        );
-        applySlotTransform(
-          slots[1],
-          getFanCardTransform(1, 2, w < 640, factor),
-          { x: 220 * factor, y: 0, rot: 3, scale: 1.05, zIndex: 14 },
-          f, heroF, true
-        );
+        if (w < 768) {
+          const mobScale2 = w < 380 ? 0.74 : w < 480 ? 0.80 : 0.90;
+          const xSpread2 = w < 380 ? 74 : w < 480 ? 84 : 112;
+          applySlotTransform(
+            slots[0],
+            getFanCardTransform(0, 2, true, factor),
+            { x: -xSpread2, y: 0, rot: -2.5, scale: mobScale2, zIndex: 10 },
+            f, heroF, false
+          );
+          applySlotTransform(
+            slots[1],
+            getFanCardTransform(1, 2, true, factor),
+            { x: xSpread2, y: 0, rot: 2.5, scale: mobScale2, zIndex: 14 },
+            f, heroF, true
+          );
+        } else {
+          applySlotTransform(
+            slots[0],
+            getFanCardTransform(0, 2, false, factor),
+            { x: -220 * factor, y: 0, rot: -3, scale: 1.05, zIndex: 10 },
+            f, heroF, false
+          );
+          applySlotTransform(
+            slots[1],
+            getFanCardTransform(1, 2, false, factor),
+            { x: 220 * factor, y: 0, rot: 3, scale: 1.05, zIndex: 14 },
+            f, heroF, true
+          );
+        }
       } else {
         // ── CHẾ ĐỘ: 1 LÁ DUY NHẤT (ĐƠN QUẺ CHÍ TÔN) ──
         applySlotTransform(
           slots[0],
           getFanCardTransform(0, 1, w < 640, factor),
-          { x: 0, y: 0, rot: 0, scale: 1.15, zIndex: 14 },
+          { x: 0, y: 0, rot: 0, scale: w < 640 ? 0.96 : 1.15, zIndex: 14 },
           f, heroF, true
         );
       }
@@ -9678,8 +9724,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setIsDragonUnlocked(true);
       setCopiedToast(
         isEn
-          ? "✨ Step 3/3 · HUMAN BOW COMPLETE: Unlocked “Copy Full Reading & Question for AI”!"
-          : "✨ Lần 3/3 · KÍNH NHÂN ĐẮC PHÁP: Đã mở “Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI”!"
+          ? "✨ Step 3/3 · HUMAN BOW COMPLETE: Unlocked “Copy Full Spread & Inquiry”!"
+          : "✨ Lần 3/3 · KÍNH NHÂN ĐẮC PHÁP: Đã mở “Chép Trọn Bộ Quẻ & Tâm Niệm Cửu Nhị”!"
       );
       setTimeout(() => setCopiedToast(null), 4200);
       return;
@@ -10012,12 +10058,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div class="cuunhi-guide-divider"></div>
                   <div class="cuunhi-guide-row">
                     <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">Lần 2 · Kính Địa</span>
-                    <span>Mở đúng <strong>Trận Pháp</strong> bạn đã chọn trước (hoặc tự động <strong>Random</strong> 1 trong 12 trận) và trải các lá bài ra bàn chiêm nghiệm.</span>
+                    <span>Mở đúng <strong>Trận Pháp</strong> bạn đã chọn trước (hoặc tự động <strong>Tùy Duyên</strong> 1 trong 12 trận) và trải các lá bài ra bàn chiêm nghiệm.</span>
                   </div>
                   <div class="cuunhi-guide-divider"></div>
                   <div class="cuunhi-guide-row">
                     <span class="cuunhi-guide-pill cuunhi-guide-pill-gold">Lần 3 · Kính Nhân</span>
-                    <span>Mở nút <strong>“⚡ Chép Toàn Bộ Quẻ Bài &amp; Câu Hỏi Cho AI”</strong> để luận giải chuyên sâu cùng <strong>Tiểu Long Cửu Nhị</strong>.</span>
+                    <span>Mở nút <strong>“⚡ Chép Trọn Bộ Quẻ &amp; Tâm Niệm Cửu Nhị”</strong> để đàm đạo chuyên sâu cùng <strong>Tiểu Long Cửu Nhị</strong>.</span>
                   </div>
                 </div>
               </div>
@@ -10070,42 +10116,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const startTourRef = useRef(handleStartUserGuideTour);
   startTourRef.current = handleStartUserGuideTour;
 
-  /* Tự động mở Hướng Dẫn Ban Đầu khi người dùng mới vào web */
+  /* Giữ nguyên trải nghiệm tĩnh tại khi mới vào trang: chỉ dọn dẹp tour khi rời trang, mở hướng dẫn khi người dùng chủ động bấm nút "Hướng dẫn" */
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const FIRST_VISIT_GUIDE_KEY = "cuunhi_onboarding_first_visit_v5";
-    let hasSeenGuide = false;
-    try {
-      hasSeenGuide = Boolean(localStorage.getItem(FIRST_VISIT_GUIDE_KEY));
-    } catch {
-      hasSeenGuide = false;
-    }
-    if (hasSeenGuide) return;
-
-    const launchFirstVisitGuide = () => {
-      try {
-        if (localStorage.getItem(FIRST_VISIT_GUIDE_KEY)) return;
-      } catch {}
-      if (document.querySelector(".driver-active")) return;
-      startTourRef.current();
-    };
-
-    let timerId: number | undefined;
-    const scheduleLaunch = () => {
-      timerId = window.setTimeout(launchFirstVisitGuide, 550);
-    };
-
-    if (document.readyState === "complete") {
-      scheduleLaunch();
-    } else {
-      window.addEventListener("load", scheduleLaunch, { once: true });
-    }
-
     return () => {
-      window.removeEventListener("load", scheduleLaunch);
-      if (timerId !== undefined) {
-        window.clearTimeout(timerId);
-      }
       if (activeDriverRef.current?.isActive()) {
         isTourUnmountingRef.current = true;
         activeDriverRef.current.destroy();
@@ -10116,7 +10129,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }, []);
 
   return (
-    <div className="font-serif min-h-full flex flex-col bg-white text-zinc-900" style={{ fontFamily: "'IM Fell English','Lora',Georgia,'Times New Roman','Noto Serif TC',serif" }}>
+    <div className="font-serif min-h-full flex flex-col bg-[#0B0A08] text-zinc-900" style={{ fontFamily: "'IM Fell English','Lora',Georgia,'Times New Roman','Noto Serif TC',serif" }}>
       {/* ── CSS Animations & Hover Rules identical to Yilore ── */}
       <style>{`
         @keyframes particle-drift {
@@ -10602,12 +10615,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <BrandMark size={30} title={t("Cửu Nhị", "Cuu Nhi")} />
             </span>
             <span
-              className={`min-w-0 truncate font-serif text-[13px] font-bold sm:text-base lg:text-lg ${
+              className={`min-w-0 font-serif text-[14px] font-bold tracking-tight sm:text-base lg:text-lg ${
                 isHeaderOverDarkHero ? "text-[#F2EBDD]" : "text-[#1C1813]"
               }`}
             >
-              <span className="hidden xs:inline sm:inline">{t("I Ching Tarot · Cửu Nhị", "I Ching Tarot · Cuu Nhi")}</span>
-              <span className="xs:hidden sm:hidden">{t("Cửu Nhị", "Cuu Nhi")}</span>
+              <span className="hidden sm:inline whitespace-nowrap">{t("I Ching Tarot · Cửu Nhị", "I Ching Tarot · Cuu Nhi")}</span>
+              <span className="sm:hidden whitespace-nowrap">{t("Cửu Nhị", "Cuu Nhi")}</span>
             </span>
           </a>
         </div>
@@ -10699,7 +10712,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <>
                 <Camera className={`w-3.5 h-3.5 ${isHeaderOverDarkHero ? "text-[#D6B97A]" : "text-amber-700"}`} />
                 <span className="hidden sm:inline">{t("Chụp hình thẻ bài", "Capture Spread")}</span>
-                <span className="sm:hidden">{t("Chụp", "Snap")}</span>
+                <span className="hidden min-[420px]:inline sm:hidden">{t("Chụp", "Snap")}</span>
               </>
             )}
           </button>
@@ -10792,59 +10805,68 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
           aria-label={t("Màn Hình Chính", "Hero Sanctuary")}
-          className="relative isolate z-20 flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden pt-16"
+          className="relative isolate z-20 flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip bg-[#0B0A08] pt-20 sm:pt-20"
         >
-          {/* Lớp 0: Nền ảnh hero-frame (LCP priority) */}
-          <div className="pointer-events-none absolute inset-0 z-0">
-            <img
-              alt=""
+          {/* Khung bao nền Hero cắt tràn độc lập để không cản trở hành vi ghim sticky của Thiên Bàn cột phải */}
+          <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+            {/* Lớp 0: Nền ảnh hero-frame (LCP priority) */}
+            <div className="pointer-events-none absolute inset-0 z-0">
+              <img
+                alt=""
+                aria-hidden="true"
+                fetchPriority="high"
+                decoding="async"
+                className="h-full w-full object-cover scale-[1.02]"
+                src="/assets/hero-frame.webp"
+              />
+            </div>
+
+            {/* Lớp 1: Scrim sơn mài đen đa hướng (oklab interpolation) */}
+            <div
               aria-hidden="true"
-              fetchPriority="high"
-              decoding="async"
-              className="h-full w-full object-cover scale-[1.02]"
-              src="/assets/hero-frame.webp"
+              className="pointer-events-none absolute inset-0 z-[1]"
+              style={{
+                background:
+                  "linear-gradient(112deg var(--in-oklab), rgba(11,10,8,0.94) 0%, rgba(18,15,11,0.78) 48%, rgba(11,10,8,0.88) 100%)",
+              }}
+            />
+
+            {/* Lớp 2: Khí vân 2800K thở chậm (GPU transform/opacity) */}
+            <div aria-hidden="true" className="cuunhi-hero-aurora pointer-events-none absolute -inset-12 z-[2]" />
+
+            {/* Lớp 3: Ánh vàng phản chiếu theo con trỏ chuột */}
+            <div aria-hidden="true" className="cuunhi-hero-spotlight pointer-events-none absolute inset-0 z-[3]" />
+
+            {/* Lớp 4: Hạt nhiễu giấy lụa chống banding */}
+            <div aria-hidden="true" className="cuunhi-hero-grain pointer-events-none absolute inset-0 z-[4]" />
+
+            {/* Lớp 5: Tia bụi trầm vàng lơ lửng */}
+            <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden opacity-65">
+              {PARTICLES.slice(0, 12).map((p, idx) => (
+                <span
+                  key={idx}
+                  className="absolute rounded-full bg-[#EFE2C0] motion-reduce:animate-none"
+                  style={{
+                    left: p.left,
+                    top: p.top,
+                    width: `${Math.max(1.5, p.size * 0.78)}px`,
+                    height: `${Math.max(1.5, p.size * 0.78)}px`,
+                    filter: "blur(0.4px)",
+                    animation: `particle-drift ${p.dur}s ${p.delay}s ease-in-out infinite`,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Lớp 6: Dải khóa chân tối nối liền mạch tuyệt đối với Cầu Chuyển Sắc Thủy Mặc (xóa vệt trắng chân ảnh nền) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-32 bg-gradient-to-b from-transparent via-[#09090C]/90 to-[#07080D]"
             />
           </div>
 
-          {/* Lớp 1: Scrim sơn mài đen đa hướng (oklab interpolation) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[1]"
-            style={{
-              background:
-                "linear-gradient(112deg var(--in-oklab), rgba(11,10,8,0.94) 0%, rgba(18,15,11,0.78) 48%, rgba(11,10,8,0.88) 100%)",
-            }}
-          />
-
-          {/* Lớp 2: Khí vân 2800K thở chậm (GPU transform/opacity) */}
-          <div aria-hidden="true" className="cuunhi-hero-aurora pointer-events-none absolute -inset-12 z-[2]" />
-
-          {/* Lớp 3: Ánh vàng phản chiếu theo con trỏ chuột */}
-          <div aria-hidden="true" className="cuunhi-hero-spotlight pointer-events-none absolute inset-0 z-[3]" />
-
-          {/* Lớp 4: Hạt nhiễu giấy lụa chống banding */}
-          <div aria-hidden="true" className="cuunhi-hero-grain pointer-events-none absolute inset-0 z-[4]" />
-
-          {/* Lớp 5: Tia bụi trầm vàng lơ lửng */}
-          <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden opacity-65">
-            {PARTICLES.slice(0, 12).map((p, idx) => (
-              <span
-                key={idx}
-                className="absolute rounded-full bg-[#EFE2C0] motion-reduce:animate-none"
-                style={{
-                  left: p.left,
-                  top: p.top,
-                  width: `${Math.max(1.5, p.size * 0.78)}px`,
-                  height: `${Math.max(1.5, p.size * 0.78)}px`,
-                  filter: "blur(0.4px)",
-                  animation: `particle-drift ${p.dur}s ${p.delay}s ease-in-out infinite`,
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Nội dung chính 2 cột: Trái (Biên Tập & Hương Án Khởi Niệm) · Phải (Thiên Bàn Huyền Đàn) */}
-          <div className="relative z-[50] mx-auto my-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-5 py-7 sm:px-8 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:gap-12 lg:px-12 lg:py-8">
+          {/* Nội dung chính 2 cột: Trái (Biên Tập & Hương Án Khởi Niệm) · Phải (Thiên Bàn Huyền Đàn neo cố định ngang tầm mắt) */}
+          <div className="relative z-[50] mx-auto w-full max-w-7xl grid grid-cols-1 items-start gap-8 px-5 pt-3 pb-7 sm:px-8 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:gap-12 lg:px-12 lg:pt-6 lg:pb-10">
             {/* ── CỘT TRÁI: MASTHEAD HOÀNG KIM + ẤN TRIỆN CHU SA + HƯƠNG ÁN KHỞI NIỆM ── */}
             <div className="flex flex-col items-start text-left">
               {/* Eyebrow tinh tế */}
@@ -11143,10 +11165,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           </span>
                           <span className="relative z-10">
                             {copiedAI
-                              ? t("Đã Sao Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI!", "Copied Full Spread & Question for AI!")
+                              ? t("Đã Sao Chép Trọn Bộ Quẻ & Tâm Niệm Cửu Nhị!", "Copied Full Spread & Inquiry!")
                               : copyAiFailed
                               ? t("Sao Chép Lỗi — Bấm Để Thử Lại", "Copy Failed — Click to Retry")
-                              : t("Chép Toàn Bộ Quẻ Bài & Câu Hỏi Cho AI", "Copy Full Reading & Question for AI")}
+                              : t("Chép Trọn Bộ Quẻ & Tâm Niệm Cửu Nhị", "Copy Full Spread & Inquiry")}
                           </span>
                           {(userIntentQuestion.trim() || userCustomAnswer.trim()) && !copiedAI && !copyAiFailed && (
                             <span className="relative z-10 text-[10px] font-sans font-bold text-[#F3E5AB] bg-[#1C1610]/90 px-2 py-0.5 rounded-full border border-[#D4AF37]/75">
@@ -11189,78 +11211,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
                 </div>
               </div>
-
-              {/* Dải liên kết phụ tinh gọn */}
-              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[#C9A55A]/15 pt-5 text-xs font-sans font-medium text-[#CFC4B0]">
-                <span className="sr-only" role="status">
-                  {contactCopyLiveMsg}
-                </span>
-
-                <a
-                  href={CONTACT_LINKS.zaloLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-[#E6D3A3] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
-                  title={t("Liên hệ Zalo tư vấn trực tiếp: 090 285 3305", "Direct consultation via Zalo: +84 90 285 3305")}
-                >
-                  <MessageCircle className="h-4 w-4 text-[#C9A55A]" aria-hidden="true" />
-                  <span>{t("Liên Hệ Zalo", "Zalo Consultation")}</span>
-                </a>
-
-                <a
-                  href={CONTACT_LINKS.whatsappLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-emerald-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
-                  title={t(
-                    "Nhắn tin trực tiếp qua WhatsApp: +84 386890390",
-                    "Chat directly on WhatsApp: +84 386890390"
-                  )}
-                >
-                  <WhatsAppIcon className="h-4 w-4 text-emerald-400" />
-                  <span>{`WhatsApp: ${CONTACT_LINKS.whatsappPhone}`}</span>
-                </a>
-
-                <a
-                  href={CONTACT_LINKS.paypalSendLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handlePayPalLinkClick("hero-paypal")}
-                  className="inline-flex items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] no-underline transition hover:text-sky-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
-                  title={t(
-                    "Mở PayPal & sao chép tài khoản thedat.hk@gmail.com",
-                    "Open PayPal & copy thedat.hk@gmail.com"
-                  )}
-                >
-                  {getContactCopyStatus("hero-paypal") === "copied" ? (
-                    <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                  ) : (
-                    <PayPalIcon className="h-3.5 w-3.5 text-sky-400" />
-                  )}
-                  <span>
-                    {getContactCopyStatus("hero-paypal") === "copied"
-                      ? t("Đã chép PayPal!", "PayPal Copied!")
-                      : `PayPal: ${CONTACT_LINKS.paypalEmail}`}
-                  </span>
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onOpenDonateModal) onOpenDonateModal();
-                    else window.dispatchEvent(new CustomEvent("open-donate-modal"));
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-[#EFE2C0] transition hover:text-[#E6D3A3] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#E6D3A3]"
-                  title={t("Quét mã QR / PayPal donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi I Ching project via QR or PayPal")}
-                >
-                  <Heart className="h-4 w-4 text-[#C25A44]" aria-hidden="true" />
-                  <span>{t("Donate Ủng Hộ Dự Án", "Support Project")}</span>
-                  <QrCode className="h-3.5 w-3.5 text-[#C9A55A]" aria-hidden="true" />
-                </button>
-              </div>
             </div>
 
             {/* ── CỘT PHẢI: THIÊN BÀN HUYỀN ĐÀN (CELESTIAL ASTROLABE SHRINE) ── */}
+            <div className="w-full self-start lg:sticky lg:top-24 lg:mt-1">
             <div
               id="thien-ban-huyen-dan"
               ref={altarCardRef}
@@ -11445,28 +11399,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       />
                       {activeOrbitInfo ? (
                         <>
-                          <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                          <span className="shrink-0 font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
                             {activeOrbitInfo.symbol}
                           </span>
-                          <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                          <span className="min-w-0 truncate font-serif font-semibold text-[#F2EBDD]">
                             {isEn ? activeOrbitInfo.nameEn : activeOrbitInfo.nameVi}
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
+                          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
                             <span>{t("Soi thẻ", "Inspect")}</span>
-                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                            <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                           </span>
                         </>
                       ) : featuredCard && featuredDisp && hasActiveSpread ? (
                         <>
-                          <span className="font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
+                          <span className="shrink-0 font-serif text-sm leading-none text-[#E6D3A3]" aria-hidden="true">
                             {featuredCard.symbol}
                           </span>
-                          <span className="truncate font-serif font-semibold text-[#F2EBDD]">
+                          <span className="min-w-0 truncate font-serif font-semibold text-[#F2EBDD]">
                             {featuredDisp.name}
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
+                          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-0.5 text-[11px] font-sans text-[#EFE2C0]">
                             <span>{t("Soi thẻ", "Inspect")}</span>
-                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                            <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                           </span>
                         </>
                       ) : (
@@ -11523,11 +11477,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </dl>
             </div>
+            </div>
           </div>
 
           {/* Dải mời cuộn xuống bàn bài Giấy Tuyên Thành */}
           <div className="relative z-[45] hidden flex-col items-center gap-1.5 pb-4 lg:flex pointer-events-none select-none">
-            <span className="font-sans text-[10px] uppercase tracking-[0.26em] text-[#CFC4B0]/65">
+            <span className="font-sans text-[10px] uppercase tracking-[0.26em] text-[#E6D3A3]/85">
               {t("Cuộn xuống mở bàn bài Giấy Tuyên Thành", "Scroll to unveil the Xuan Paper Altar")}
             </span>
             <span className="relative h-6 w-px overflow-hidden bg-[#C9A55A]/25">
@@ -11665,48 +11620,54 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             ) : (
             <div className="relative">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#16130F] border border-[#C4963E]/70 text-[#F3E5AB] text-xs font-semibold mb-3.5 tracking-widest uppercase shadow-[0_4px_18px_rgba(20,16,10,0.16)]">
-                <span className="text-[#D4AF37]">✦</span>
-                <span>
-                  {isEn
-                    ? SPREAD_MODE_EN[mode]?.name || "64 Hexagrams & 384 Lines of the I Ching"
-                    : mode === "that_tinh"
-                    ? "Trận Pháp Thất Tinh Bắc Đẩu (7 Lá Chu Dịch)"
-                    : mode === "cuu_cung"
-                    ? "Trận Pháp Cửu Cung Phi Tinh (9 Lá · Lạc Thư Bát Quái)"
-                    : mode === "thap_tinh"
-                    ? "Trận Pháp Thập Tinh Celtic Cross (10 Lá Chu Dịch)"
-                    : mode === "thap_nhat"
-                    ? "Trận Pháp Thập Tinh Mở Rộng (11 Lá · Tách Đôi 2A & 2B)"
-                    : mode === "thap_nhi"
-                    ? "Trận Pháp Thập Nhị Cung Tử Vi (12 Lá · 12 Địa Chi)"
-                    : mode === "thap_la"
-                    ? "Tháp La Kinh Dịch (Bản Quái • Hào Động • Biến Quái)"
-                    : mode === "1_single"
-                    ? "Trận Pháp Đơn Quẻ (1 Lá - Nhất Tiễn Định Tâm)"
-                    : mode === "1_to_2"
-                    ? "Trận Pháp Âm Dương (2 Lá - Thể Dụng Tương Tác)"
-                    : mode === "1_to_3"
-                    ? "Trận Pháp Tam Tài (3 Lá - Thiên Địa Nhân)"
-                    : mode === "khong_minh"
-                    ? "Quẻ Khổng Minh Thần Toán (3 Lá · Lấy Lá Cuối Làm Quẻ)"
-                    : mode === "ngu_che"
-                    ? "Ngự Chế Đoán Dịch Tinh Túy (3 Lá Tam Tài · Xí Ngầu 12 Mặt & Ca Đoán Ngày)"
-                    : mode === "3_to_5"
-                    ? "Trận Pháp Ngũ Hành (5 Lá - Kim Mộc Thủy Hỏa Thổ)"
-                    : "Hệ Thống 64 Quẻ & 384 Hào Chu Dịch"}
-                </span>
-                {isRitualCompleted && (
-                  <span className="ml-1 px-2 py-0.5 rounded-full bg-[#C4963E]/25 text-[#F3E5AB] text-[10px] font-bold border border-[#D4AF37]">
-                    {t("✦ Đắc Pháp Tam Kính", "✦ Three Bows Complete")}
+              <div className="mb-3 flex flex-col items-center gap-2">
+                <div className="inline-flex max-w-full items-center gap-2 px-4 py-1.5 rounded-full bg-[#16130F] border border-[#C4963E]/70 text-[#F3E5AB] text-[11px] sm:text-xs font-semibold tracking-wider sm:tracking-widest uppercase shadow-[0_4px_18px_rgba(20,16,10,0.16)]">
+                  <span className="shrink-0 text-[#D4AF37]">✦</span>
+                  <span className="text-balance">
+                    {isEn
+                      ? SPREAD_MODE_EN[mode]?.name || "64 Hexagrams & 384 Lines of the I Ching"
+                      : mode === "that_tinh"
+                      ? "Trận Pháp Thất Tinh Bắc Đẩu (7 Lá Chu Dịch)"
+                      : mode === "cuu_cung"
+                      ? "Trận Pháp Cửu Cung Phi Tinh (9 Lá · Lạc Thư Bát Quái)"
+                      : mode === "thap_tinh"
+                      ? "Trận Pháp Thập Tinh Celtic Cross (10 Lá Chu Dịch)"
+                      : mode === "thap_nhat"
+                      ? "Trận Pháp Thập Tinh Mở Rộng (11 Lá · Tách Đôi 2A & 2B)"
+                      : mode === "thap_nhi"
+                      ? "Trận Pháp Thập Nhị Cung Tử Vi (12 Lá · 12 Địa Chi)"
+                      : mode === "thap_la"
+                      ? "Tháp La Kinh Dịch (Bản Quái • Hào Động • Biến Quái)"
+                      : mode === "1_single"
+                      ? "Trận Pháp Đơn Quẻ (1 Lá - Nhất Tiễn Định Tâm)"
+                      : mode === "1_to_2"
+                      ? "Trận Pháp Âm Dương (2 Lá - Thể Dụng Tương Tác)"
+                      : mode === "1_to_3"
+                      ? "Trận Pháp Tam Tài (3 Lá - Thiên Địa Nhân)"
+                      : mode === "khong_minh"
+                      ? "Quẻ Khổng Minh Thần Toán (3 Lá · Lấy Lá Cuối Làm Quẻ)"
+                      : mode === "ngu_che"
+                      ? "Ngự Chế Đoán Dịch Tinh Túy (3 Lá Tam Tài · Xí Ngầu 12 Mặt & Ca Đoán Ngày)"
+                      : mode === "3_to_5"
+                      ? "Trận Pháp Ngũ Hành (5 Lá - Kim Mộc Thủy Hỏa Thổ)"
+                      : "Hệ Thống 64 Quẻ & 384 Hào Chu Dịch"}
                   </span>
+                  <span className="shrink-0 text-[#D4AF37]">✦</span>
+                </div>
+                {(isRitualCompleted || isKeepCards) && (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {isRitualCompleted && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#241B10] text-[#F3E5AB] text-[10.5px] font-serif font-bold border border-[#C4963E]/75 shadow-2xs">
+                        {t("✦ Đắc Pháp Tam Kính", "✦ Three Bows Complete")}
+                      </span>
+                    )}
+                    {isKeepCards && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-200 text-[10.5px] font-serif font-bold border border-[#C4963E]/80 shadow-2xs">
+                        {t("🔒 Giữ nguyên", "🔒 Locked")}
+                      </span>
+                    )}
+                  </div>
                 )}
-                {isKeepCards && (
-                  <span className="ml-1 px-2 py-0.5 rounded-full bg-amber-950 text-amber-200 text-[10px] font-bold border border-[#C4963E]/80 shadow-xs">
-                    {t("🔒 Giữ nguyên", "🔒 Locked")}
-                  </span>
-                )}
-                <span className="text-[#D4AF37]">✦</span>
               </div>
               <h2 className="mb-3 text-3xl font-bold text-[#1C1813] sm:text-5xl lg:text-6xl tracking-tight font-serif drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
                 {isEn
@@ -11804,7 +11765,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     {cards[2]?.khongMinhFromMain64 ? (
                       <>
                         <span className="text-xs sm:text-sm font-semibold text-amber-900">
-                          [Bốc trúng 64 Lá Chính ➔ Random động Hào {cards[2]?.khongMinhLine || 1}]
+                          [Bốc trúng 64 Lá Chính ➔ Tùy duyên động Hào {cards[2]?.khongMinhLine || 1}]
                         </span>{" "}
                         <button
                           type="button"
@@ -11812,7 +11773,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-full bg-[#FAF0D7] hover:bg-[#F3E5AB] text-[#6E4E16] text-xs font-bold border border-[#C4963E]/70 transition cursor-pointer active:scale-95"
                           title="Gieo ngẫu nhiên lại 1 hào động khác (1–6) cho lá Quẻ Chính thứ 3"
                         >
-                          🎲 Random Hào Động
+                          🎲 Đổi Hào Động
                         </button>
                       </>
                     ) : (
@@ -12493,7 +12454,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16130F]/90 border border-[#C4963E]/50 mb-5 shadow-xs">
                 <span className="text-[#D4AF37] text-xs">☯</span>
                 <span className="text-[11px] font-semibold tracking-[0.22em] uppercase text-[#F3E5AB]">
-                  {t("AI × KINH DỊCH × HUYỀN HỌC PHƯƠNG ĐÔNG", "CUU NHI × I CHING × EASTERN WISDOM")}
+                  {t("CỬU NHỊ × KINH DỊCH × HUYỀN HỌC PHƯƠNG ĐÔNG", "CUU NHI × I CHING × EASTERN WISDOM")}
                 </span>
               </div>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1C1813] font-serif leading-tight mb-5">
@@ -12544,7 +12505,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
                   <span className="text-sm sm:text-base text-[#3D352B]">
                     {t(
-                      "12 trận pháp trải bài từ đơn giản đến chuyên sâu (Đơn Quẻ, Khổng Minh, Tinh Túy, Thất Tinh, Cửu Cung, Thập Nhị Cung) kèm chế độ Random linh hoạt",
+                      "12 trận pháp trải bài từ đơn giản đến chuyên sâu (Đơn Quẻ, Khổng Minh, Tinh Túy, Thất Tinh, Cửu Cung, Thập Nhị Cung) kèm chế độ Tùy Duyên linh hoạt",
                       "12 sacred spread layouts from single-card focus to Zhuge Liang, Essence of Changes, Seven Stars, Nine Palaces, and Twelve Houses with instant Random mode"
                     )}
                   </span>
@@ -12667,35 +12628,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* ══════════════════════════════════════════════════════════════════
           6. FOOTER
           ══════════════════════════════════════════════════════════════════ */}
-      <footer className="bg-[#080810] py-10 px-6 text-center border-t border-white/10 text-stone-300">
+      <footer className="bg-[#0B0A08] py-11 px-6 text-center border-t border-[#C9A55A]/22 text-[#CFC4B0]">
+        <span className="sr-only" role="status">
+          {contactCopyLiveMsg}
+        </span>
         <div className="flex items-center justify-center gap-2.5 mb-4">
-          <span className="h-8 w-8 rounded-xl bg-zinc-900 border border-[#C4963E]/40 flex items-center justify-center overflow-hidden">
+          <span className="h-8 w-8 rounded-xl bg-[#16120D] border border-[#C9A55A]/45 flex items-center justify-center overflow-hidden">
             <BrandMark size={24} title={t("Cửu Nhị", "Cuu Nhi")} />
           </span>
-          <span className="font-serif text-lg font-bold text-white tracking-wide">
+          <span className="font-serif text-lg font-bold text-[#F2EBDD] tracking-wide">
             {t("I Ching Tarot · Cửu Nhị", "I Ching Tarot · Cuu Nhi")}
           </span>
         </div>
 
-        <div className="flex items-center justify-center gap-6 mb-6 flex-wrap text-xs text-stone-400">
-          <button type="button" onClick={() => onEnterApp("divination")} className="hover:text-white transition cursor-pointer">
+        <div className="flex items-center justify-center gap-6 mb-6 flex-wrap text-xs text-[#CFC4B0]">
+          <button type="button" onClick={() => onEnterApp("divination")} className="hover:text-[#F3E5AB] transition cursor-pointer">
             {t("☯ Bốc Quẻ", "☯ Divination")}
           </button>
           <button
             type="button"
             onClick={() => window.open(isEn ? "/en/hexagram/" : getHexagramsUrl(), "_blank", "noopener,noreferrer")}
-            className="text-[#C4963E] hover:underline font-semibold cursor-pointer"
+            className="text-[#E6D3A3] hover:text-[#FFF4DC] hover:underline font-semibold cursor-pointer"
           >
             {t("📖 Bách Khoa 64 Quẻ Kinh Dịch ↗", "📖 64 Hexagrams Encyclopedia ↗")}
           </button>
           <button
             type="button"
             onClick={() => window.open(isEn ? "/en/blog/" : getBlogUrl(), "_blank", "noopener,noreferrer")}
-            className="text-[#C4963E] hover:underline font-semibold cursor-pointer"
+            className="text-[#E6D3A3] hover:text-[#FFF4DC] hover:underline font-semibold cursor-pointer"
           >
             {t("📝 Blog Dịch Học ↗", "📝 I Ching Blog ↗")}
           </button>
-          <button type="button" onClick={() => onEnterApp("pricing")} className="hover:text-white transition cursor-pointer">
+          <button type="button" onClick={() => onEnterApp("pricing")} className="hover:text-[#F3E5AB] transition cursor-pointer">
             {t("Báo Giá", "Pricing")}
           </button>
           <button
@@ -12704,34 +12668,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               if (onOpenDonateModal) onOpenDonateModal();
               else window.dispatchEvent(new CustomEvent("open-donate-modal"));
             }}
-            className="hover:text-amber-300 text-amber-400/90 font-semibold transition cursor-pointer flex items-center gap-1.5"
-            title={t("Quét mã QR / PayPal donate ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project via QR or PayPal")}
+            className="hover:text-[#FFF4DC] text-[#E6D3A3] font-semibold transition cursor-pointer flex items-center gap-1.5"
+            title={t("Quét mã QR / PayPal gieo duyên ủng hộ dự án Cửu Nhị", "Support the Cuu Nhi project via QR or PayPal")}
           >
-            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-500/30" aria-hidden="true" />
-            <span>{t("Donate Ủng Hộ", "Support Project")}</span>
-            <QrCode className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <Heart className="w-3.5 h-3.5 text-[#C25A44] fill-[#C25A44]/25" aria-hidden="true" />
+            <span>{t("Gieo Duyên Ủng Hộ", "Support Project")}</span>
+            <QrCode className="w-3.5 h-3.5 text-[#D6B97A]" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex items-center justify-center gap-x-5 gap-y-2 mb-5 flex-wrap text-xs text-stone-400">
+        <div className="flex items-center justify-center gap-x-6 gap-y-2.5 mb-5 flex-wrap text-xs text-[#CFC4B0]">
           <a
             href={CONTACT_LINKS.zaloLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 hover:text-[#E6D3A3] transition"
+            className="inline-flex items-center gap-1.5 text-[#CFC4B0] hover:text-[#F3E5AB] transition"
             title={t("Liên hệ Zalo tư vấn: 090 285 3305", "Contact via Zalo: +84 90 285 3305")}
           >
-            <MessageCircle className="w-3.5 h-3.5 text-[#C4963E]" aria-hidden="true" />
+            <MessageCircle className="w-3.5 h-3.5 text-[#D6B97A]" aria-hidden="true" />
             <span>Zalo: {CONTACT_LINKS.zaloPhone}</span>
           </a>
           <a
             href={CONTACT_LINKS.whatsappLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-emerald-400/90 hover:text-emerald-300 transition font-medium"
+            className="inline-flex items-center gap-1.5 text-[#CFC4B0] hover:text-[#F3E5AB] transition font-medium"
             title={t("Nhắn tin trực tiếp qua WhatsApp +84 386890390", "Chat directly on WhatsApp +84 386890390")}
           >
-            <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-400" />
+            <WhatsAppIcon className="w-3.5 h-3.5 text-[#D6B97A]" />
             <span>{`WhatsApp: ${CONTACT_LINKS.whatsappPhone} ↗`}</span>
           </a>
           <a
@@ -12739,13 +12703,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => handlePayPalLinkClick("footer-paypal")}
-            className="inline-flex items-center gap-1.5 text-sky-400/90 hover:text-sky-300 transition font-medium"
+            className="inline-flex items-center gap-1.5 text-[#CFC4B0] hover:text-[#F3E5AB] transition font-medium"
             title={t("Mở PayPal & sao chép thedat.hk@gmail.com", "Open PayPal & copy thedat.hk@gmail.com")}
           >
             {getContactCopyStatus("footer-paypal") === "copied" ? (
-              <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+              <Check className="w-3.5 h-3.5 text-[#E6D3A3]" aria-hidden="true" />
             ) : (
-              <PayPalIcon className="w-3.5 h-3.5 text-sky-400" />
+              <PayPalIcon className="w-3.5 h-3.5 text-[#D6B97A]" />
             )}
             <span>
               {getContactCopyStatus("footer-paypal") === "copied"
@@ -12755,7 +12719,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </a>
         </div>
 
-        <p className="text-[11px] text-stone-500 m-0">
+        <p className="text-[11px] text-[#9C907C] m-0">
           {t(
             "Kinh Dịch Chiêm Bốc · 周易塔羅 · Trí Tuệ Cổ Nhân 5.000 Năm",
             "I Ching Tarot Divination · Book of Changes · 5,000 Years of Eastern Wisdom"
@@ -12770,11 +12734,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         const selDisp = getCardDisplay(selectedCard);
         return (
         <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/88 backdrop-blur-md overflow-y-auto"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/88 backdrop-blur-md"
           onClick={() => setSelectedCard(null)}
         >
           <div
-            className="relative w-full max-w-lg sm:max-w-xl my-auto rounded-3xl bg-gradient-to-b from-[#1A1612] via-[#13100C] to-[#0E0B08] border-2 border-[#C4963E]/60 shadow-[0_0_70px_rgba(196,150,62,0.22)] p-5 sm:p-6 text-center text-stone-200 overflow-hidden"
+            className="relative flex max-h-[90dvh] w-full max-w-lg sm:max-w-xl flex-col rounded-3xl bg-gradient-to-b from-[#1A1612] via-[#13100C] to-[#0E0B08] border-2 border-[#C4963E]/60 shadow-[0_0_70px_rgba(196,150,62,0.22)] p-4 sm:p-5 text-center text-stone-200 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Hào quang 2800K rọi từ đỉnh hộp gấm */}
@@ -12786,56 +12750,61 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               }}
             />
 
-            <button
-              type="button"
-              onClick={() => setSelectedCard(null)}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-[#C4963E]/30 border border-[#C4963E]/30 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer z-10"
-              title={t("Đóng bảng chi tiết", "Close card viewer")}
-              aria-label={t("Đóng", "Close")}
-            >
-              ✕
-            </button>
-
-            {/* Bộ chuyển đổi góc nhìn: Cả 2 mặt / Mặt trước / Mặt sau */}
-            <div className="relative z-10 inline-flex items-center justify-center gap-1 p-1 rounded-full bg-[#0B0907]/90 border border-[#C4963E]/40 mb-4">
+            {/* Thanh đầu hộp thoại: tách bạch bộ chuyển tab và nút đóng ✕, không bao giờ đè lên nhau trên màn hình hẹp */}
+            <div className="relative z-10 mb-3 flex shrink-0 items-center justify-between gap-2">
+              <span aria-hidden="true" className="hidden w-8 shrink-0 sm:inline-block" />
+              <div className="mx-auto inline-flex min-w-0 items-center justify-center gap-0.5 sm:gap-1 p-1 rounded-full bg-[#0B0907]/90 border border-[#C4963E]/40">
+                <button
+                  type="button"
+                  onClick={() => setModalCardView("both")}
+                  className={`px-2.5 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-serif font-semibold whitespace-nowrap transition cursor-pointer ${
+                    modalCardView === "both"
+                      ? "bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-stone-950 font-bold shadow-md"
+                      : "text-[#D8C8A8] hover:text-white"
+                  }`}
+                >
+                  {t("✦ Cả 2 Mặt", "✦ Both Sides")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalCardView("front")}
+                  className={`px-2.5 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-serif font-semibold whitespace-nowrap transition cursor-pointer ${
+                    modalCardView === "front"
+                      ? "bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-stone-950 font-bold shadow-md"
+                      : "text-[#D8C8A8] hover:text-white"
+                  }`}
+                >
+                  {t("Mặt Trước", "Front")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalCardView("back")}
+                  className={`px-2.5 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-serif font-semibold whitespace-nowrap transition cursor-pointer ${
+                    modalCardView === "back"
+                      ? "bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-stone-950 font-bold shadow-md"
+                      : "text-[#D8C8A8] hover:text-white"
+                  }`}
+                >
+                  {t("Mặt Sau", "Back")}
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => setModalCardView("both")}
-                className={`px-3.5 py-1 rounded-full text-xs font-serif font-semibold transition cursor-pointer ${
-                  modalCardView === "both"
-                    ? "bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-stone-950 font-bold shadow-md"
-                    : "text-[#D8C8A8] hover:text-white"
-                }`}
+                onClick={() => setSelectedCard(null)}
+                className="w-8 h-8 shrink-0 rounded-full bg-white/10 hover:bg-[#C4963E]/30 border border-[#C4963E]/30 flex items-center justify-center text-stone-300 hover:text-white transition cursor-pointer"
+                title={t("Đóng bảng chi tiết", "Close card viewer")}
+                aria-label={t("Đóng", "Close")}
               >
-                {t("✦ Cả 2 Mặt", "✦ Both Sides")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalCardView("front")}
-                className={`px-3.5 py-1 rounded-full text-xs font-serif font-semibold transition cursor-pointer ${
-                  modalCardView === "front"
-                    ? "bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-stone-950 font-bold shadow-md"
-                    : "text-[#D8C8A8] hover:text-white"
-                }`}
-              >
-                {t("Mặt Trước", "Front")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalCardView("back")}
-                className={`px-3.5 py-1 rounded-full text-xs font-serif font-semibold transition cursor-pointer ${
-                  modalCardView === "back"
-                    ? "bg-gradient-to-r from-[#E5C158] to-[#C4963E] text-stone-950 font-bold shadow-md"
-                    : "text-[#D8C8A8] hover:text-white"
-                }`}
-              >
-                {t("Mặt Sau", "Back")}
+                ✕
               </button>
             </div>
 
+            {/* Thân hộp thoại cuộn êm độc lập để cụm nút đáy luôn hiển thị trọn vẹn trên mọi chiều cao màn hình */}
+            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-0.5">
+
             {/* Khung hiển thị các lá bài (Full hình 100% không bị crop xén) */}
             {modalCardView === "both" ? (
-              <div className="relative z-10 flex items-center justify-center gap-3 sm:gap-6 mb-4">
+              <div className="relative z-10 flex items-center justify-center gap-3 sm:gap-6 mb-3.5">
                 {/* Khung Mặt Trước */}
                 <div className="flex flex-col items-center">
                   <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
@@ -12851,26 +12820,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         : ""
                     }`}
                     style={{
-                      width: selectedCard.type === "yao" ? "150px" : "140px",
-                      height: selectedCard.type === "yao" ? "200px" : "205px",
-                      maxWidth: "42vw",
-                      maxHeight: "36vh",
+                      width: selectedCard.type === "yao" ? "144px" : "134px",
+                      height: selectedCard.type === "yao" ? "190px" : "195px",
+                      maxWidth: "41vw",
+                      maxHeight: "30vh",
                     }}
                   >
                     <img
                       src={selDisp.front}
                       alt={`${selDisp.name} - ${t("Mặt trước", "Front")}`}
+                      loading="eager"
+                      decoding="async"
                       className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                       onError={(e) => {
                         const target = e.currentTarget;
-                        target.onerror = null;
-                        const fallback = isEn
+                        const primaryFallback = isEn
                           ? `/yilore-cards/en/${selectedCard.hexNumber}a-en.webp`
                           : selectedCard.type === "yao"
                           ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}a.webp`
                           : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}a.webp`;
-                        if (target.src !== fallback && !target.src.endsWith(fallback)) {
-                          target.src = fallback;
+                        const hexFallback = `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}a.webp`;
+                        if (!target.dataset.triedPrimary && !target.src.endsWith(primaryFallback)) {
+                          target.dataset.triedPrimary = "1";
+                          target.src = primaryFallback;
+                        } else if (!target.src.endsWith(hexFallback)) {
+                          target.onerror = null;
+                          target.src = hexFallback;
+                        } else {
+                          target.onerror = null;
                         }
                       }}
                     />
@@ -12885,26 +12862,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div
                     className="relative rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.65)] border-2 border-[#C4963E]/65 bg-[#0A0806] flex items-center justify-center p-1 group hover:border-[#F3E5AB] transition"
                     style={{
-                      width: selectedCard.type === "yao" ? "150px" : "140px",
-                      height: selectedCard.type === "yao" ? "200px" : "205px",
-                      maxWidth: "42vw",
-                      maxHeight: "36vh",
+                      width: selectedCard.type === "yao" ? "144px" : "134px",
+                      height: selectedCard.type === "yao" ? "190px" : "195px",
+                      maxWidth: "41vw",
+                      maxHeight: "30vh",
                     }}
                   >
                     <img
                       src={selDisp.back}
                       alt={`${selDisp.name} - ${t("Mặt sau", "Back")}`}
+                      loading="eager"
+                      decoding="async"
                       className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                       onError={(e) => {
                         const target = e.currentTarget;
-                        target.onerror = null;
-                        const fallback = isEn
+                        const primaryFallback = isEn
                           ? `/yilore-cards/en/${selectedCard.hexNumber}b-en.webp`
                           : selectedCard.type === "yao"
                           ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}b.webp`
                           : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}b.webp`;
-                        if (target.src !== fallback && !target.src.endsWith(fallback)) {
-                          target.src = fallback;
+                        const hexFallback = `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}b.webp`;
+                        if (!target.dataset.triedPrimary && !target.src.endsWith(primaryFallback)) {
+                          target.dataset.triedPrimary = "1";
+                          target.src = primaryFallback;
+                        } else if (!target.src.endsWith(hexFallback)) {
+                          target.onerror = null;
+                          target.src = hexFallback;
+                        } else {
+                          target.onerror = null;
                         }
                       }}
                     />
@@ -12912,7 +12897,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="relative z-10 mx-auto flex flex-col items-center justify-center mb-4">
+              <div className="relative z-10 mx-auto flex flex-col items-center justify-center mb-3.5">
                 <span className="text-[11px] font-serif font-semibold text-[#F3E5AB] mb-1.5 flex items-center gap-1">
                   <span className="text-[#D4AF37]">✦</span>{" "}
                   {modalCardView === "front" ? t("Mặt Trước (Quẻ Tượng)", "Front (Hexagram Art)") : t("Mặt Sau (Thoán Từ)", "Back (Judgment)")}
@@ -12927,28 +12912,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       : ""
                   }`}
                   style={{
-                    width: selectedCard.type === "yao" ? "220px" : "180px",
-                    height: selectedCard.type === "yao" ? "290px" : "265px",
+                    width: selectedCard.type === "yao" ? "210px" : "172px",
+                    height: selectedCard.type === "yao" ? "276px" : "252px",
                     maxWidth: "80vw",
-                    maxHeight: "40vh",
+                    maxHeight: "35vh",
                   }}
                 >
                   <img
                     src={modalCardView === "front" ? selDisp.front : selDisp.back}
                     alt={`${selDisp.name} - ${modalCardView === "front" ? t("Mặt trước", "Front") : t("Mặt sau", "Back")}`}
+                    loading="eager"
+                    decoding="async"
                     className="w-full h-full object-contain rounded-xl drop-shadow-md transition-transform duration-300 group-hover:scale-105"
                     onError={(e) => {
                       const target = e.currentTarget;
-                      target.onerror = null;
                       const isBack = modalCardView === "back";
                       const suffix = isBack ? "b.webp" : "a.webp";
-                      const fallback = isEn
+                      const primaryFallback = isEn
                         ? `/yilore-cards/en/${selectedCard.hexNumber}${isBack ? "b-en.webp" : "a-en.webp"}`
                         : selectedCard.type === "yao"
                         ? `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}-${selectedCard.yaoNumber}${suffix}`
                         : `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}${suffix}`;
-                      if (target.src !== fallback && !target.src.endsWith(fallback)) {
-                        target.src = fallback;
+                      const hexFallback = `/assets/oss/${selectedCard.hexNumber}/${selectedCard.hexNumber}${suffix}`;
+                      if (!target.dataset.triedPrimary && !target.src.endsWith(primaryFallback)) {
+                        target.dataset.triedPrimary = "1";
+                        target.src = primaryFallback;
+                      } else if (!target.src.endsWith(hexFallback)) {
+                        target.onerror = null;
+                        target.src = hexFallback;
+                      } else {
+                        target.onerror = null;
                       }
                     }}
                   />
@@ -13056,8 +13049,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <p className="relative z-10 text-xs leading-relaxed text-[#E6D7B8] bg-[#0B0907]/85 border border-[#C4963E]/25 rounded-xl p-3.5 text-left font-serif">
               {selDisp.desc}
             </p>
+            </div>
 
-            <div className="relative z-10 mt-5 flex flex-col sm:flex-row gap-2.5 justify-center">
+            <div className="relative z-10 mt-3.5 pt-3 border-t border-[#C4963E]/22 shrink-0 flex flex-col sm:flex-row gap-2.5 justify-center">
               <button
                 type="button"
                 onClick={() => handleCopySingleCardForAI(selectedCard)}
@@ -13072,10 +13066,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>{copiedSingle ? "✓" : isRitualCompleted ? "✨" : "📋"}</span>
                 <span>
                   {copiedSingle
-                    ? t("Đã chép cho AI!", "Copied!")
+                    ? t("Đã chép quẻ bài!", "Copied!")
                     : isRitualCompleted
-                    ? t("Chép Tinh Gọn + Link cho AI", "Copy Digest + Link")
-                    : t("Chép lá này cho AI", "Copy Card")}
+                    ? t("Chép Tinh Gọn & Đường Dẫn Quẻ", "Copy Digest + Link")
+                    : t("Chép Quẻ Từ Lá Bài Này", "Copy Card")}
                 </span>
               </button>
               <button

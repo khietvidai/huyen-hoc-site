@@ -210,7 +210,7 @@ export const SpreadSelectorToolbar: React.FC<SpreadSelectorToolbarProps> = ({
     : spreadChoice === "random"
     ? isEn
       ? "Mode: Random (12 spreads)"
-      : "Mặc định: Random (12 trận)"
+      : "Mặc định: Tùy Duyên (12 trận)"
     : currentOpt
     ? isEn
       ? `Queued: ${currentOpt.shortEn}`
@@ -220,10 +220,10 @@ export const SpreadSelectorToolbar: React.FC<SpreadSelectorToolbarProps> = ({
   const randomTitle = hasActiveSpread
     ? isEn
       ? "Immediately roll a random spread from all 12 spreads and draw fresh cards"
-      : "Ngẫu nhiên ngay 1 trận pháp khác trong 12 trận và rút bộ bài mới"
+      : "Tùy duyên gieo ngay 1 trận pháp khác trong 12 trận và rút bộ bài mới"
     : isEn
     ? "Random mode: Tap 2 (Earth) will automatically pick a fitting spread among 12 spreads"
-    : "Chế độ Random: Lần 2 (Kính Địa) sẽ tự động định ngẫu nhiên 1 trong 12 Trận Pháp";
+    : "Chế độ Tùy Duyên: Lần 2 (Kính Địa) sẽ tự động định 1 trong 12 Trận Pháp";
 
   const focusgroupAttrs = { focusgroup: "toolbar wrap" } as Record<string, string>;
 
@@ -309,10 +309,10 @@ export const SpreadSelectorToolbar: React.FC<SpreadSelectorToolbarProps> = ({
                   {hasActiveSpread
                     ? isEn
                       ? "Random Spread"
-                      : "Random Trận"
+                      : "Trận Tùy Duyên"
                     : isEn
                     ? "Random"
-                    : "Random"}
+                    : "Tùy Duyên"}
                 </span>
               </button>
             </div>
